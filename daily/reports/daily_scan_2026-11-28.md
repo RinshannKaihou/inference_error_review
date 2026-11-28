@@ -106,4 +106,8 @@
 - 新增 16 条：**INF-2631–INF-2646**，均 `pending_audit`（编目 pending 合计 16），交 2026-11-29 02:00 UTC 审计。
 - 更新 2 条（INF-1445、INF-2254 加证据+注记）、回访 3 条（INF-1398/2444/1432 加注记）、返工单 1 条核销。
 - `blindspots.md` 新增 IB.1 一条；`rejected.md` 新增 R.4 一条。
-- `catalog_tool.py build` 生成 views；`validate` 结果见提交说明。
+- `catalog_tool.py build` 成功生成 `views/`（CATALOG.zh.md、fault_catalog.csv、fault_catalog.xlsx）。
+- `catalog_tool.py validate` 返回 `ok: true`：entries **2646**、patterns **213**、errors 0、warnings 57、pending_audit 16。
+- Git：提交 `016e084`（`daily scan 2026-11-28: inference`），`git push origin HEAD:main` 成功，`git ls-remote` 与本地 HEAD 一致（`016e08475626d75cc70719d601a87353c1505603`）。
+- `git diff --cached --check` 对 Markdown/源码/条目 YAML 为 0 问题；`catalog/id_registry.tsv` 的新增行带工具固定写入的行尾制表符（该文件全部新式行皆如此，属工具格式，未手改）。
+- 消费水位：`collect.py mark-consumed --scope inference --until 2026-11-28T23:00:12Z` 返回 `complete: true`，cursor `2026-11-27T23:00:12Z → 2026-11-28T23:00:12Z`。
