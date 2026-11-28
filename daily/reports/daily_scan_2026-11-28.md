@@ -108,6 +108,6 @@
 - `blindspots.md` 新增 IB.1 一条；`rejected.md` 新增 R.4 一条。
 - `catalog_tool.py build` 成功生成 `views/`（CATALOG.zh.md、fault_catalog.csv、fault_catalog.xlsx）。
 - `catalog_tool.py validate` 返回 `ok: true`：entries **2646**、patterns **213**、errors 0、warnings 57、pending_audit 16。
-- Git：提交 `016e084`（`daily scan 2026-11-28: inference`）承载本次全部条目与日报，`524e013` 补记本节结果；两次 `git push origin HEAD:main` 均成功，`git ls-remote` 的 `refs/heads/main` 与本地 HEAD 一致（`524e013dcd9b3ae90b06efb062d9d51855e85ef4`）。
+- Git：提交 `016e084`（`daily scan 2026-11-28: inference`）承载本次全部条目与日报；其后仅修正本节文字的文档提交不改变内容。每次 `git push origin HEAD:main` 均成功，推送后 `git ls-remote origin refs/heads/main` 与本地 `HEAD` 相同、`git status` 干净（最终 SHA 见 `git log -1`）。
 - `git diff --cached --check` 对 Markdown/源码/条目 YAML 为 0 问题；`catalog/id_registry.tsv` 的新增行带工具固定写入的行尾制表符（该文件全部新式行皆如此，属工具格式，未手改）。
 - 消费水位：`collect.py mark-consumed --scope inference --until 2026-11-28T23:00:12Z` 返回 `complete: true`，cursor `2026-11-27T23:00:12Z → 2026-11-28T23:00:12Z`。
