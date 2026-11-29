@@ -2,9 +2,9 @@ id: INF-2641
 legacy_ids: []
 slug: flashinfer_nvfp4_moe_scale_row_padding
 aliases: []
-title: NvFP4 MoE hidden 非 256 倍数时 token0 外全错
+title: NvFP4 MoE hidden 128倍数非256倍数时token0外均错
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 量化
@@ -15,7 +15,7 @@ effect:
   objects:
   - 数值结果
   - 输出内容
-  detail: B200 上 H=128/384、T=32、E=128、top-k 8 时 31/32 个 token 错（62–69% 元素超差，max_abs 3.7–5.1），token 0 正常；H 为 256 倍数全对，结果确定且无非有限值，测试只覆盖 256 倍数。
+  detail: B200、NvFP4激活、Renormalize、SwiGLU、T=32、E=128、top-k8，hidden为128倍数非256倍数时除token0外输出错；31/32 token错，62–69%元素匹配，max_abs3.7–5.1；H为256倍数全对，结果确定且无非有限值。
   visibility: 静默错误
 mitigation:
   detect: 待定
@@ -40,3 +40,16 @@ original:
 migration:
   method: scan
   scanned: '2026-11-28'
+  audit:
+    round: daily-audit-2026-11-29
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    rewritten:
+    - detail
+    - title

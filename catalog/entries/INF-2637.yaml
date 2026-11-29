@@ -4,10 +4,10 @@ slug: gdn_replayssm_one_token_chunk_lost_update
 aliases: []
 title: GDN ReplaySSM 单 token 续跑块丢状态更新
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
-  - subsystem: 运行时/执行
+  - subsystem: KV缓存
     stack: vllm
     component: ReplaySSM ring flush
   behavior: 续跑的单 token 预填充块被当作 decode：ReplaySSM 只往 ring 追加，ssm_state 要等 flush 才写；下一块走 prefill 从陈旧 ssm_state 起算并重置 ring，缓冲的这次更新被丢弃。
@@ -15,7 +15,7 @@ effect:
   objects:
   - KV状态
   - 输出分布
-  detail: max_num_batched_tokens 很小时长 prompt 被切成单 token 块续跑，ReplaySSM 开/关的 logprob 最大差 0.24（无单 token 块时 0.05，关两次跑 0.00）；token 常不变，普通评测难以发现。
+  detail: max_num_batched_tokens 很小且长 prompt 与其它请求并发被切成单 token 块续跑时，ReplaySSM 开/关的 logprob 最大差 0.24（无单 token 块时 0.05，关两次跑 0.00）；token 常不变，普通评测难以发现。
   visibility: 静默错误
 mitigation:
   detect: 待定
@@ -40,3 +40,19 @@ original:
 migration:
   method: scan
   scanned: '2026-11-28'
+  audit:
+    round: daily-audit-2026-11-29
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    corrected:
+      subsystem:
+        from: 运行时/执行
+        to: KV缓存
+    rewritten:
+    - detail

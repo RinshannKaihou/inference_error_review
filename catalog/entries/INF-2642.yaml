@@ -4,13 +4,13 @@ slug: hf_pipeline_collate_axis_first_position_ids
 aliases: []
 title: Pipeline 批拼接把多模态 RoPE 轴当 batch
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 调度/服务
     stack: transformers
     component: pipelines.base _pad
-  behavior: _pad/pad_collate_fn 假定前两维为 batch、seq，对 (num_rope_axes,batch,seq) 的 position_ids 按 batch 维 padding/拼接，RoPE 坐标丢失或错位。
+  behavior: _pad()/pad_collate_fn() 对 (num_rope_axes,batch,seq) 的 position_ids 按二维假设把第0维当 batch、第1维当序列，并对错误维度做 padding 与 cat。
 effect:
   objects:
   - 输入编码
@@ -40,3 +40,12 @@ original:
 migration:
   method: scan
   scanned: '2026-11-28'
+  audit:
+    round: daily-audit-2026-11-29
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel: []
+    rewritten:
+    - behavior

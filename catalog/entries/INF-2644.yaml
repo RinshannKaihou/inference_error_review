@@ -4,7 +4,7 @@ slug: apply_topk_top_p_ub_war_race
 aliases: []
 title: ApplyTopKTopP p-only 路径 UB 写后读竞争
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 解码/采样
@@ -40,3 +40,13 @@ original:
 migration:
   method: scan
   scanned: '2026-11-28'
+  audit:
+    round: daily-audit-2026-11-29
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max

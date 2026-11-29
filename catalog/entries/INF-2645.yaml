@@ -4,10 +4,10 @@ slug: moe_combine_add_rmsnorm_k1_token0_lost
 aliases: []
 title: MoE CombineAddRmsNorm topK=1 首 token 丢回寄
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
-  - subsystem: MoE路由
+  - subsystem: 算子/内核
     stack: cann
     component: MoeDistributeCombine op
   behavior: K=1 时 combine 窗口首槽位 (token=0,topk=0) 的 expertScales×行值未被读入，token 0 输出等于 residualX 直接过 AddRmsNorm；K=2 同 fixture 全对。
@@ -15,7 +15,7 @@ effect:
   objects:
   - 数值结果
   - 输出内容
-  detail: Ascend950PR 双 rank、bs=8/K=1/H=1024 合法输入下 yOut 与 fp32 参考 matched_ratio=0.8943（3462/8192 元素超差，max_abs=0.125），超差全在 token 0；同参数连跑 3 次逐位一致，K=2 时 1.0。
+  detail: Ascend950PR 双 rank、bs=8/K=1/H=1024 下 yOut 与参考实现 matched_ratio=0.8943，3462/8192 超差、max_abs=0.125，超差全在 token 0；连跑 3 次逐位一致，K=2 为 1.0。
   visibility: 静默错误
 mitigation:
   detect: 待定
@@ -40,3 +40,19 @@ original:
 migration:
   method: scan
   scanned: '2026-11-28'
+  audit:
+    round: daily-audit-2026-11-29
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    corrected:
+      subsystem:
+        from: MoE路由
+        to: 算子/内核
+    rewritten:
+    - detail

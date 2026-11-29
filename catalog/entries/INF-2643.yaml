@@ -4,13 +4,13 @@ slug: kimi_linear_chunked_prefill_uninit_block_residual
 aliases: []
 title: KimiLinear 分块预填充第二块起隐状态 NaN
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 模型定义
     stack: vllm-ascend
     component: kimi_k3 attn_res
-  behavior: attn_res 路径为每个 chunk 用 empty 分配 block_residual 缓冲，多块预填充时第二块起只写部分区域，未初始化的 NaN 内容进入残差相加；单块预填充不经过该分配点。
+  behavior: attn_res 路径为每个 chunk 分配 block_residual 缓冲时使用未初始化内存，只有该 chunk 覆盖到的层/区间被写入；多块预填充时第二块及之后的层在残差相加时读入未初始化区域，单块预填充因缓冲一次性写满不暴露。
 effect:
   objects:
   - 隐状态
@@ -40,3 +40,15 @@ original:
 migration:
   method: scan
   scanned: '2026-11-28'
+  audit:
+    round: daily-audit-2026-11-29
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    rewritten:
+    - behavior

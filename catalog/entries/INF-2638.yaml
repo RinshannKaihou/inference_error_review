@@ -7,7 +7,7 @@ kind: 故障
 status: pending_audit
 cause:
   objects:
-  - subsystem: 配置/参数
+  - subsystem: KV缓存
     stack: vllm
     component: FalconAttention 构造
   behavior: FalconAttention 构造 rotary/ALiBi 两个 Attention 层时漏传 cache_config，缺它时 kv_cache_dtype 被置回 auto，fp8 KV 静默失效且无告警。
@@ -16,7 +16,7 @@ effect:
   - 性能/资源
   - KV状态
   detail: falcon-rw-1b（ALiBi）传 kv_cache_dtype=fp8 后 GPU KV 容量仍是 13,312 token，与 auto 完全相同（bloom-560m 对照 24,064→48,128）；prompt logprob 与 auto 逐位相同，fp8 从未生效。
-  visibility: 静默错误
+  visibility: 性能退化
 mitigation:
   detect: 待定
   fix: 待定（issue 2026-11-27 创建，open，无修复 PR；报告者指出 73 处 Attention 构造中仅这两处 Falcon 调用缺 cache_config）
@@ -40,3 +40,22 @@ original:
 migration:
   method: scan
   scanned: '2026-11-28'
+  audit:
+    round: daily-audit-2026-11-29
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    corrected:
+      subsystem:
+        from: 配置/参数
+        to: KV缓存
+      visibility:
+        from: 静默错误
+        to: 性能退化
+    held:
+    - pure_perf_regression

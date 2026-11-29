@@ -2,20 +2,20 @@ id: INF-2631
 legacy_ids: []
 slug: dflash2_probabilistic_draft_token0_runs
 aliases: []
-title: DFlash2 概率草稿非有限分数致输出退化为 token 0 连串
+title: DFlash2概率草稿未清洗非有限分数，疑似输出连串token 0
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 解码/采样
     stack: vllm
     component: DFlash2 CandidateSampler
-  behavior: 概率草稿路径未清洗非有限 selector 分数，valid 只在首步按 req_state 计算，无效槽位用 mask other=0 读成 token 0；拒绝采样的实际提案分布被污染后仍按该索引取样。
+  behavior: 概率草稿路径的 selector walk 挑选前未清洗非有限分数，可能使写入 rejection 的实际提案分布为空或 NaN；valid 仅按首步 req_state 计算，无效槽位 other=0 产出 token 0。
 effect:
   objects:
   - 输出内容
   - 输出分布
-  detail: temperature>0 的请求开启 draft_sample_method=probabilistic 后，推理文本中途在词中位置崩成数百个 `!`（Qwen 词表 token 0）；同版本贪心草稿两个月未出现，回退贪心即消失。
+  detail: DFlash2概率草稿、draft_sample_method=probabilistic、temperature>0采样请求与贪心混跑更易出现：生成中途整段变成数百个连续`!`（Qwen词表token 0），无报错或日志告警；贪心草稿不触发，回退后恢复。
   visibility: 静默错误
 mitigation:
   detect: 待定
@@ -40,3 +40,17 @@ original:
 migration:
   method: scan
   scanned: '2026-11-28'
+  audit:
+    round: daily-audit-2026-11-29
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    rewritten:
+    - behavior
+    - detail
+    - title
