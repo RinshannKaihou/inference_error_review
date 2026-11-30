@@ -3,7 +3,7 @@
 > 本文件由 `python3 tools/catalog_tool.py build` 从 `catalog/entries/*.yaml` 生成，**不要手改**。
 > 字段说明见 `catalog/SCHEMA.md`，受控词表见 `catalog/vocab.yaml`。
 
-共 2646 条；状态：active 2570、merged 15、pending_audit 2、retired 59
+共 2646 条；状态：active 2572、merged 15、retired 59
 
 | 原因子系统 | 条数 |
 |---|---|
@@ -11857,12 +11857,12 @@
 
 ### INF-2635 `triton_sm89_fp32_e4m3_double_rounding` Triton SM89 fp32→e4m3 两次舍入使 FP8 KV 偏一档
 
-`故障` · `pending_audit` · `documented` · `var` · 发现 2026-11-28
+`故障` · `active` · `documented` · `var` · 发现 2026-11-28
 
 - **原因对象**：编译器 / triton / ElementwiseOpToLLVM
 - **原因行为**：SM89 上 Triton 3.8.0 的 e4m3 转换先 cvt.rz 截到 fp16 再 cvt.rn 取偶；落在 e4m3 tie 附近的值被截到 tie 后取偶，等于两次舍入。SM90+ 走单条 fp32→e4m3 指令。
 - **影响对象**：数值结果；KV状态（静默错误）
-- **影响详情**：L4 上 fp8 KV 配 fp32 模型时 0.42% 的 KV 字节比 torch 的 e4m3 舍入偏一个步长（3.1259 存成 3.0，torch 给 3.25）；fp8_per_token_head 对普通 bf16 模型也有 0.26% 偏差，无报错。
+- **影响详情**：Ada/SM89+Triton3.8.0下，fp8/fp8_per_token_head KV cache等fp32→e4m3量化点部分值较torch就近取偶偏一个可表示步长，约0.3–0.4%元素受影响；无报错或NaN，fp8+bf16默认scale=1.0不受影响，SM90+不触发。
 - **改进措施**：检测 待定；修复 Triton 3.9.0 已把 e4m3 的 SM 门槛改成 >=89（报告者只读源码未运行）；vLLM 侧需升级到含该改动的 Triton 构建，未核实是否已发布
 - **来源**：https://github.com/vllm-project/vllm/issues/69199
 - **关联**：var:INF-0756
@@ -18803,7 +18803,7 @@
 
 ### INF-2638 `falcon_kv_cache_dtype_silently_ignored` Falcon rotary/ALiBi 层静默忽略 kv-cache-dtype
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-11-28
+`故障` · `active` · `documented` · `NEW` · 发现 2026-11-28
 
 - **原因对象**：KV缓存 / vllm / FalconAttention 构造
 - **原因行为**：FalconAttention 构造 rotary/ALiBi 两个 Attention 层时漏传 cache_config，缺它时 kv_cache_dtype 被置回 auto，fp8 KV 静默失效且无告警。

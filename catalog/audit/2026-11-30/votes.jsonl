@@ -1,0 +1,21 @@
+{"job": "baseF|INF-2638|deepseek-v4.1-flash", "model": "deepseek-v4.1-flash", "result": [{"title": false, "component": false, "behavior": false, "detail": false}, {}]}
+{"job": "baseF|INF-2635|deepseek-v4.1-flash", "model": "deepseek-v4.1-flash", "result": [{"title": false, "component": false, "behavior": false, "detail": true}, {"detail": {"problem": "unsupported", "quote": "3.1259 存成 3.0，torch 给 3.25", "evidence": "fp8 + fp32 模型 548/131072(0.42%)"}}]}
+{"job": "baseC|INF-2635|deepseek-v4.1-flash", "model": "deepseek-v4.1-flash", "result": {"kind": "故障", "subsystem": "编译器", "effect": "数值结果", "visibility": "静默错误"}}
+{"job": "baseC|INF-2635|qwen3.8-flash", "model": "qwen3.8-flash", "result": {"kind": "故障", "subsystem": "编译器", "effect": "数值结果", "visibility": "静默错误"}}
+{"job": "baseC|INF-2635|glm-5.3-flash", "model": "glm-5.3-flash", "result": {"kind": "故障", "subsystem": "编译器", "effect": "数值结果", "visibility": "静默错误"}}
+{"job": "baseC|INF-2638|qwen3.8-flash", "model": "qwen3.8-flash", "result": {"kind": "故障", "subsystem": "KV缓存", "effect": "性能/资源", "visibility": "静默错误"}}
+{"job": "baseF|INF-2638|qwen3.8-flash", "model": "qwen3.8-flash", "result": [{"title": false, "component": false, "behavior": false, "detail": false}, {}]}
+{"job": "baseC|INF-2638|glm-5.3-flash", "model": "glm-5.3-flash", "result": {"kind": "故障", "subsystem": "模型定义", "effect": "性能/资源", "visibility": "性能退化"}}
+{"job": "baseC|INF-2638|deepseek-v4.1-flash", "model": "deepseek-v4.1-flash", "result": {"kind": "故障", "subsystem": "KV缓存", "effect": "性能/资源", "visibility": "性能退化"}}
+{"job": "baseF|INF-2635|qwen3.8-flash", "model": "qwen3.8-flash", "result": [{"title": false, "component": false, "behavior": false, "detail": true}, {"detail": {"problem": "unsupported", "quote": "（3.1259 存成 3.0，torch 给 3.25）", "evidence": "fp8 + fp32 模型 548/131072(0.42%)；fp8_per_token_head + bf16 341/131072(0.26%)（原文无 3.1259/3.0/3.25 示例）"}}]}
+{"job": "baseF|INF-2638|glm-5.3-flash", "model": "glm-5.3-flash", "result": [{"title": false, "component": false, "behavior": false, "detail": false}, {}]}
+{"job": "baseF|INF-2635|glm-5.3-flash", "model": "glm-5.3-flash", "result": [{"title": false, "component": false, "behavior": false, "detail": true}, {"detail": {"problem": "unsupported", "quote": "3.1259 存成 3.0，torch 给 3.25", "evidence": "原文仅有「写进缓存的部分字节比参考实现（torch 的 e4m3 就近取偶）偏一个可表示步长，约 0.3–0.4% 的元素受影响」，未出现 3.1259/3.0/3.25 等任何具体数值示例"}}]}
+{"job": "panelF|INF-2638|kimi-k3.1-pro", "model": "kimi-k3.1-pro", "result": [{"title": false, "component": false, "behavior": false, "detail": false}, {}]}
+{"job": "panelF|INF-2638|glm-5.3", "model": "glm-5.3", "result": [{"title": false, "component": false, "behavior": false, "detail": false}, {}]}
+{"job": "panelC|INF-2638|kimi-k3.1-pro", "model": "kimi-k3.1-pro", "result": {"kind": "故障", "subsystem": "KV缓存", "effect": "性能/资源", "visibility": "静默错误"}}
+{"job": "panelC|INF-2638|glm-5.3", "model": "glm-5.3", "result": {"kind": "故障", "subsystem": "KV缓存", "effect": "性能/资源", "visibility": "静默错误"}}
+{"job": "panelF|INF-2638|qwen3.8-max", "model": "qwen3.8-max", "result": [{"title": false, "component": false, "behavior": true, "detail": false}, {"behavior": {"problem": "mixed", "quote": "fp8 KV 静默失效且无告警", "evidence": "因此 --kv-cache-dtype fp8 不会到达这两个分支，也不打印任何 warning。"}}]}
+{"job": "panelC|INF-2638|qwen3.8-max", "model": "qwen3.8-max", "result": {"kind": "故障", "subsystem": "模型定义", "effect": "性能/资源", "visibility": "性能退化"}}
+{"job": "fix|INF-2635", "model": "qwen3.8-max", "result": {"detail": "Ada/SM89+Triton3.8.0下，fp8/fp8_per_token_head KV cache等fp32→e4m3量化点部分值较torch就近取偶偏一个可表示步长，约0.3–0.4%元素受影响；无报错或NaN，fp8+bf16默认scale=1.0不受影响，SM90+不触发。"}}
+{"job": "verify|INF-2635|glm-5.3", "model": "glm-5.3", "result": [{"title": false, "component": false, "behavior": false, "detail": false}, {}]}
+{"job": "verify|INF-2635|kimi-k3.1-pro", "model": "kimi-k3.1-pro", "result": [{"title": false, "component": false, "behavior": false, "detail": false}, {}]}

@@ -4,7 +4,7 @@ slug: triton_sm89_fp32_e4m3_double_rounding
 aliases: []
 title: Triton SM89 fp32→e4m3 两次舍入使 FP8 KV 偏一档
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 编译器
@@ -15,7 +15,7 @@ effect:
   objects:
   - 数值结果
   - KV状态
-  detail: L4 上 fp8 KV 配 fp32 模型时 0.42% 的 KV 字节比 torch 的 e4m3 舍入偏一个步长（3.1259 存成 3.0，torch 给 3.25）；fp8_per_token_head 对普通 bf16 模型也有 0.26% 偏差，无报错。
+  detail: Ada/SM89+Triton3.8.0下，fp8/fp8_per_token_head KV cache等fp32→e4m3量化点部分值较torch就近取偶偏一个可表示步长，约0.3–0.4%元素受影响；无报错或NaN，fp8+bf16默认scale=1.0不受影响，SM90+不触发。
   visibility: 静默错误
 mitigation:
   detect: 待定
@@ -48,20 +48,11 @@ migration:
     fields:
     - pattern
   audit:
-    round: daily-audit-2026-11-29
+    round: daily-audit-2026-11-30
     base:
     - glm-5.3-flash
     - deepseek-v4.1-flash
     - qwen3.8-flash
-    panel:
-    - kimi-k3.1-pro
-    - glm-5.3
-    - qwen3.8-max
-    corrected:
-      effect:
-        from: KV状态
-        to: 数值结果
-    issue_unfixed:
+    panel: []
+    rewritten:
     - detail
-    held:
-    - issue_unfixed
