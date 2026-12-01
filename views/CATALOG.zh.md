@@ -3,13 +3,13 @@
 > 本文件由 `python3 tools/catalog_tool.py build` 从 `catalog/entries/*.yaml` 生成，**不要手改**。
 > 字段说明见 `catalog/SCHEMA.md`，受控词表见 `catalog/vocab.yaml`。
 
-共 2661 条；状态：active 2586、merged 15、retired 60
+共 2677 条；状态：active 2586、merged 15、pending_audit 16、retired 60
 
 | 原因子系统 | 条数 |
 |---|---|
 | 硬件 | 23 |
-| 算子/内核 | 849 |
-| 编译器 | 190 |
+| 算子/内核 | 858 |
+| 编译器 | 194 |
 | 运行时/执行 | 142 |
 | 集合通信 | 47 |
 | 并行切分 | 32 |
@@ -17,7 +17,7 @@
 | 调度/服务 | 98 |
 | 输出解析 | 70 |
 | 解码/采样 | 164 |
-| 量化 | 257 |
+| 量化 | 260 |
 | 位置编码 | 46 |
 | 分词/模板 | 34 |
 | 模型定义 | 53 |
@@ -3086,10 +3086,10 @@
 
 - **原因对象**：算子/内核 / sglang / CPU 注意力后端滑窗路径
 - **原因行为**：CPU attention 后端未实现 sliding window 路径，上下文超过 local_attention 窗口时静默改用全局 attention。
-- **影响对象**：输出内容；数值结果；隐状态（静默错误）
+- **影响对象**：隐状态；数值结果；输出内容（静默错误）
 - **影响详情**：--device cpu 运行 ModernBERT 等 encoder 模型、长上下文超过局部窗口时，embedding 与 HF Transformers 不一致，cosine similarity 降到约 0.86（GPU 约 1.0），无警告、无 NaN。
 - **改进措施**：检测 待定；修复 待定
-- **来源**：https://github.com/sgl-project/sglang/issues/33603
+- **来源**：https://github.com/sgl-project/sglang/issues/33603；https://github.com/sgl-project/sglang/issues/54291
 
 ### INF-0811 `sglang_flashinfer_nosplit_cudagraph_uninitialized_grid_entries` FlashInfer no-split 填充 grid 含未初始化项
 
@@ -3416,7 +3416,7 @@
 - **影响对象**：数值结果（静默错误）
 - **影响详情**：无 assert、fallback 或 warning：给 ALiBi 时输出等同 no-ALiBi 参考（误差约等于输出全幅）；block size 32 从 seq_len 17 起错值；只有 block16 且无 ALiBi 时正确；v0.26.0 与 main 均复现
 - **改进措施**：检测 待定；修复 待定
-- **来源**：https://github.com/vllm-project/vllm/issues/57614
+- **来源**：https://github.com/vllm-project/vllm/issues/57614；https://github.com/vllm-project/vllm/issues/70952；https://github.com/sgl-project/sglang/issues/54290
 
 ### INF-0875 `vllm_kimi_k3_fp8_latent_cache_nan_bytes_pv_mask_bypass_mla_decode_detonation` KDA 内核 NaN 污染 latent cache，P·V 穿透掩码
 
@@ -7116,7 +7116,7 @@
 - **影响对象**：数值结果（静默错误）
 - **影响详情**：value=NaN 时输出全表有限值 self+t1×t2 而非应有的全 NaN，调用方以为计算正常；原地接口同病；两段接口返回 0。
 - **改进措施**：检测 NaN 传播探针：value=NaN 时期望输出全 NaN，有限值即命中；修复 待定
-- **来源**：https://gitcode.com/cann/ops-math/issues/3894；https://gitcode.com/cann/ops-math/pull/6791；https://gitcode.com/cann/ops-math/issues/5329；https://gitcode.com/cann/ops-math/issues/5520
+- **来源**：https://gitcode.com/cann/ops-math/issues/3894；https://gitcode.com/cann/ops-math/pull/6791；https://gitcode.com/cann/ops-math/issues/5329；https://gitcode.com/cann/ops-math/issues/5520；https://gitcode.com/cann/ops-nn/issues/10901
 - **关联**：cross:TRN-0411
 
 ### INF-2161 `cann_msa_index_score_n2_gt1_reads_only_kv_head0` CANN MsaIndexScore N2>1 只读 KV head0
@@ -9797,7 +9797,7 @@
 - **原因行为**：tiling 只按 bias 元素数分型、不校验其是否等于 numCol；kernel 按 numColAligned 读 biasBuf，短 bias 末尾越界读入显存残留。
 - **影响对象**：数值结果；输出内容（静默错误）
 - **影响详情**：A2 910B2 x1/x2=[4,8]、gamma/beta=[8]、bias=[7]：两段 rc=0，kernel 越界读 4B，行均值/方差被残留污染，输出随显存内容变化；bias=[8] 对照正确。
-- **改进措施**：检测 传 biasOptional 长度比 numCol 少 1（如 hidden=8 传 [7]），与 bias=[8] 的合法对照逐元素比对；再跑 mssanitizer memcheck 看 AddLayerNorm kernel 的 illegal read。；修复 待定（issue open；WIP MR https://gitcode.com/cann/ops-nn/merge_requests/16776 补 shape/dtype 校验，合入未核实）
+- **改进措施**：检测 传 biasOptional 长度比 numCol 少 1（如 hidden=8 传 [7]），与 bias=[8] 的合法对照逐元素比对；再跑 mssanitizer memcheck 看 AddLayerNorm kernel 的 illegal read。；修复 issue #9885 closed（2026-12-01）；修复 MR !16776 合入/发布未核实
 - **来源**：https://gitcode.com/cann/ops-nn/issues/9885
 - **关联**：cross:TRN-0421
 
@@ -9841,10 +9841,112 @@
 
 - **原因对象**：算子/内核 / sglang / _fwd_grouped_kernel
 - **原因行为**：AMD IS_GFX1250 的 BF16/FP32 计算分支被限制在 if 内，其他平台走两条未缩放 downcast：BF16 Q 与 softmax 权重 p 直接转 float8_e4m3fn。
-- **影响对象**：输出分布；数值结果；输出内容（静默错误）
+- **影响对象**：数值结果；输出分布；输出内容（静默错误）
 - **影响详情**：Qwen3/Gemma-2 GQA + --kv-cache-dtype fp8_e4m3 + triton：logprob 误差 3.38–4.13 nats，贪心 token 被改变；关 radix cache/CUDA graph 仍复现；main 0a3ec430。
 - **改进措施**：检测 GQA 模型开 --kv-cache-dtype fp8_e4m3 --attention-backend triton，与 bf16 KV 基线逐请求比对 logprob 与贪心 token；关掉 radix cache 与 CUDA graph 以排除缓存干扰。；修复 待定（issue open；应把 Q/P 的 BF16/FP32 计算路径移出 IS_GFX1250 条件）
 - **来源**：https://github.com/sgl-project/sglang/issues/54016
+
+### INF-2662 `renorm_128_block_half_columns_unscaled` Renorm 128 分块模板约一半列未缩放
+
+`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-01
+
+- **原因对象**：算子/内核 / cann / Renorm arch35 128 分块
+- **原因行为**：sliceCount=128 且 numBlocks>=128 时，分块索引错误使约一半列走了不缩放分支，输出直接返回原值。
+- **影响对象**：数值结果；输出内容（静默错误）
+- **影响详情**：Ascend950PR/CANN 9.3.0，fp32[8,16,128]、dim=2、p=2、maxNorm=1：128 列中 64 列缩放系数为 1.0（应 0.148823），最大元素偏差 0.859478；另 64 列正确，两段 rc=0。
+- **改进措施**：检测 待定；修复 issue open（2026-12-01）；修复 MR/发布未核实
+- **来源**：https://gitcode.com/cann/ops-nn/issues/10898
+
+### INF-2665 `inplace_renorm_pinf_multislice_zero` InplaceRenorm p=inf 多片大值整片清零
+
+`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-01
+
+- **原因对象**：算子/内核 / cann / InplaceRenorm p=inf 多片
+- **原因行为**：p=inf 的范数计算在多片路径上发生上溢/错误分支，scale 被算成 0，整片输出写成 0；单片路径正确。
+- **影响对象**：数值结果；输出内容（静默错误）
+- **影响详情**：Ascend950PR/CANN 9.3.0，|x|=3.4028235e38、maxNorm=3、p=inf：[1,16] 单片输出 3.0 正确；[2,16] 两片输出整片 0（应 ±3），两段 rc=0。
+- **改进措施**：检测 待定；修复 issue open（2026-12-01）；修复 MR/发布未核实
+- **来源**：https://gitcode.com/cann/ops-nn/issues/10823
+
+### INF-2666 `addmv_int8_out_int32_wraps_narrow_domain` Addmv int8/uint8 宽出参被按窄整型回绕
+
+`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-01
+
+- **原因对象**：算子/内核 / cann / aclnnAddmv 整数通路
+- **原因行为**：int8/uint8 输入配 out=int32 时首段不拒绝，整数乘加仍按 8 位域累加，结果按 2^8 回绕后写入 int32 出参。
+- **影响对象**：数值结果；输出内容（静默错误）
+- **影响详情**：Atlas A2 910B2/CANN 9.3.0，mat 全 100、vec 全 3、N=8：int8 与 uint8 的 out=int32 均返回 [96,96]（应为 2400），两段 rc=0；int16 对照 2400 正确。
+- **改进措施**：检测 待定；修复 issue open（2026-11-28）；修复 MR/发布未核实
+- **来源**：https://gitcode.com/cann/ops-nn/issues/10532
+
+### INF-2667 `add_layer_norm_bias_dtype_reinterpret` AddLayerNorm bias dtype 越表未校验按 x 重解释
+
+`故障` · `pending_audit` · `documented` · `var` · 发现 2026-12-01
+
+- **原因对象**：算子/内核 / cann / aclnnAddLayerNorm bias 校验
+- **原因行为**：biasOptional 的 dtype 不在资料组合表内时首段仍放行，kernel 固定按 x1 的 dtype 读取 bias 缓冲，字节被重新解释。
+- **影响对象**：数值结果；输出内容（静默错误）
+- **影响详情**：A2 910B2，x1/x2=fp16、gamma/beta=fp32、bias=fp32 或 bf16：两段 rc=0，输出 512/512 元素超差，fp32 bias 最大误差 2.22、bf16 0.60；合法 bias=fp16 对照 0 错。
+- **改进措施**：检测 待定；修复 issue closed；修复 MR/发布未核实
+- **来源**：https://gitcode.com/cann/ops-nn/issues/9902
+- **关联**：var:INF-2652
+
+### INF-2669 `npu_copy_view_rebinds_storage_lost_write` NPU copy_ 将视图目标换绑存储致基张量未写
+
+`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-01
+
+- **原因对象**：算子/内核 / torch_npu / copy_ 视图写路径
+- **原因行为**：copy_ 的目标为 slice/view 且源为转置切片时，实现给目标重新分配存储并把张量换绑，原基张量的存储从未被写入。
+- **影响对象**：数值结果；输出内容（静默错误）
+- **影响详情**：Atlas 300I Duo/310P3、CANN 9.3.0、torch_npu 2.10：对 buf.select(0,0) copy_ 后视图读 0.5、buf 仍全 0（应首块 0.5），data_ptr 改变且 _base 变 None；独立张量也被换绑。
+- **改进措施**：检测 待定；修复 issue open；修复 MR/发布未核实
+- **来源**：https://gitcode.com/Ascend/pytorch/issues/6581
+
+### INF-2670 `attn_epilogue_mm2_fixpipe_oob_write` attn_epilogue MM2 尾块 Fixpipe 越界写 GM
+
+`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-01
+
+- **原因对象**：算子/内核 / cann / attn_epilogue MM2 尾块
+- **原因行为**：T 非 base_m 整数倍时，MM2 输出阶段按整 tile 写 gm_out，越界行数随 T 变化，未按真实 T 截断尾块。
+- **影响对象**：数值结果；输出内容（静默错误）
+- **影响详情**：Ascend950PR/CANN 9.3.0，T=6953、NG=2、ND：越界写触发 aicore error 161/507015；T 落在已映射内存时精度对比仍通过；NG=8/ND 的 T∈[2000,8192] 中 5553/6192（约90%）越界，最大 240 行。
+- **改进措施**：检测 待定；修复 issue open（2026-12-01）；修复 PR 新增 t6953 用例，合入未核实
+- **来源**：https://gitcode.com/cann/ops-transformer/issues/9174
+
+### INF-2672 `npu_ge_cpu_scalar_uses_less_scalar` NPU torch.ge CPU 0 维标量丢等号
+
+`故障` · `pending_audit` · `documented` · `var` · 发现 2026-12-01
+
+- **原因对象**：算子/内核 / torch_npu / GeKernelNpuOpApi 标量分支
+- **原因行为**：ge(Tensor,Tensor) 的 self.dim()==0 且非 NPU 分支把 self>=other 改写成 other<=self 时误调 aclnnLessScalar（严格小于），等号被丢掉。
+- **影响对象**：数值结果；输出内容（静默错误）
+- **影响详情**：Ascend950PR、torch_npu 2.12：torch.ge(torch.tensor(3.0), torch.tensor([1.0,5.0],device='npu')) 返回 [False,False]，应为 [True,False]。
+- **改进措施**：检测 待定；修复 issue open；修复为两处 aclnnLessScalar→aclnnLessEqualScalar（含 DO_COMPATIBILITY 与 EXEC_NPU_CMD），合入未核实
+- **来源**：https://gitcode.com/Ascend/op-plugin/issues/780
+- **关联**：var:INF-1503
+
+### INF-2674 `custom_kernels_ignore_strided_inputs` 自定义 kernel 忽略非连续 stride 致错值与越界写
+
+`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-01
+
+- **原因对象**：算子/内核 / cuda / 多框架自定义 kernel
+- **原因行为**：这些 CUDA/Triton kernel 直接用 data_ptr 和打包偏移，不检查 is_contiguous 也不读取真实 stride/offset；非连续切片被按连续布局读写。
+- **影响对象**：数值结果；输出内容（静默错误）
+- **影响详情**：vLLM/sglang/TRT-LLM/FlashInfer 多个 kernel 对 base[:, :128] 等列切片返回错值（max_abs_diff 102–9802），部分越界覆盖切片外内存；部分偏移视图直接 misaligned address。
+- **改进措施**：检测 待定；修复 多个 issue open（vllm #70375/#70377/#70382/#70758、sglang #53582/#53583、TensorRT-LLM #22992、FlashInfer #10092/#10176/#10177）；统一方向为按 stride 索引或 TORCH_CHECK 拒绝，合入未核实
+- **来源**：https://github.com/vllm-project/vllm/issues/70375；https://github.com/vllm-project/vllm/issues/70377；https://github.com/vllm-project/vllm/issues/70382；https://github.com/vllm-project/vllm/issues/70758；https://github.com/sgl-project/sglang/issues/53582；https://github.com/sgl-project/sglang/issues/53583；https://github.com/NVIDIA/TensorRT-LLM/issues/22992；https://github.com/flashinfer-ai/flashinfer/issues/10092；https://github.com/flashinfer-ai/flashinfer/issues/10176；https://github.com/flashinfer-ai/flashinfer/issues/10177
+
+### INF-2677 `npu_gru_fp32_silent_fallback_fp16` NPU GRU fp32 静默回退 fp16-only 实现
+
+`故障` · `pending_audit` · `documented` · `var` · 发现 2026-12-01
+
+- **原因对象**：算子/内核 / torch_npu / GRU/DynamicGRUV2 回退
+- **原因行为**：aclnnGRU 未发布时 DO_COMPATIBILITY 回退到 acl_op::gru（DynamicGRUV2），该实现以 fp16 为主，fp32 输入不报错却精度极差或异步失败无输出。
+- **影响对象**：数值结果；输出内容（静默错误）
+- **影响详情**：op-plugin master 2026-07-31：GRU FP32 在 CANN 无 aclnnGRU 时静默回退 fp16-only DynamicGRUV2，官方 fp32 测试 tolerance 放宽到 1e-1，实测异步 kernel 失败、静默错误/无输出；不报错。
+- **改进措施**：检测 待定；修复 issue open；需 CANN 发布 aclnnGRU 或在 fp32 回退时显式报错/告警，合入未核实
+- **来源**：https://gitcode.com/Ascend/op-plugin/issues/458
+- **关联**：var:INF-2323
 
 ## 编译器
 
@@ -10855,8 +10957,8 @@
 - **原因行为**：looped reduction 的 index 累加器是循环携带的，喂给双源 tl.reduce 后本后端返回当前 lane 坐标而非累加器里的全局下标，每轮把下标重置为 tile 内偏移。
 - **影响对象**：数值结果（静默错误）
 - **影响详情**：动态 shape 且归约轴长度超过单个 tile 时，需要 indices 的 argmax/argmin/max(dim=) 返回的下标被限制在 tile 长度内，与 eager 大面积不一致；归约轴不超过一个 tile 的静态 shape 不暴露。
-- **改进措施**：检测 动态 shape 下对归约轴做 argmax/argmin 并与 eager 比 indices 范围；看返回值是否全部落在 tile 长度内（静态小 shape 用例查不出来）；修复 dynamic_shape_opt 分支提交 afa0b99b4 改为两次单源归约（先求极值再求最小下标），并配 50a658b57 用内建 tl.max/tl.min 避开 tl.reduce 编译慢路径；两提交须一并合入，未核实是否已进主线
-- **来源**：https://gitcode.com/Ascend/pytorch/issues/4108
+- **改进措施**：检测 动态 shape 下对归约轴做 argmax/argmin 并与 eager 比 indices 范围；看返回值是否全部落在 tile 长度内（静态小 shape 用例查不出来）；修复 动态 shape 分支先用 afa0b99b4/50a658b57 两次单源归约绕过；#6298 的修复 PR !50215（open，未核实合入）在 TE 生成码中用 npu_max_with_index/npu_min_with_index 保留全局 index，并修正 int64 哨兵降级。
+- **来源**：https://gitcode.com/Ascend/pytorch/issues/4108；https://gitcode.com/Ascend/pytorch/issues/6298；https://gitcode.com/Ascend/pytorch/merge_requests/50215
 
 ### INF-1734 `ms_dvm_fusion_pp_mtp_step2_divergence` DVM 融合在 PP+MTP 第 2 步起确定性数值突变
 
@@ -11979,6 +12081,51 @@
 - **影响详情**：triton 3.9.0/main 458c1a25、sm90：对 allow_tf32=False 的 FP32 dot 生成 wgmma...tf32.tf32，尾数从 23 位降到 10 位，无告警；默认 allow_tf32=True 时行为不变。
 - **改进措施**：检测 用 convert_triton_to_gluon(..., sm90) 翻译 FP32 tl.dot(allow_tf32=False)，检查生成 PTX 是 fma.rn.f32 还是 wgmma...tf32；或对比数值尾数。；修复 issue closed；修复/发布未核实；应改为 allow_tf32 if allow_tf32 is not None else True
 - **来源**：https://github.com/triton-lang/triton/issues/12972
+
+### INF-2663 `vllm_ascend_piecewise_python_op_not_dispatched` PIECEWISE 图内 Python 自定义算子未执行输出恒零
+
+`故障` · `pending_audit` · `documented` · `var` · 发现 2026-12-01
+
+- **原因对象**：编译器 / vllm-ascend / PIECEWISE 图捕获
+- **原因行为**：Python-only 自定义算子被完整捕获进 PIECEWISE 图，重放不调用 op_func；默认 VLLM_USE_BREAKABLE_CUDAGRAPH=0 时 eager_break_during_capture 为空操作。
+- **影响对象**：隐状态；输出内容（静默错误）
+- **影响详情**：A5 910B4、VLLM_COMPILE+PIECEWISE、12 层 GDN 混合模型：自定义 GDN 核的原地输出在重放中保持零初始化，embedding 输出与「GDN 置零」eager 结果逐位相同，服务无报错且 prefill 反而快约 2.9 倍；eager 对照正确。
+- **改进措施**：检测 待定；修复 issue open；临时规避 VLLM_USE_BREAKABLE_CUDAGRAPH=1 可恢复正确数值（issue 实测），根治 PR 未核实
+- **来源**：https://github.com/vllm-project/vllm-ascend/issues/23792
+- **关联**：var:INF-1811
+
+### INF-2668 `aten_ldexp_libdevice_semantics_wrong` TE 后端 aten.ldexp 下沉 libdevice 全元素算错
+
+`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-01
+
+- **原因对象**：编译器 / torch_npu / triton_experimental ldexp
+- **原因行为**：aten.ldexp 的 TE lowering 直接调用 CANN triton 的 libdevice.ldexp，该实现的指数/参数语义与标准不符，整段结果错误。
+- **影响对象**：数值结果；输出内容（静默错误）
+- **影响详情**：Ascend950DT、torch 2.15/ triton-ascend 3.6、TE 后端：8192 元素 8192 错、max_abs 483.7（N=16384 时 16384/16384 错）；NPU eager 0 错，m*exp2(e) 等价写法 0 错。
+- **改进措施**：检测 待定；修复 PR !50127 open：在 NPUTritonKernelOverrides 用两段 exp2 替代 libdevice.ldexp，实测 N=16384 由 16384 错降为 0；极端指数仍有 ULP 偏差，合入/发布未核实
+- **来源**：https://gitcode.com/Ascend/pytorch/issues/6328；https://gitcode.com/Ascend/pytorch/merge_requests/50127
+
+### INF-2673 `c10d_functional_out_consumed_before_wait` TE 后端 c10d *_out 未等异步通信完成即被消费
+
+`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-01
+
+- **原因对象**：编译器 / torch_npu / triton_experimental c10d
+- **原因行为**：TE 将 _c10d_functional collective 留在 fallback 黑名单，*_out 被包成 auto_functionalized_v2，下游在 HCCL 完成前读取输出，缺少 wait_tensor。
+- **影响对象**：数值结果；输出内容（静默错误）
+- **影响详情**：Ascend NPU、TE 后端、2 rank：all_gather_into_tensor_out 编译后下游读到 2.00390625，正确值 12.0；错误依赖时序，无报错。
+- **改进措施**：检测 待定；修复 issue open；修复方案为 post-grad pass 解包 auto_functionalized_v2 并在 collective 后插入 wait_tensor，合入未核实
+- **来源**：https://gitcode.com/Ascend/pytorch/issues/6579
+
+### INF-2676 `triton_flatten_nested_loop_i32_overflow_zero_trip` Triton flatten 嵌套循环 i32 溢出静默执行 0 次
+
+`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-01
+
+- **原因对象**：编译器 / triton / FuseNestedLoops flatten
+- **原因行为**：flatten=True 时 FuseNestedLoops 用 signed i32 计算 ub-lb，跨度超 INT32_MAX 回绕为负，扁平化 trip count 变为 0。
+- **影响对象**：数值结果；输出内容（静默错误）
+- **影响详情**：Triton 3.9/main、RTX 3090 与 H100：lb=-1.5e9、ub=1.5e9、step=1e9 的三次合法循环，flatten=False 得 96.0，flatten=True 得 0.0，无告警；所有中间变量都在 int32 内。
+- **改进措施**：检测 待定；修复 issue open；建议在计算 trip count 前把 lb/ub/step 扩到 i64，合入未核实
+- **来源**：https://github.com/triton-lang/triton/issues/12956
 
 ## 运行时/执行
 
@@ -15831,7 +15978,7 @@
 - **影响对象**：KV状态；输出内容（静默错误）
 - **影响详情**：prefix 被 device pool 驱逐后从 host tier 命中时，byte-identical 请求输出流畅但答非所问（20/20 全错），cached_tokens 与 finish_reason 均正常；冷启动与 device 命中全对。
 - **改进措施**：检测 待定；修复 待定
-- **来源**：https://github.com/sgl-project/sglang/issues/39830
+- **来源**：https://github.com/sgl-project/sglang/issues/39830；https://github.com/vllm-project/vllm/issues/70632
 - **关联**：var:INF-0586
 
 ### INF-0634 `vllm_mamba_block_size_explicit_conv_ssm_forward_strided_slice_oob_engine_death` vLLM 显式 mamba-block-size 对齐切片为空致引擎死亡
@@ -16384,7 +16531,7 @@
 - **影响对象**：KV状态；输出内容（质量退化）
 - **影响详情**：NemotronH 等 Mamba 混合模型开启 extra_buffer 策略且多请求 prefill 时，batch 中多数请求缓存的 SSM state 位置错误；prefix 命中后恢复错误状态，输出静默退化，无 crash、无 assert。
 - **改进措施**：检测 待定；修复 待定
-- **来源**：https://github.com/sgl-project/sglang/pull/33450
+- **来源**：https://github.com/sgl-project/sglang/pull/33450；https://github.com/vllm-project/vllm/issues/70066
 
 ### INF-0821 `heterogeneous_attention_memory_runtime_observability` 异构 attention memory 运行时观测契约与损坏定位
 
@@ -25566,10 +25713,43 @@
 
 - **原因对象**：量化 / msmodelslim / GLM52 mtp_preprocess
 - **原因行为**：MTP 预处理只对主干返回的 h 做 norm、漏加 residual；remove_zero_and_shift 按首个 0 值而非首位置删 token；QuaRot 下 MTP 辅助权重未旋转。
-- **影响对象**：隐状态；模型权重；输出内容（质量退化）
+- **影响对象**：模型权重；隐状态；输出内容（质量退化）
 - **影响详情**：GLM-5.2/5.3 量化校准：MTP 校准激活与主干残差错位、token 移位错、QuaRot 坐标混用，可致校准激活错误或流程中止；仅加测试时 13 项失败，修复后 90 passed。
 - **改进措施**：检测 对 mtp_preprocess 输入/输出逐层比对：主干 (h,residual) 是否合流、remove_zero_and_shift 在 [4,0,6,7] 上应得 [0,6,7,next]；再开/关 QuaRot 检查 MTP 辅助权重坐标与 lm_head dtype。；修复 issue open；正文给出修复要点与 90 passed 回归，PR 链接/发布未核实
 - **来源**：https://gitcode.com/Ascend/msmodelslim/issues/720
+
+### INF-2664 `grouped_quant_max_amax_cross_core_race` GroupedQuantMax 跨核合并 amax 偶发返回次大值
+
+`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-01
+
+- **原因对象**：量化 / cann / GroupedQuantMax amax 合并
+- **原因行为**：分组 amax 的跨核合并缺少同步/归约保护，重复调用时组内最大值可能被次大值覆盖，y 与两段返回码正常。
+- **影响对象**：数值结果；输出内容（静默错误）
+- **影响详情**：Ascend950PR/CANN 9.3.0.P009，x=fp32[8,3]、groupList=[3,8]：200 次重复调用 47 次（23.5%）amax 组 0 返回 2.1852 而非 3.8461，另外两轮 16.5%/29.0%；y 逐字节正确，两段 rc=0。
+- **改进措施**：检测 待定；修复 issue open（2026-12-01）；修复 MR/发布未核实
+- **来源**：https://gitcode.com/cann/ops-nn/issues/11001
+
+### INF-2671 `online_fp8_tp_multithread_layer_order_scale` 在线 FP8 TP 多线程加载致层间 amax 串扰
+
+`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-01
+
+- **原因对象**：量化 / vllm / online FP8 权重加载
+- **原因行为**：多线程 safetensors 加载按完成顺序产出 shard，TP 各 rank 处理层顺序不同；逐层 all_reduce(MAX) 在 collective 中把不同层的 amax 合并，得到错误 weight_scale。
+- **影响对象**：模型权重；数值结果；输出内容（静默错误）
+- **影响详情**：ROCm gfx1201、TP=2、online fp8、MiniMax-H3-Image：173/208 层在不同 rank 的处理位置不一致；weight_scale 随运行变化（如 0.00809/0.00420/0.01423），常等于另一层真实 scale，输出逐次变化且无报错。
+- **改进措施**：检测 待定；修复 issue open；修复 PR 改为按文件顺序产出 shard，合入未核实
+- **来源**：https://github.com/vllm-project/vllm/issues/69781
+
+### INF-2675 `mm_fp4_sm107_alpha_rounded_to_output_dtype` SM107 mm_fp4 把 alpha 先舍入到输出 dtype
+
+`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-01
+
+- **原因对象**：量化 / flashinfer / sm107 block-scaled GEMM
+- **原因行为**：SM107 cute-dsl 的 mm_fp4 在 epilogue 前将 alpha 转成输出 dtype，再与 FP32 累加器相乘；alpha 很小时下溢/为 0，很大时变 inf。
+- **影响对象**：数值结果；输出内容（静默错误）
+- **影响详情**：SM107（CC 10.7）、fp16 输出：alpha<2^-25 时全元素 0，alpha<2^-14 丢精度，alpha≥65520 时 inf；bf16 输出相对偏差可达 2^-9；SM100/103/120 保留 FP32 alpha 无此问题。
+- **改进措施**：检测 待定；修复 issue open；建议 alpha[0].to(cutlass.Float32)，合入未核实
+- **来源**：https://github.com/flashinfer-ai/flashinfer/issues/10041
 
 ## 位置编码
 
