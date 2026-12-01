@@ -4,7 +4,7 @@ slug: msmodelslim_glm_mtp_preprocess_residual_shift_quarot
 aliases: []
 title: msmodelslim GLM MTP 校准残差与移位错误
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 量化
@@ -13,6 +13,7 @@ cause:
   behavior: MTP 预处理只对主干返回的 h 做 norm、漏加 residual；remove_zero_and_shift 按首个 0 值而非首位置删 token；QuaRot 下 MTP 辅助权重未旋转。
 effect:
   objects:
+  - 隐状态
   - 模型权重
   - 输出内容
   detail: GLM-5.2/5.3 量化校准：MTP 校准激活与主干残差错位、token 移位错、QuaRot 坐标混用，可致校准激活错误或流程中止；仅加测试时 13 项失败，修复后 90 passed。
@@ -39,3 +40,19 @@ original:
 migration:
   method: scan
   scanned: '2026-11-30'
+  audit:
+    round: daily-audit-2026-12-01
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    corrected:
+      effect:
+        from: 模型权重
+        to: 隐状态
+    uncertain:
+    - visibility

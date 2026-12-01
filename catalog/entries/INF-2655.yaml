@@ -4,7 +4,7 @@ slug: cann_embedding_renorm_neg_inf_as_pos_inf
 aliases: []
 title: EmbeddingRenorm 把 normType=-inf 当 +inf
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 算子/内核
@@ -13,6 +13,7 @@ cause:
   behavior: normType=-inf 时实现按 max|x| 计算并缩放，而公式与 torch 的 p→-inf 极限是 min|x|；同仓 Renorm 对 p<0 直接返回 161002。
 effect:
   objects:
+  - 数值结果
   - 模型权重
   - 输出内容
   detail: A2 910B2 selfRef 4×3 第 2 行 [0,3,4]、indices=[2]、maxNorm=1：normType=2 缩放为 [0,0.6,0.8] 正确；-inf 被缩成 [0,0.75,1.0]（scale=1/4），按公式应保持不变；两段不报错。
@@ -39,3 +40,14 @@ original:
 migration:
   method: scan
   scanned: '2026-11-30'
+  audit:
+    round: daily-audit-2026-12-01
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel: []
+    corrected:
+      effect:
+        from: 模型权重
+        to: 数值结果

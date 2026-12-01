@@ -3,7 +3,7 @@
 > 本文件由 `python3 tools/catalog_tool.py build` 从 `catalog/entries/*.yaml` 生成，**不要手改**。
 > 字段说明见 `catalog/SCHEMA.md`，受控词表见 `catalog/vocab.yaml`。
 
-共 2661 条；状态：active 2571、merged 15、pending_audit 15、retired 60
+共 2661 条；状态：active 2586、merged 15、retired 60
 
 | 原因子系统 | 条数 |
 |---|---|
@@ -9757,10 +9757,10 @@
 
 ### INF-2647 `ops_nn_unique_dim_nan_row_dedup` aclnnUniqueDim NaN 行去重错乱且 inverse 未写
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-11-30
+`故障` · `active` · `documented` · `NEW` · 发现 2026-11-30
 
 - **原因对象**：算子/内核 / cann / UniqueDim AICore 去重内核
-- **原因行为**：AICore 去重内核未按 NaN 语义处理：含 NaN 行被当成与另一有限行相等，valueOut 写成重复行，inverseOut 对应元素完全不写。
+- **原因行为**：AICore 高性能 UniqueDim 内核在 self 含全 NaN 行且 returnInverse=1 时，valueOut 未输出 NaN 行而重复有限行，inverseOut 对应元素未写入。
 - **影响对象**：数值结果；输出内容（静默错误）
 - **影响详情**：950PR fp32[3,2] dim=0 含一行 NaN：valueOut 第 2 行重复有限行、NaN 行消失，inverseOut 该元素保留调用前填充值；两段 rc=0/0；4×1 同形复现。
 - **改进措施**：检测 构造含全 NaN 行的小矩阵，与 torch.unique(dim=, return_inverse=True) 对拍；输出缓冲预填哨兵，检查 valueOut 行数与 inverseOut 每个元素是否被写。；修复 待定（issue 2026-11-30 open，未见修复 MR；950 AICore 高性能 kernel）
@@ -9768,19 +9768,19 @@
 
 ### INF-2648 `torch_npu_clamp_int8_scalar_wrap` torch_npu clamp int8 越界标量环绕错值
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-11-30
+`故障` · `active` · `documented` · `NEW` · 发现 2026-11-30
 
 - **原因对象**：算子/内核 / torch_npu / opapi 标量转换/clamp
 - **原因行为**：opapi 把 float 标量转 int8 时未做 checked_convert，-200 按补码截断成 56；clamp 按该值执行，输出被静默改写。
 - **影响对象**：数值结果；输出内容（静默错误）
-- **影响详情**：910B3 int8 clamp(min=-200)：返回成功，输出按 56 截断而非 CPU 的饱和/报错；profiler 确认 AICPU ClipByValueV2 承接，-200→56；原地入口直接改写输入。
+- **影响详情**：torch_npu 2.5.1+CANN 9.0.0+910B3，int8 Tensor 的 clamp/min/max 标量超出[-128,127]时，NPU 返回成功，边界按 256 取模，如 min=-200 输出按 56 截断而非 CPU 饱和/报错。
 - **改进措施**：检测 对 int8 张量用超出 [-128,127] 的 min/max 标量调用 clamp，与 CPU 结果逐元素比对；同时用 profiler 确认落到 ClipByValueV2。；修复 issue closed；修复方案为 opapi 标量转换层增加 checked_convert 并补单测（issue 正文），PR 与发布未核实
 - **来源**：https://gitcode.com/Ascend/pytorch/issues/6392
 - **关联**：cross:TRN-0394
 
 ### INF-2651 `cann_gemm_beta_epsilon_zero_drop` aclnnGemm 丢弃小于 FLT_EPSILON 的 beta*C
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-11-30
+`故障` · `active` · `documented` · `NEW` · 发现 2026-11-30
 
 - **原因对象**：算子/内核 / cann / aclnnGemm host op_api
 - **原因行为**：aclnn_gemm.cpp 以 |beta|<=FLT_EPSILON 判零并跳过 beta*C 分支，合法小 beta 被当成 0；PyTorch 只在 beta==0 时跳过。
@@ -9791,7 +9791,7 @@
 
 ### INF-2652 `cann_add_layer_norm_bias_optional_oob` AddLayerNorm 短 bias 越界读静默污染整行
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-11-30
+`故障` · `active` · `documented` · `NEW` · 发现 2026-11-30
 
 - **原因对象**：算子/内核 / cann / AddLayerNorm tiling
 - **原因行为**：tiling 只按 bias 元素数分型、不校验其是否等于 numCol；kernel 按 numColAligned 读 biasBuf，短 bias 末尾越界读入显存残留。
@@ -9803,7 +9803,7 @@
 
 ### INF-2653 `cann_addbmm_beta_self_batch_repeat` Addbmm β·self 在 batch 广播下重复累加
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-11-30
+`故障` · `active` · `documented` · `NEW` · 发现 2026-11-30
 
 - **原因对象**：算子/内核 / cann / aclnnAddbmm bias 融合分支
 - **原因行为**：batch1 batch=1、batch2 batch=B>1、selfRef 首维=1 且 β=α=1 时，bias 融合分支把 β·selfRef 复制 B 份后累加。
@@ -9815,18 +9815,18 @@
 
 ### INF-2655 `cann_embedding_renorm_neg_inf_as_pos_inf` EmbeddingRenorm 把 normType=-inf 当 +inf
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-11-30
+`故障` · `active` · `documented` · `NEW` · 发现 2026-11-30
 
 - **原因对象**：算子/内核 / cann / aclnnEmbeddingRenorm
 - **原因行为**：normType=-inf 时实现按 max|x| 计算并缩放，而公式与 torch 的 p→-inf 极限是 min|x|；同仓 Renorm 对 p<0 直接返回 161002。
-- **影响对象**：模型权重；输出内容（静默错误）
+- **影响对象**：数值结果；模型权重；输出内容（静默错误）
 - **影响详情**：A2 910B2 selfRef 4×3 第 2 行 [0,3,4]、indices=[2]、maxNorm=1：normType=2 缩放为 [0,0.6,0.8] 正确；-inf 被缩成 [0,0.75,1.0]（scale=1/4），按公式应保持不变；两段不报错。
 - **改进措施**：检测 对同一 embedding 行分别用 normType=2 与 -inf 调用，和 torch.embedding_renorm_ 对拍；-inf 下若发生 1/max|x| 缩放且行实际变化，即为本条。；修复 issue closed；修复 MR/发布未核实；建议对 p<0 拒绝（与 aclnnRenorm 一致）或按 min 实现
 - **来源**：https://gitcode.com/cann/ops-nn/issues/10019
 
 ### INF-2657 `vllm_mistral_round_bf16_nan_to_neg_zero` Mistral Large 4 融合核把 NaN 洗成 -0.0
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-11-30
+`故障` · `active` · `documented` · `NEW` · 发现 2026-11-30
 
 - **原因对象**：算子/内核 / vllm / _round_bf16 / ssmax
 - **原因行为**：_round_bf16 用整数化舍入实现 fp32→bf16，NaN 的 0x7FFFFFFF 位型被搬进符号位得到 -0.0；复用该 helper 的融合 kernel 全部丢失 NaN。
@@ -9837,11 +9837,11 @@
 
 ### INF-2658 `sglang_triton_fp8_kv_decode_unscaled_q_p` Triton FP8 KV decode 把未缩放 Q/P 降 fp8
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-11-30
+`故障` · `active` · `documented` · `NEW` · 发现 2026-11-30
 
 - **原因对象**：算子/内核 / sglang / _fwd_grouped_kernel
 - **原因行为**：AMD IS_GFX1250 的 BF16/FP32 计算分支被限制在 if 内，其他平台走两条未缩放 downcast：BF16 Q 与 softmax 权重 p 直接转 float8_e4m3fn。
-- **影响对象**：数值结果；输出分布；输出内容（静默错误）
+- **影响对象**：输出分布；数值结果；输出内容（静默错误）
 - **影响详情**：Qwen3/Gemma-2 GQA + --kv-cache-dtype fp8_e4m3 + triton：logprob 误差 3.38–4.13 nats，贪心 token 被改变；关 radix cache/CUDA graph 仍复现；main 0a3ec430。
 - **改进措施**：检测 GQA 模型开 --kv-cache-dtype fp8_e4m3 --attention-backend triton，与 bf16 KV 基线逐请求比对 logprob 与贪心 token；关掉 radix cache 与 CUDA graph 以排除缓存干扰。；修复 待定（issue open；应把 Q/P 的 BF16/FP32 计算路径移出 IS_GFX1250 条件）
 - **来源**：https://github.com/sgl-project/sglang/issues/54016
@@ -11971,7 +11971,7 @@
 
 ### INF-2660 `triton_gluon_translator_allow_tf32_forced_true` Gluon 翻译器把 allow_tf32=False 强制为 True
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-11-30
+`故障` · `active` · `documented` · `NEW` · 发现 2026-11-30
 
 - **原因对象**：编译器 / triton / hopper_helpers.py
 - **原因行为**：hopper_helpers.py:52 写 allow_tf32 = allow_tf32 or True，False 被 Python 短路求值成 True，FP32 tl.dot 被翻成 tf32 WGMMA 而非 IEEE FMA。
@@ -14067,7 +14067,7 @@
 
 ### INF-2659 `trtllm_torchdist_recv_temp_tensor_buffer_untouched` TorchDist.recv 收到临时张量调用方缓冲不变
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-11-30
+`故障` · `active` · `documented` · `NEW` · 发现 2026-11-30
 
 - **原因对象**：集合通信 / tensorrt-llm / TorchDist.recv
 - **原因行为**：recv 标注 in-place，却用 torch.empty_like(torch.from_numpy(buf)) 新建临时张量接收，数据写进临时张量，调用方 buf 保持全零/旧值。
@@ -14078,7 +14078,7 @@
 
 ### INF-2661 `vllm_stateless_pg_all_reduce_ignores_op` StatelessProcessGroup 忽略 AVG 等 ReduceOp
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-11-30
+`故障` · `active` · `documented` · `NEW` · 发现 2026-11-30
 
 - **原因对象**：集合通信 / vllm / StatelessPG.all_reduce
 - **原因行为**：all_reduce 只实现 SUM/PRODUCT/MAX/MIN 四个分支且无 else：AVG/PREMUL_SUM/BAND/BOR/BXOR 全部原样返回首 rank 张量。
@@ -18938,7 +18938,7 @@
 
 ### INF-2656 `vllm_nixl_compat_hash_missing_main_revision` NIXL 兼容哈希漏主模型 revision 串 KV
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-11-30
+`故障` · `active` · `documented` · `NEW` · 发现 2026-11-30
 
 - **原因对象**：KV缓存 / vllm / NixlConnector 兼容哈希
 - **原因行为**：compute_nixl_compatibility_hash 把 draft 模型 revision 纳入哈希，却漏掉主模型 revision；同 model id 不同 --revision 的 P/D 实例握手通过。
@@ -25540,7 +25540,7 @@
 
 ### INF-2649 `cann_fused_quant_matmul_weightnz_missing_nz_binary` FusedQuantMatmulWeightNz 缺 NZ 二进制错读
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-11-30
+`故障` · `active` · `documented` · `NEW` · 发现 2026-11-30
 
 - **原因对象**：量化 / cann / FusedQuantMatmulWeightNz
 - **原因行为**：发布件 binary.json 只列 6 个 ND_ND 变体、未打包 ND_NZ；NZ 入口回落到 ND_ND 二进制，把 NZ 亲和排布缓冲按 ND 行主序读。
@@ -25551,10 +25551,10 @@
 
 ### INF-2650 `cann_gmm_swiglu_quant_a8w4_k_not_multiple_64` GroupedMatmulSwigluQuant A8W4 K 非64倍数错值
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-11-30
+`故障` · `active` · `documented` · `NEW` · 发现 2026-11-30
 
 - **原因对象**：量化 / cann / GMM SwigluQuant A8W4
-- **原因行为**：A8W4 高低 4bit 拆分路径假定 K 为 64 的倍数：ND 入口丢弃 K 尾块或整段 matmul 项，NZ 入口截断 K 尾部，K%16==0 即被 host 放行。
+- **原因行为**：A8W4高低4bit拆分路径在K%16==0但K%64!=0时错误按K为64倍数处理：ND入口结果错误；NZ入口K=16/32/48 matmul项不参与，K=80/96仅计算前64。
 - **影响对象**：数值结果；输出内容（静默错误）
 - **影响详情**：A2/A3 K=96：V2 有 1811/2048 元素与等价 K=64 不同、max diff 243；WeightNz V2 在 K=16/32/48 时 matmul 项整段消失、K=80/96 只算前 64；两段 rc=0。
 - **改进措施**：检测 把 K 从 64 扩到 96（新增 K 段权重全置 0），要求输出与 K=64 逐字节相同；再按位置移动 x 的非零段，观察输出是否只在 K[0,64) 有贡献。；修复 issue #8674/#8687 均 closed（2026-11-30 前）；修复 MR 与发布版本未核实；官方 ST 仅覆盖 K=64
@@ -25562,11 +25562,11 @@
 
 ### INF-2654 `msmodelslim_glm_mtp_preprocess_residual_shift_quarot` msmodelslim GLM MTP 校准残差与移位错误
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-11-30
+`故障` · `active` · `documented` · `NEW` · 发现 2026-11-30
 
 - **原因对象**：量化 / msmodelslim / GLM52 mtp_preprocess
 - **原因行为**：MTP 预处理只对主干返回的 h 做 norm、漏加 residual；remove_zero_and_shift 按首个 0 值而非首位置删 token；QuaRot 下 MTP 辅助权重未旋转。
-- **影响对象**：模型权重；输出内容（质量退化）
+- **影响对象**：隐状态；模型权重；输出内容（质量退化）
 - **影响详情**：GLM-5.2/5.3 量化校准：MTP 校准激活与主干残差错位、token 移位错、QuaRot 坐标混用，可致校准激活错误或流程中止；仅加测试时 13 项失败，修复后 90 passed。
 - **改进措施**：检测 对 mtp_preprocess 输入/输出逐层比对：主干 (h,residual) 是否合流、remove_zero_and_shift 在 [4,0,6,7] 上应得 [0,6,7,next]；再开/关 QuaRot 检查 MTP 辅助权重坐标与 lm_head dtype。；修复 issue open；正文给出修复要点与 90 passed 回归，PR 链接/发布未核实
 - **来源**：https://gitcode.com/Ascend/msmodelslim/issues/720

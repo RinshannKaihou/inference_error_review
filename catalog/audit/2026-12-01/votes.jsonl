@@ -1,0 +1,159 @@
+{"job": "baseC|INF-2647|deepseek-v4.1-flash", "model": "deepseek-v4.1-flash", "result": {"kind": "故障", "subsystem": "算子/内核", "effect": "数值结果", "visibility": "静默错误"}}
+{"job": "baseC|INF-2650|deepseek-v4.1-flash", "model": "deepseek-v4.1-flash", "result": {"kind": "故障", "subsystem": "量化", "effect": "数值结果", "visibility": "静默错误"}}
+{"job": "baseC|INF-2648|deepseek-v4.1-flash", "model": "deepseek-v4.1-flash", "result": {"kind": "故障", "subsystem": "算子/内核", "effect": "数值结果", "visibility": "静默错误"}}
+{"job": "baseC|INF-2647|qwen3.8-flash", "model": "qwen3.8-flash", "result": {"kind": "故障", "subsystem": "算子/内核", "effect": "数值结果", "visibility": "静默错误"}}
+{"job": "baseC|INF-2651|deepseek-v4.1-flash", "model": "deepseek-v4.1-flash", "result": {"kind": "故障", "subsystem": "算子/内核", "effect": "数值结果", "visibility": "静默错误"}}
+{"job": "baseC|INF-2648|qwen3.8-flash", "model": "qwen3.8-flash", "result": {"kind": "故障", "subsystem": "算子/内核", "effect": "数值结果", "visibility": "静默错误"}}
+{"job": "baseC|INF-2649|deepseek-v4.1-flash", "model": "deepseek-v4.1-flash", "result": {"kind": "故障", "subsystem": "构建/发布", "effect": "数值结果", "visibility": "静默错误"}}
+{"job": "baseC|INF-2651|glm-5.3-flash", "model": "glm-5.3-flash", "result": {"kind": "故障", "subsystem": "算子/内核", "effect": "数值结果", "visibility": "静默错误"}}
+{"job": "baseC|INF-2647|glm-5.3-flash", "model": "glm-5.3-flash", "result": {"kind": "故障", "subsystem": "算子/内核", "effect": "数值结果", "visibility": "静默错误"}}
+{"job": "baseC|INF-2653|deepseek-v4.1-flash", "model": "deepseek-v4.1-flash", "result": {"kind": "故障", "subsystem": "算子/内核", "effect": "数值结果", "visibility": "静默错误"}}
+{"job": "baseC|INF-2651|qwen3.8-flash", "model": "qwen3.8-flash", "result": {"kind": "故障", "subsystem": "算子/内核", "effect": "数值结果", "visibility": "静默错误"}}
+{"job": "baseC|INF-2652|deepseek-v4.1-flash", "model": "deepseek-v4.1-flash", "result": {"kind": "故障", "subsystem": "算子/内核", "effect": "数值结果", "visibility": "不可复现"}}
+{"job": "baseC|INF-2648|glm-5.3-flash", "model": "glm-5.3-flash", "result": {"kind": "故障", "subsystem": "算子/内核", "effect": "数值结果", "visibility": "静默错误"}}
+{"job": "baseC|INF-2650|qwen3.8-flash", "model": "qwen3.8-flash", "result": {"kind": "故障", "subsystem": "量化", "effect": "数值结果", "visibility": "静默错误"}}
+{"job": "baseC|INF-2653|qwen3.8-flash", "model": "qwen3.8-flash", "result": {"kind": "故障", "subsystem": "算子/内核", "effect": "数值结果", "visibility": "静默错误"}}
+{"job": "baseC|INF-2650|glm-5.3-flash", "model": "glm-5.3-flash", "result": {"kind": "故障", "subsystem": "量化", "effect": "数值结果", "visibility": "静默错误"}}
+{"job": "baseC|INF-2653|glm-5.3-flash", "model": "glm-5.3-flash", "result": {"kind": "故障", "subsystem": "算子/内核", "effect": "数值结果", "visibility": "静默错误"}}
+{"job": "baseC|INF-2655|deepseek-v4.1-flash", "model": "deepseek-v4.1-flash", "result": {"kind": "故障", "subsystem": "算子/内核", "effect": "数值结果", "visibility": "静默错误"}}
+{"job": "baseC|INF-2656|deepseek-v4.1-flash", "model": "deepseek-v4.1-flash", "result": {"kind": "故障", "subsystem": "KV缓存", "effect": "KV状态", "visibility": "静默错误"}}
+{"job": "baseC|INF-2656|qwen3.8-flash", "model": "qwen3.8-flash", "result": {"kind": "故障", "subsystem": "KV缓存", "effect": "KV状态", "visibility": "质量退化"}}
+{"job": "baseC|INF-2657|deepseek-v4.1-flash", "model": "deepseek-v4.1-flash", "result": {"kind": "故障", "subsystem": "算子/内核", "effect": "数值结果", "visibility": "静默错误"}}
+{"job": "baseC|INF-2652|qwen3.8-flash", "model": "qwen3.8-flash", "result": {"kind": "故障", "subsystem": "算子/内核", "effect": "数值结果", "visibility": "静默错误"}}
+{"job": "baseC|INF-2655|qwen3.8-flash", "model": "qwen3.8-flash", "result": {"kind": "故障", "subsystem": "算子/内核", "effect": "数值结果", "visibility": "静默错误"}}
+{"job": "baseC|INF-2655|glm-5.3-flash", "model": "glm-5.3-flash", "result": {"kind": "故障", "subsystem": "算子/内核", "effect": "数值结果", "visibility": "静默错误"}}
+{"job": "baseC|INF-2657|qwen3.8-flash", "model": "qwen3.8-flash", "result": {"kind": "故障", "subsystem": "算子/内核", "effect": "数值结果", "visibility": "静默错误"}}
+{"job": "baseC|INF-2652|glm-5.3-flash", "model": "glm-5.3-flash", "result": {"kind": "故障", "subsystem": "算子/内核", "effect": "数值结果", "visibility": "静默错误"}}
+{"job": "baseC|INF-2649|qwen3.8-flash", "model": "qwen3.8-flash", "result": {"kind": "故障", "subsystem": "量化", "effect": "数值结果", "visibility": "静默错误"}}
+{"job": "baseC|INF-2654|qwen3.8-flash", "model": "qwen3.8-flash", "result": {"kind": "故障", "subsystem": "量化", "effect": "数值结果", "visibility": "静默错误"}}
+{"job": "baseC|INF-2659|deepseek-v4.1-flash", "model": "deepseek-v4.1-flash", "result": {"kind": "故障", "subsystem": "集合通信", "effect": "数值结果", "visibility": "静默错误"}}
+{"job": "baseC|INF-2660|deepseek-v4.1-flash", "model": "deepseek-v4.1-flash", "result": {"kind": "故障", "subsystem": "编译器", "effect": "数值结果", "visibility": "静默错误"}}
+{"job": "baseC|INF-2659|qwen3.8-flash", "model": "qwen3.8-flash", "result": {"kind": "故障", "subsystem": "集合通信", "effect": "数值结果", "visibility": "静默错误"}}
+{"job": "baseC|INF-2660|glm-5.3-flash", "model": "glm-5.3-flash", "result": {"kind": "故障", "subsystem": "编译器", "effect": "数值结果", "visibility": "静默错误"}}
+{"job": "baseC|INF-2660|qwen3.8-flash", "model": "qwen3.8-flash", "result": {"kind": "故障", "subsystem": "编译器", "effect": "数值结果", "visibility": "静默错误"}}
+{"job": "baseC|INF-2654|deepseek-v4.1-flash", "model": "deepseek-v4.1-flash", "result": {"kind": "故障", "subsystem": "量化", "effect": "隐状态", "visibility": "质量退化"}}
+{"job": "baseC|INF-2659|glm-5.3-flash", "model": "glm-5.3-flash", "result": {"kind": "故障", "subsystem": "集合通信", "effect": "数值结果", "visibility": "静默错误"}}
+{"job": "baseC|INF-2661|deepseek-v4.1-flash", "model": "deepseek-v4.1-flash", "result": {"kind": "故障", "subsystem": "集合通信", "effect": "数值结果", "visibility": "静默错误"}}
+{"job": "baseC|INF-2661|glm-5.3-flash", "model": "glm-5.3-flash", "result": {"kind": "故障", "subsystem": "集合通信", "effect": "数值结果", "visibility": "静默错误"}}
+{"job": "baseC|INF-2658|deepseek-v4.1-flash", "model": "deepseek-v4.1-flash", "result": {"kind": "故障", "subsystem": "算子/内核", "effect": "输出分布", "visibility": "静默错误"}, "attempts": 2}
+{"job": "baseC|INF-2656|glm-5.3-flash", "model": "glm-5.3-flash", "result": {"kind": "故障", "subsystem": "KV缓存", "effect": "KV状态", "visibility": "静默错误"}, "attempts": 2}
+{"job": "baseC|INF-2657|glm-5.3-flash", "model": "glm-5.3-flash", "result": {"kind": "故障", "subsystem": "算子/内核", "effect": "数值结果", "visibility": "静默错误"}, "attempts": 2}
+{"job": "baseF|INF-2647|deepseek-v4.1-flash", "model": "deepseek-v4.1-flash", "result": [{"title": false, "component": false, "behavior": true, "detail": false}, {"behavior": {"problem": "unsupported", "quote": "含 NaN 行被当成与另一有限行相等", "evidence": "valueOut 为 [30,28],[86,39],[30,28]（NaN 行消失、有限行被重复），inverseOut 为 [1,<填充值>,0]（第 2 元素一个字节都没写）"}}]}
+{"job": "baseC|INF-2661|qwen3.8-flash", "model": "qwen3.8-flash", "result": {"kind": "故障", "subsystem": "集合通信", "effect": "数值结果", "visibility": "静默错误"}}
+{"job": "baseF|INF-2648|deepseek-v4.1-flash", "model": "deepseek-v4.1-flash", "result": [{"title": false, "component": false, "behavior": false, "detail": true}, {"detail": {"problem": "unsupported", "quote": "原地入口直接改写输入", "evidence": "原文只说明输出被截断、NPU 返回成功，未提及原地（in-place）入口或对输入的改写"}}]}
+{"job": "baseF|INF-2649|deepseek-v4.1-flash", "model": "deepseek-v4.1-flash", "result": [{"title": false, "component": false, "behavior": false, "detail": false}, {}]}
+{"job": "baseC|INF-2658|qwen3.8-flash", "model": "qwen3.8-flash", "result": {"kind": "故障", "subsystem": "量化", "effect": "输出分布", "visibility": "静默错误"}}
+{"job": "baseF|INF-2650|deepseek-v4.1-flash", "model": "deepseek-v4.1-flash", "result": [{"title": false, "component": false, "behavior": true, "detail": false}, {"behavior": {"problem": "unsupported", "quote": "ND 入口丢弃 K 尾块或整段 matmul 项", "evidence": "K=16/32/48 时 matmul 项整段不参与、输出只剩 weightAssistMatrix 项，K=80/96 只算前 64"}}]}
+{"job": "baseC|INF-2654|glm-5.3-flash", "model": "glm-5.3-flash", "result": null, "attempts": 2, "fail": "rejected", "raw": "{\"kind\": \"故障\", \"subsystem\": \"量化\", \"effect\": \"隐状态、模型权重\", \"visibility\": \"质量退化\"}"}
+{"job": "baseC|INF-2649|glm-5.3-flash", "model": "glm-5.3-flash", "result": {"kind": "故障", "subsystem": "算子/内核", "effect": "数值结果", "visibility": "静默错误"}}
+{"job": "baseF|INF-2649|qwen3.8-flash", "model": "qwen3.8-flash", "result": [{"title": false, "component": false, "behavior": false, "detail": true}, {"detail": {"problem": "overstated", "quote": "故长期漏检", "evidence": "n=32 的资料示例完全正常，所以只在真实模型的非 32 对齐形状上暴露，靠对拍或换 ND 入口才能发现。"}}]}
+{"job": "baseF|INF-2649|glm-5.3-flash", "model": "glm-5.3-flash", "result": [{"title": false, "component": false, "behavior": false, "detail": false}, {}]}
+{"job": "baseF|INF-2648|qwen3.8-flash", "model": "qwen3.8-flash", "result": [{"title": false, "component": false, "behavior": true, "detail": true}, {"behavior": {"problem": "mixed", "quote": "输出被静默改写", "evidence": "同一段量化后处理在 NPU 上静默产出不同结果"}, "detail": {"problem": "unsupported", "quote": "原地入口直接改写输入", "evidence": "对 int8 Tensor 执行 x.clamp(min=-200)，NPU 返回成功，但输出被按 -200 mod 256 = 56 截断"}}]}
+{"job": "baseF|INF-2651|deepseek-v4.1-flash", "model": "deepseek-v4.1-flash", "result": [{"title": true, "component": false, "behavior": false, "detail": false}, {"title": {"problem": "unsupported", "quote": "丢弃小于 FLT_EPSILON 的 beta*C", "evidence": "用 `|beta| <= FLT_EPSILON` 判断是否跳过 beta*C"}}]}
+{"job": "baseF|INF-2652|deepseek-v4.1-flash", "model": "deepseek-v4.1-flash", "result": [{"title": false, "component": false, "behavior": true, "detail": true}, {"behavior": {"problem": "unsupported", "quote": "kernel 按 numColAligned 读 biasBuf", "evidence": "biasBufSize = dtSize*biasNum*numColAligned，kernel 按 numCol=8 读 bias"}, "detail": {"problem": "mixed", "quote": "kernel 越界读 4B", "evidence": "末尾 1 个元素读到 bias 缓冲区之外"}}]}
+{"job": "baseF|INF-2651|glm-5.3-flash", "model": "glm-5.3-flash", "result": [{"title": false, "component": false, "behavior": false, "detail": false}, {}]}
+{"job": "baseF|INF-2653|deepseek-v4.1-flash", "model": "deepseek-v4.1-flash", "result": [{"title": false, "component": false, "behavior": false, "detail": false}, {}]}
+{"job": "baseF|INF-2651|qwen3.8-flash", "model": "qwen3.8-flash", "result": [{"title": false, "component": false, "behavior": true, "detail": false}, {"behavior": {"problem": "unsupported", "quote": "PyTorch 只在 beta==0 时跳过", "evidence": "torch.addmm 同输入在 beta=1e-8 时输出 1e22（只在 beta==0 时跳过）"}}]}
+{"job": "baseF|INF-2654|deepseek-v4.1-flash", "model": "deepseek-v4.1-flash", "result": [{"title": false, "component": false, "behavior": false, "detail": false}, {}]}
+{"job": "baseC|INF-2658|glm-5.3-flash", "model": "glm-5.3-flash", "result": {"kind": "故障", "subsystem": "量化", "effect": "数值结果", "visibility": "静默错误"}, "attempts": 2}
+{"job": "baseF|INF-2652|qwen3.8-flash", "model": "qwen3.8-flash", "result": [{"title": false, "component": false, "behavior": false, "detail": false}, {}]}
+{"job": "baseF|INF-2654|glm-5.3-flash", "model": "glm-5.3-flash", "result": [{"title": false, "component": false, "behavior": false, "detail": false}, {}]}
+{"job": "baseF|INF-2655|deepseek-v4.1-flash", "model": "deepseek-v4.1-flash", "result": [{"title": false, "component": false, "behavior": false, "detail": false}, {}]}
+{"job": "baseF|INF-2654|qwen3.8-flash", "model": "qwen3.8-flash", "result": [{"title": false, "component": false, "behavior": false, "detail": false}, {}]}
+{"job": "baseF|INF-2656|deepseek-v4.1-flash", "model": "deepseek-v4.1-flash", "result": [{"title": false, "component": false, "behavior": false, "detail": false}, {}]}
+{"job": "baseF|INF-2650|qwen3.8-flash", "model": "qwen3.8-flash", "result": [{"title": false, "component": false, "behavior": true, "detail": false}, {"behavior": {"problem": "unsupported", "quote": "ND 入口丢弃 K 尾块或整段 matmul 项", "evidence": "ND 入口（#8674，A2 910B2，CANN 9.3.0，master 1190d88e）：把 K 从 64 扩到 96、新增 k∈[64,96) 权重全置 0（数学上不贡献），Q 仍有 1811/2048 元素与 K=64 不同，max diff 243（int8 满量程 127）；K=80/96/112/144/160/176/224 全错，K=64/128/192/256 正确，A4W4 与 A8W8 在 K=96 正确，问题在 A8W4 高低 4bit 拆分路径。NZ 入口（#8687，master 未列，A3）：K=16/32/48 时 matmul 项整段不参与、输出只剩 w"}}]}
+{"job": "baseF|INF-2656|qwen3.8-flash", "model": "qwen3.8-flash", "result": [{"title": false, "component": false, "behavior": true, "detail": true}, {"behavior": {"problem": "mixed", "quote": "同 model id 不同 --revision 的 P/D 实例握手通过。", "evidence": "结果是 prefill 与 decode 实例从同一 model ID 但不同 --revision 启动时仍能通过握手"}, "detail": {"problem": "unsupported", "quote": "输出静默错误，无报错/告警。", "evidence": "请求不报错，输出却是错乱或答非所问"}}]}
+{"job": "baseF|INF-2656|glm-5.3-flash", "model": "glm-5.3-flash", "result": [{"title": false, "component": false, "behavior": false, "detail": false}, {}]}
+{"job": "baseF|INF-2657|deepseek-v4.1-flash", "model": "deepseek-v4.1-flash", "result": [{"title": false, "component": false, "behavior": false, "detail": false}, {}]}
+{"job": "baseF|INF-2655|qwen3.8-flash", "model": "qwen3.8-flash", "result": [{"title": false, "component": false, "behavior": false, "detail": false}, {}]}
+{"job": "baseF|INF-2657|glm-5.3-flash", "model": "glm-5.3-flash", "result": [{"title": false, "component": false, "behavior": false, "detail": false}, {}]}
+{"job": "baseF|INF-2647|qwen3.8-flash", "model": "qwen3.8-flash", "result": [{"title": false, "component": false, "behavior": true, "detail": false}, {"behavior": {"problem": "unsupported", "quote": "含 NaN 行被当成与另一有限行相等", "evidence": "valueOut 为 [30,28],[86,39],[30,28]（NaN 行消失、有限行被重复），inverseOut 为 [1,<填充值>,0]（第 2 元素一个字节都没写）"}}]}
+{"job": "baseF|INF-2648|glm-5.3-flash", "model": "glm-5.3-flash", "result": [{"title": false, "component": false, "behavior": false, "detail": true}, {"detail": {"problem": "unsupported", "quote": "原地入口直接改写输入", "evidence": "原文无任何关于原地（in-place）入口或改写输入的描述；原文仅说明输出被错误截断（如“输出被按 -200 mod 256 = 56 截断”“输出整表被错误截断”“静默产出不同结果”）"}}]}
+{"job": "baseF|INF-2659|deepseek-v4.1-flash", "model": "deepseek-v4.1-flash", "result": [{"title": false, "component": false, "behavior": false, "detail": false}, {}]}
+{"job": "baseF|INF-2658|glm-5.3-flash", "model": "glm-5.3-flash", "result": [{"title": false, "component": false, "behavior": false, "detail": false}, {}]}
+{"job": "baseF|INF-2658|deepseek-v4.1-flash", "model": "deepseek-v4.1-flash", "result": [{"title": false, "component": false, "behavior": false, "detail": false}, {}]}
+{"job": "baseF|INF-2653|qwen3.8-flash", "model": "qwen3.8-flash", "result": [{"title": false, "component": false, "behavior": false, "detail": true}, {"detail": {"problem": "unsupported", "quote": "A3/A2：selfRef=[1,2]、batch1=[1,1,2]、batch2=[4,2,2]、β=α=1 实测 [12,16]，公式应 [9,10]", "evidence": "aclnnInplaceAddbmm（A3 910_93，CANN 9.3.0.P009）...实测 selfRef=[1,2]、batch1=[1,1,2] 全 1、batch2=[4,2,2] 全 1、β=α=1：两段 rc=0/0，输出 [12,16]，公式应为 [9,10]...非原地 aclnnAddbmm 同根因见 #10552（A2 910B2/CANN 9.2.0）"}}]}
+{"job": "baseF|INF-2660|deepseek-v4.1-flash", "model": "deepseek-v4.1-flash", "result": [{"title": false, "component": false, "behavior": false, "detail": false}, {}]}
+{"job": "baseF|INF-2659|glm-5.3-flash", "model": "glm-5.3-flash", "result": [{"title": false, "component": false, "behavior": false, "detail": false}, {}]}
+{"job": "baseF|INF-2661|deepseek-v4.1-flash", "model": "deepseek-v4.1-flash", "result": [{"title": false, "component": false, "behavior": false, "detail": false}, {}]}
+{"job": "baseF|INF-2653|glm-5.3-flash", "model": "glm-5.3-flash", "result": [{"title": false, "component": false, "behavior": false, "detail": true}, {"detail": {"problem": "unsupported", "quote": "A3/A2：selfRef=[1,2]、batch1=[1,1,2]、batch2=[4,2,2]、β=α=1 实测 [12,16]", "evidence": "实测 selfRef=[1,2]、batch1=[1,1,2] 全 1、batch2=[4,2,2] 全 1、β=α=1：两段 rc=0/0，输出 [12,16] —— 该组实测仅见于 A3 aclnnInplaceAddbmm 段落；A2 的证据只有“非原地 aclnnAddbmm 同根因见 #10552（A2 910B2/CANN 9.2.0）”，原文并无 A2 上该组输入实测得 [12,16] 的记录"}}]}
+{"job": "baseF|INF-2655|glm-5.3-flash", "model": "glm-5.3-flash", "result": [{"title": false, "component": false, "behavior": false, "detail": false}, {}]}
+{"job": "baseF|INF-2658|qwen3.8-flash", "model": "qwen3.8-flash", "result": [{"title": false, "component": false, "behavior": false, "detail": false}, {}]}
+{"job": "baseF|INF-2661|qwen3.8-flash", "model": "qwen3.8-flash", "result": [{"title": false, "component": false, "behavior": false, "detail": false}, {}]}
+{"job": "baseF|INF-2659|qwen3.8-flash", "model": "qwen3.8-flash", "result": [{"title": false, "component": false, "behavior": false, "detail": true}, {"detail": {"problem": "mixed", "quote": "isend 侧正确共享内存，收/发不对称。", "evidence": "同文件的 isend 用 torch.from_numpy(buf) 正确共享内存，收/发两侧不对称。"}}]}
+{"job": "baseF|INF-2661|glm-5.3-flash", "model": "glm-5.3-flash", "result": [{"title": false, "component": false, "behavior": false, "detail": false}, {}]}
+{"job": "baseF|INF-2660|qwen3.8-flash", "model": "qwen3.8-flash", "result": [{"title": false, "component": false, "behavior": false, "detail": false}, {}]}
+{"job": "baseF|INF-2660|glm-5.3-flash", "model": "glm-5.3-flash", "result": [{"title": false, "component": false, "behavior": false, "detail": false}, {}]}
+{"job": "baseF|INF-2657|qwen3.8-flash", "model": "qwen3.8-flash", "result": [{"title": false, "component": false, "behavior": false, "detail": false}, {}]}
+{"job": "baseF|INF-2652|glm-5.3-flash", "model": "glm-5.3-flash", "result": [{"title": false, "component": false, "behavior": true, "detail": false}, {"behavior": {"problem": "unsupported", "quote": "kernel 按 numColAligned 读 biasBuf", "evidence": "op_kernel/add_layer_norm_kernel.h:196 的 biasBufSize = dtSize*biasNum*numColAligned，kernel 按 numCol=8 读 bias"}}]}
+{"job": "baseF|INF-2650|glm-5.3-flash", "model": "glm-5.3-flash", "result": [{"title": false, "component": false, "behavior": true, "detail": false}, {"behavior": {"problem": "unsupported", "quote": "ND 入口丢弃 K 尾块或整段 matmul 项，NZ 入口截断 K 尾部", "evidence": "原文将『matmul 项整段不参与』明确归于 NZ 入口：『NZ 入口（#8687，master 未列，A3）：K=16/32/48 时 matmul 项整段不参与、输出只剩 weightAssistMatrix 项，K=80/96 只算前 64』；而 ND 入口仅记『K=80/96/112/144/160/176/224 全错，K=64/128/192/256 正确』，并未描述 ND 入口丢弃 K 尾块或 matmul 项整段消失"}}]}
+{"job": "baseF|INF-2647|glm-5.3-flash", "model": "glm-5.3-flash", "result": [{"title": false, "component": false, "behavior": false, "detail": true}, {"detail": {"problem": "contradicts", "quote": "valueOut 第 2 行重复有限行", "evidence": "valueOut 为 [30,28],[86,39],[30,28]（NaN 行消失、有限行被重复）"}}]}
+{"job": "panelC|INF-2651|glm-5.3", "model": "glm-5.3", "result": {"kind": "故障", "subsystem": "算子/内核", "effect": "数值结果", "visibility": "静默错误"}}
+{"job": "panelC|INF-2647|glm-5.3", "model": "glm-5.3", "result": {"kind": "故障", "subsystem": "算子/内核", "effect": "数值结果", "visibility": "静默错误"}}
+{"job": "panelC|INF-2647|kimi-k3.1-pro", "model": "kimi-k3.1-pro", "result": {"kind": "故障", "subsystem": "算子/内核", "effect": "数值结果", "visibility": "静默错误"}}
+{"job": "panelC|INF-2651|kimi-k3.1-pro", "model": "kimi-k3.1-pro", "result": {"kind": "故障", "subsystem": "算子/内核", "effect": "数值结果", "visibility": "静默错误"}}
+{"job": "panelC|INF-2651|qwen3.8-max", "model": "qwen3.8-max", "result": {"kind": "故障", "subsystem": "算子/内核", "effect": "数值结果", "visibility": "静默错误"}}
+{"job": "panelC|INF-2648|glm-5.3", "model": "glm-5.3", "result": {"kind": "故障", "subsystem": "算子/内核", "effect": "数值结果", "visibility": "静默错误"}}
+{"job": "panelC|INF-2647|qwen3.8-max", "model": "qwen3.8-max", "result": {"kind": "故障", "subsystem": "算子/内核", "effect": "数值结果", "visibility": "静默错误"}}
+{"job": "panelC|INF-2648|kimi-k3.1-pro", "model": "kimi-k3.1-pro", "result": {"kind": "故障", "subsystem": "算子/内核", "effect": "数值结果", "visibility": "静默错误"}}
+{"job": "panelC|INF-2648|qwen3.8-max", "model": "qwen3.8-max", "result": {"kind": "故障", "subsystem": "算子/内核", "effect": "数值结果", "visibility": "静默错误"}}
+{"job": "panelC|INF-2653|glm-5.3", "model": "glm-5.3", "result": {"kind": "故障", "subsystem": "算子/内核", "effect": "数值结果", "visibility": "静默错误"}}
+{"job": "panelC|INF-2653|kimi-k3.1-pro", "model": "kimi-k3.1-pro", "result": {"kind": "故障", "subsystem": "算子/内核", "effect": "数值结果", "visibility": "静默错误"}}
+{"job": "panelC|INF-2653|qwen3.8-max", "model": "qwen3.8-max", "result": {"kind": "故障", "subsystem": "算子/内核", "effect": "数值结果", "visibility": "静默错误"}}
+{"job": "panelC|INF-2652|kimi-k3.1-pro", "model": "kimi-k3.1-pro", "result": {"kind": "故障", "subsystem": "算子/内核", "effect": "数值结果", "visibility": "不可复现"}}
+{"job": "panelC|INF-2652|qwen3.8-max", "model": "qwen3.8-max", "result": {"kind": "故障", "subsystem": "算子/内核", "effect": "数值结果", "visibility": "不可复现"}}
+{"job": "panelC|INF-2649|qwen3.8-max", "model": "qwen3.8-max", "result": {"kind": "故障", "subsystem": "量化", "effect": "数值结果", "visibility": "静默错误"}}
+{"job": "panelC|INF-2656|kimi-k3.1-pro", "model": "kimi-k3.1-pro", "result": {"kind": "故障", "subsystem": "KV缓存", "effect": "KV状态", "visibility": "静默错误"}}
+{"job": "panelC|INF-2652|glm-5.3", "model": "glm-5.3", "result": {"kind": "故障", "subsystem": "算子/内核", "effect": "数值结果", "visibility": "静默错误"}}
+{"job": "panelC|INF-2654|kimi-k3.1-pro", "model": "kimi-k3.1-pro", "result": {"kind": "故障", "subsystem": "量化", "effect": "隐状态", "visibility": "静默错误"}}
+{"job": "panelC|INF-2649|kimi-k3.1-pro", "model": "kimi-k3.1-pro", "result": {"kind": "故障", "subsystem": "构建/发布", "effect": "数值结果", "visibility": "静默错误"}}
+{"job": "panelC|INF-2656|qwen3.8-max", "model": "qwen3.8-max", "result": {"kind": "故障", "subsystem": "KV缓存", "effect": "KV状态", "visibility": "静默错误"}}
+{"job": "panelC|INF-2659|glm-5.3", "model": "glm-5.3", "result": {"kind": "故障", "subsystem": "集合通信", "effect": "数值结果", "visibility": "静默错误"}}
+{"job": "panelC|INF-2654|qwen3.8-max", "model": "qwen3.8-max", "result": {"kind": "故障", "subsystem": "量化", "effect": "隐状态", "visibility": "质量退化"}}
+{"job": "panelC|INF-2659|kimi-k3.1-pro", "model": "kimi-k3.1-pro", "result": {"kind": "故障", "subsystem": "集合通信", "effect": "数值结果", "visibility": "静默错误"}}
+{"job": "panelC|INF-2654|glm-5.3", "model": "glm-5.3", "result": {"kind": "故障", "subsystem": "量化", "effect": "隐状态", "visibility": "质量退化"}}
+{"job": "panelC|INF-2659|qwen3.8-max", "model": "qwen3.8-max", "result": {"kind": "故障", "subsystem": "集合通信", "effect": "数值结果", "visibility": "静默错误"}}
+{"job": "panelC|INF-2658|kimi-k3.1-pro", "model": "kimi-k3.1-pro", "result": {"kind": "故障", "subsystem": "量化", "effect": "输出分布", "visibility": "静默错误"}}
+{"job": "panelC|INF-2658|glm-5.3", "model": "glm-5.3", "result": {"kind": "故障", "subsystem": "算子/内核", "effect": "数值结果", "visibility": "静默错误"}}
+{"job": "panelF|INF-2648|kimi-k3.1-pro", "model": "kimi-k3.1-pro", "result": [{"title": false, "component": false, "behavior": false, "detail": true}, {"detail": {"problem": "unsupported", "quote": "原地入口直接改写输入", "evidence": "对 int8 Tensor 执行 x.clamp(min=-200)，NPU 返回成功，但输出被按 -200 mod 256 = 56 截断"}}]}
+{"job": "panelF|INF-2648|qwen3.8-max", "model": "qwen3.8-max", "result": [{"title": false, "component": false, "behavior": true, "detail": true}, {"behavior": {"problem": "mixed", "quote": "输出被静默改写", "evidence": "输出整表被错误截断；CPU 会饱和或直接报错，所以同一段量化后处理在 NPU 上静默产出不同结果。"}, "detail": {"problem": "unsupported", "quote": "原地入口直接改写输入", "evidence": "对 int8 Tensor 执行 x.clamp(min=-200)，NPU 返回成功，但输出被按 -200 mod 256 = 56 截断"}}]}
+{"job": "panelC|INF-2656|glm-5.3", "model": "glm-5.3", "result": {"kind": "故障", "subsystem": "KV缓存", "effect": "KV状态", "visibility": "静默错误"}}
+{"job": "panelC|INF-2658|qwen3.8-max", "model": "qwen3.8-max", "result": {"kind": "故障", "subsystem": "算子/内核", "effect": "输出分布", "visibility": "静默错误"}}
+{"job": "panelF|INF-2649|glm-5.3", "model": "glm-5.3", "result": [{"title": false, "component": false, "behavior": false, "detail": false}, {}]}
+{"job": "panelF|INF-2649|kimi-k3.1-pro", "model": "kimi-k3.1-pro", "result": [{"title": false, "component": false, "behavior": false, "detail": true}, {"detail": {"problem": "unsupported", "quote": "故长期漏检", "evidence": "n=32 的资料示例完全正常，所以只在真实模型的非 32 对齐形状上暴露，靠对拍或换 ND 入口才能发现。"}}]}
+{"job": "panelF|INF-2651|glm-5.3", "model": "glm-5.3", "result": [{"title": false, "component": false, "behavior": false, "detail": false}, {}]}
+{"job": "panelC|INF-2649|glm-5.3", "model": "glm-5.3", "result": {"kind": "故障", "subsystem": "量化", "effect": "数值结果", "visibility": "静默错误"}}
+{"job": "panelF|INF-2648|glm-5.3", "model": "glm-5.3", "result": [{"title": false, "component": false, "behavior": false, "detail": true}, {"detail": {"problem": "unsupported", "quote": "原地入口直接改写输入", "evidence": "原文仅述“对 int8 Tensor 执行 x.clamp(min=-200)，NPU 返回成功，但输出被按 -200 mod 256 = 56 截断”，通篇只讲输出被错误截断，从未提及任何“原地入口”或“改写输入”的事实"}}]}
+{"job": "panelF|INF-2647|kimi-k3.1-pro", "model": "kimi-k3.1-pro", "result": [{"title": false, "component": false, "behavior": true, "detail": true}, {"behavior": {"problem": "unsupported", "quote": "含 NaN 行被当成与另一有限行相等", "evidence": "valueOut 为 [30,28],[86,39],[30,28]（NaN 行消失、有限行被重复），inverseOut 为 [1,<填充值>,0]（第 2 元素一个字节都没写）"}, "detail": {"problem": "contradicts", "quote": "valueOut 第 2 行重复有限行", "evidence": "valueOut 为 [30,28],[86,39],[30,28]（NaN 行消失、有限行被重复）"}}]}
+{"job": "panelF|INF-2649|qwen3.8-max", "model": "qwen3.8-max", "result": [{"title": false, "component": false, "behavior": false, "detail": true}, {"detail": {"problem": "unsupported", "quote": "长期漏检", "evidence": "n=32 的资料示例完全正常，所以只在真实模型的非 32 对齐形状上暴露，靠对拍或换 ND 入口才能发现。"}}]}
+{"job": "panelF|INF-2647|qwen3.8-max", "model": "qwen3.8-max", "result": [{"title": false, "component": false, "behavior": true, "detail": false}, {"behavior": {"problem": "unsupported", "quote": "含 NaN 行被当成与另一有限行相等", "evidence": "NaN 行不出现，另一行的值被重复输出"}}]}
+{"job": "panelF|INF-2653|glm-5.3", "model": "glm-5.3", "result": [{"title": false, "component": false, "behavior": false, "detail": false}, {}]}
+{"job": "panelF|INF-2652|qwen3.8-max", "model": "qwen3.8-max", "result": [{"title": false, "component": false, "behavior": false, "detail": false}, {}]}
+{"job": "panelF|INF-2651|qwen3.8-max", "model": "qwen3.8-max", "result": [{"title": false, "component": false, "behavior": false, "detail": false}, {}]}
+{"job": "panelF|INF-2653|kimi-k3.1-pro", "model": "kimi-k3.1-pro", "result": [{"title": false, "component": false, "behavior": false, "detail": false}, {}]}
+{"job": "panelF|INF-2654|glm-5.3", "model": "glm-5.3", "result": [{"title": false, "component": false, "behavior": false, "detail": false}, {}]}
+{"job": "panelF|INF-2652|kimi-k3.1-pro", "model": "kimi-k3.1-pro", "result": [{"title": false, "component": false, "behavior": true, "detail": false}, {"behavior": {"problem": "unsupported", "quote": "kernel 按 numColAligned 读 biasBuf", "evidence": "op_kernel/add_layer_norm_kernel.h:196 的 biasBufSize = dtSize*biasNum*numColAligned，kernel 按 numCol=8 读 bias"}}]}
+{"job": "panelF|INF-2654|qwen3.8-max", "model": "qwen3.8-max", "result": [{"title": false, "component": false, "behavior": false, "detail": false}, {}]}
+{"job": "panelF|INF-2654|kimi-k3.1-pro", "model": "kimi-k3.1-pro", "result": [{"title": false, "component": false, "behavior": false, "detail": false}, {}]}
+{"job": "panelF|INF-2656|glm-5.3", "model": "glm-5.3", "result": [{"title": false, "component": false, "behavior": false, "detail": false}, {}]}
+{"job": "panelF|INF-2659|kimi-k3.1-pro", "model": "kimi-k3.1-pro", "result": [{"title": false, "component": false, "behavior": false, "detail": false}, {}]}
+{"job": "panelF|INF-2651|kimi-k3.1-pro", "model": "kimi-k3.1-pro", "result": [{"title": false, "component": false, "behavior": false, "detail": false}, {}]}
+{"job": "panelF|INF-2653|qwen3.8-max", "model": "qwen3.8-max", "result": [{"title": false, "component": false, "behavior": false, "detail": true}, {"detail": {"problem": "unsupported", "quote": "A3/A2：selfRef=[1,2]、batch1=[1,1,2]、batch2=[4,2,2]、β=α=1 实测 [12,16]，公式应 [9,10]", "evidence": "【机制】cann/ops-nn 的 aclnnInplaceAddbmm（A3 910_93，CANN 9.3.0.P009）... 实测 selfRef=[1,2]、batch1=[1,1,2] 全 1、batch2=[4,2,2] 全 1、β=α=1：两段 rc=0/0，输出 [12,16]，公式应为 [9,10]... 非原地 aclnnAddbmm 同根因见 #10552（A2 910B2/CANN 9.2.0）"}}]}
+{"job": "panelF|INF-2658|kimi-k3.1-pro", "model": "kimi-k3.1-pro", "result": [{"title": false, "component": true, "behavior": false, "detail": false}, {"component": {"problem": "unsupported", "quote": "_fwd_grouped_kernel", "evidence": "decode 阶段 _fwd_grouped_kernel_stage1"}}]}
+{"job": "panelF|INF-2656|qwen3.8-max", "model": "qwen3.8-max", "result": [{"title": false, "component": false, "behavior": true, "detail": true}, {"behavior": {"problem": "mixed", "quote": "同 model id 不同 --revision 的 P/D 实例握手通过", "evidence": "结果是 prefill 与 decode 实例从同一 model ID 但不同 --revision 启动时仍能通过握手"}, "detail": {"problem": "unsupported", "quote": "无报错/告警", "evidence": "请求不报错，输出却是错乱或答非所问，只有核对两侧 revision 才能发现"}}]}
+{"job": "panelF|INF-2659|qwen3.8-max", "model": "qwen3.8-max", "result": [{"title": false, "component": false, "behavior": false, "detail": false}, {}]}
+{"job": "panelF|INF-2656|kimi-k3.1-pro", "model": "kimi-k3.1-pro", "result": [{"title": false, "component": false, "behavior": false, "detail": true}, {"detail": {"problem": "unsupported", "quote": "无报错/告警", "evidence": "请求不报错，输出却是错乱或答非所问，只有核对两侧 revision 才能发现。"}}]}
+{"job": "panelF|INF-2659|glm-5.3", "model": "glm-5.3", "result": [{"title": false, "component": false, "behavior": false, "detail": true}, {"detail": {"problem": "mixed", "quote": "isend 侧正确共享内存，收/发不对称", "evidence": "同文件的 isend 用 torch.from_numpy(buf) 正确共享内存，收/发不对称（此内容出自【机制】因果侧，【行为效应】中并无 isend 相关描述，混入 detail 影响详情）"}}]}
+{"job": "panelF|INF-2652|glm-5.3", "model": "glm-5.3", "result": [{"title": false, "component": false, "behavior": false, "detail": false}, {}]}
+{"job": "panelF|INF-2658|glm-5.3", "model": "glm-5.3", "result": [{"title": false, "component": false, "behavior": false, "detail": false}, {}]}
+{"job": "panelF|INF-2658|qwen3.8-max", "model": "qwen3.8-max", "result": [{"title": true, "component": false, "behavior": false, "detail": false}, {"title": {"problem": "missing_condition", "quote": "Triton FP8 KV decode 把未缩放 Q/P 降 fp8", "evidence": "对 GQA（kv_group_num>=2，如 Qwen3、Gemma-2）做两组未缩放 downcast"}}]}
+{"job": "panelF|INF-2647|glm-5.3", "model": "glm-5.3", "result": [{"title": false, "component": false, "behavior": false, "detail": false}, {}], "attempts": 2}
+{"job": "fix|INF-2647", "model": "qwen3.8-max", "result": {"behavior": "AICore 高性能 UniqueDim 内核在 self 含全 NaN 行且 returnInverse=1 时，valueOut 未输出 NaN 行而重复有限行，inverseOut 对应元素未写入。"}}
+{"job": "fix|INF-2650", "model": "qwen3.8-max", "result": {"behavior": "A8W4高低4bit拆分路径在K%16==0但K%64!=0时错误按K为64倍数处理：ND入口结果错误；NZ入口K=16/32/48 matmul项不参与，K=80/96仅计算前64。"}}
+{"job": "fix|INF-2648", "model": "qwen3.8-max", "result": {"detail": "torch_npu 2.5.1+CANN 9.0.0+910B3，int8 Tensor 的 clamp/min/max 标量超出[-128,127]时，NPU 返回成功，边界按 256 取模，如 min=-200 输出按 56 截断而非 CPU 饱和/报错。"}}
+{"job": "verify|INF-2648|kimi-k3.1-pro", "model": "kimi-k3.1-pro", "result": [{"title": false, "component": false, "behavior": false, "detail": false}, {}]}
+{"job": "verify|INF-2648|glm-5.3", "model": "glm-5.3", "result": [{"title": false, "component": false, "behavior": false, "detail": false}, {}]}
+{"job": "verify|INF-2650|kimi-k3.1-pro", "model": "kimi-k3.1-pro", "result": [{"title": false, "component": false, "behavior": false, "detail": false}, {}]}
+{"job": "verify|INF-2647|kimi-k3.1-pro", "model": "kimi-k3.1-pro", "result": [{"title": false, "component": false, "behavior": false, "detail": true}, {"detail": {"problem": "contradicts", "quote": "valueOut 第 2 行重复有限行", "evidence": "valueOut 为 [30,28],[86,39],[30,28]（NaN 行消失、有限行被重复）"}}]}
+{"job": "verify|INF-2650|glm-5.3", "model": "glm-5.3", "result": [{"title": false, "component": false, "behavior": false, "detail": false}, {}]}
+{"job": "verify|INF-2647|glm-5.3", "model": "glm-5.3", "result": [{"title": false, "component": false, "behavior": false, "detail": false}, {}]}

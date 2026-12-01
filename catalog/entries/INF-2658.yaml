@@ -4,7 +4,7 @@ slug: sglang_triton_fp8_kv_decode_unscaled_q_p
 aliases: []
 title: Triton FP8 KV decode 把未缩放 Q/P 降 fp8
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 算子/内核
@@ -13,8 +13,8 @@ cause:
   behavior: AMD IS_GFX1250 的 BF16/FP32 计算分支被限制在 if 内，其他平台走两条未缩放 downcast：BF16 Q 与 softmax 权重 p 直接转 float8_e4m3fn。
 effect:
   objects:
-  - 数值结果
   - 输出分布
+  - 数值结果
   - 输出内容
   detail: Qwen3/Gemma-2 GQA + --kv-cache-dtype fp8_e4m3 + triton：logprob 误差 3.38–4.13 nats，贪心 token 被改变；关 radix cache/CUDA graph 仍复现；main 0a3ec430。
   visibility: 静默错误
@@ -40,3 +40,19 @@ original:
 migration:
   method: scan
   scanned: '2026-11-30'
+  audit:
+    round: daily-audit-2026-12-01
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    corrected:
+      effect:
+        from: 数值结果
+        to: 输出分布
+    uncertain:
+    - subsystem

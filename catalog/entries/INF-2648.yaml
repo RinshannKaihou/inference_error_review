@@ -4,7 +4,7 @@ slug: torch_npu_clamp_int8_scalar_wrap
 aliases: []
 title: torch_npu clamp int8 越界标量环绕错值
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 算子/内核
@@ -15,7 +15,7 @@ effect:
   objects:
   - 数值结果
   - 输出内容
-  detail: 910B3 int8 clamp(min=-200)：返回成功，输出按 56 截断而非 CPU 的饱和/报错；profiler 确认 AICPU ClipByValueV2 承接，-200→56；原地入口直接改写输入。
+  detail: torch_npu 2.5.1+CANN 9.0.0+910B3，int8 Tensor 的 clamp/min/max 标量超出[-128,127]时，NPU 返回成功，边界按 256 取模，如 min=-200 输出按 56 截断而非 CPU 饱和/报错。
   visibility: 静默错误
 mitigation:
   detect: 对 int8 张量用超出 [-128,127] 的 min/max 标量调用 clamp，与 CPU 结果逐元素比对；同时用 profiler 确认落到 ClipByValueV2。
@@ -41,3 +41,15 @@ original:
 migration:
   method: scan
   scanned: '2026-11-30'
+  audit:
+    round: daily-audit-2026-12-01
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    rewritten:
+    - detail
