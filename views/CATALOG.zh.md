@@ -3,25 +3,25 @@
 > 本文件由 `python3 tools/catalog_tool.py build` 从 `catalog/entries/*.yaml` 生成，**不要手改**。
 > 字段说明见 `catalog/SCHEMA.md`，受控词表见 `catalog/vocab.yaml`。
 
-共 2677 条；状态：active 2586、merged 15、pending_audit 16、retired 60
+共 2677 条；状态：active 2600、merged 15、pending_audit 2、retired 60
 
 | 原因子系统 | 条数 |
 |---|---|
 | 硬件 | 23 |
 | 算子/内核 | 858 |
-| 编译器 | 194 |
-| 运行时/执行 | 142 |
+| 编译器 | 193 |
+| 运行时/执行 | 143 |
 | 集合通信 | 47 |
 | 并行切分 | 32 |
 | KV缓存 | 401 |
 | 调度/服务 | 98 |
 | 输出解析 | 70 |
 | 解码/采样 | 164 |
-| 量化 | 260 |
+| 量化 | 259 |
 | 位置编码 | 46 |
 | 分词/模板 | 34 |
 | 模型定义 | 53 |
-| 权重/检查点 | 51 |
+| 权重/检查点 | 52 |
 | 数据管线 | 5 |
 | 优化器 | 4 |
 | 损失计算 | 3 |
@@ -9848,9 +9848,9 @@
 
 ### INF-2662 `renorm_128_block_half_columns_unscaled` Renorm 128 分块模板约一半列未缩放
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-01
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-01
 
-- **原因对象**：算子/内核 / cann / Renorm arch35 128 分块
+- **原因对象**：算子/内核 / cann / aclnnRenorm 128 分块模板
 - **原因行为**：sliceCount=128 且 numBlocks>=128 时，分块索引错误使约一半列走了不缩放分支，输出直接返回原值。
 - **影响对象**：数值结果；输出内容（静默错误）
 - **影响详情**：Ascend950PR/CANN 9.3.0，fp32[8,16,128]、dim=2、p=2、maxNorm=1：128 列中 64 列缩放系数为 1.0（应 0.148823），最大元素偏差 0.859478；另 64 列正确，两段 rc=0。
@@ -9870,7 +9870,7 @@
 
 ### INF-2666 `addmv_int8_out_int32_wraps_narrow_domain` Addmv int8/uint8 宽出参被按窄整型回绕
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-01
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-01
 
 - **原因对象**：算子/内核 / cann / aclnnAddmv 整数通路
 - **原因行为**：int8/uint8 输入配 out=int32 时首段不拒绝，整数乘加仍按 8 位域累加，结果按 2^8 回绕后写入 int32 出参。
@@ -9881,7 +9881,7 @@
 
 ### INF-2667 `add_layer_norm_bias_dtype_reinterpret` AddLayerNorm bias dtype 越表未校验按 x 重解释
 
-`故障` · `pending_audit` · `documented` · `var` · 发现 2026-12-01
+`故障` · `active` · `documented` · `var` · 发现 2026-12-01
 
 - **原因对象**：算子/内核 / cann / aclnnAddLayerNorm bias 校验
 - **原因行为**：biasOptional 的 dtype 不在资料组合表内时首段仍放行，kernel 固定按 x1 的 dtype 读取 bias 缓冲，字节被重新解释。
@@ -9893,7 +9893,7 @@
 
 ### INF-2669 `npu_copy_view_rebinds_storage_lost_write` NPU copy_ 将视图目标换绑存储致基张量未写
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-01
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-01
 
 - **原因对象**：算子/内核 / torch_npu / copy_ 视图写路径
 - **原因行为**：copy_ 的目标为 slice/view 且源为转置切片时，实现给目标重新分配存储并把张量换绑，原基张量的存储从未被写入。
@@ -9904,7 +9904,7 @@
 
 ### INF-2670 `attn_epilogue_mm2_fixpipe_oob_write` attn_epilogue MM2 尾块 Fixpipe 越界写 GM
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-01
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-01
 
 - **原因对象**：算子/内核 / cann / attn_epilogue MM2 尾块
 - **原因行为**：T 非 base_m 整数倍时，MM2 输出阶段按整 tile 写 gm_out，越界行数随 T 变化，未按真实 T 截断尾块。
@@ -9915,7 +9915,7 @@
 
 ### INF-2672 `npu_ge_cpu_scalar_uses_less_scalar` NPU torch.ge CPU 0 维标量丢等号
 
-`故障` · `pending_audit` · `documented` · `var` · 发现 2026-12-01
+`故障` · `active` · `documented` · `var` · 发现 2026-12-01
 
 - **原因对象**：算子/内核 / torch_npu / GeKernelNpuOpApi 标量分支
 - **原因行为**：ge(Tensor,Tensor) 的 self.dim()==0 且非 NPU 分支把 self>=other 改写成 other<=self 时误调 aclnnLessScalar（严格小于），等号被丢掉。
@@ -9938,7 +9938,7 @@
 
 ### INF-2677 `npu_gru_fp32_silent_fallback_fp16` NPU GRU fp32 静默回退 fp16-only 实现
 
-`故障` · `pending_audit` · `documented` · `var` · 发现 2026-12-01
+`故障` · `active` · `documented` · `var` · 发现 2026-12-01
 
 - **原因对象**：算子/内核 / torch_npu / GRU/DynamicGRUV2 回退
 - **原因行为**：aclnnGRU 未发布时 DO_COMPATIBILITY 回退到 acl_op::gru（DynamicGRUV2），该实现以 fp16 为主，fp32 输入不报错却精度极差或异步失败无输出。
@@ -12082,21 +12082,9 @@
 - **改进措施**：检测 用 convert_triton_to_gluon(..., sm90) 翻译 FP32 tl.dot(allow_tf32=False)，检查生成 PTX 是 fma.rn.f32 还是 wgmma...tf32；或对比数值尾数。；修复 issue closed；修复/发布未核实；应改为 allow_tf32 if allow_tf32 is not None else True
 - **来源**：https://github.com/triton-lang/triton/issues/12972
 
-### INF-2663 `vllm_ascend_piecewise_python_op_not_dispatched` PIECEWISE 图内 Python 自定义算子未执行输出恒零
-
-`故障` · `pending_audit` · `documented` · `var` · 发现 2026-12-01
-
-- **原因对象**：编译器 / vllm-ascend / PIECEWISE 图捕获
-- **原因行为**：Python-only 自定义算子被完整捕获进 PIECEWISE 图，重放不调用 op_func；默认 VLLM_USE_BREAKABLE_CUDAGRAPH=0 时 eager_break_during_capture 为空操作。
-- **影响对象**：隐状态；输出内容（静默错误）
-- **影响详情**：A5 910B4、VLLM_COMPILE+PIECEWISE、12 层 GDN 混合模型：自定义 GDN 核的原地输出在重放中保持零初始化，embedding 输出与「GDN 置零」eager 结果逐位相同，服务无报错且 prefill 反而快约 2.9 倍；eager 对照正确。
-- **改进措施**：检测 待定；修复 issue open；临时规避 VLLM_USE_BREAKABLE_CUDAGRAPH=1 可恢复正确数值（issue 实测），根治 PR 未核实
-- **来源**：https://github.com/vllm-project/vllm-ascend/issues/23792
-- **关联**：var:INF-1811
-
 ### INF-2668 `aten_ldexp_libdevice_semantics_wrong` TE 后端 aten.ldexp 下沉 libdevice 全元素算错
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-01
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-01
 
 - **原因对象**：编译器 / torch_npu / triton_experimental ldexp
 - **原因行为**：aten.ldexp 的 TE lowering 直接调用 CANN triton 的 libdevice.ldexp，该实现的指数/参数语义与标准不符，整段结果错误。
@@ -12107,23 +12095,23 @@
 
 ### INF-2673 `c10d_functional_out_consumed_before_wait` TE 后端 c10d *_out 未等异步通信完成即被消费
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-01
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-01
 
 - **原因对象**：编译器 / torch_npu / triton_experimental c10d
 - **原因行为**：TE 将 _c10d_functional collective 留在 fallback 黑名单，*_out 被包成 auto_functionalized_v2，下游在 HCCL 完成前读取输出，缺少 wait_tensor。
-- **影响对象**：数值结果；输出内容（静默错误）
+- **影响对象**：数值结果；输出内容（不可复现）
 - **影响详情**：Ascend NPU、TE 后端、2 rank：all_gather_into_tensor_out 编译后下游读到 2.00390625，正确值 12.0；错误依赖时序，无报错。
 - **改进措施**：检测 待定；修复 issue open；修复方案为 post-grad pass 解包 auto_functionalized_v2 并在 collective 后插入 wait_tensor，合入未核实
 - **来源**：https://gitcode.com/Ascend/pytorch/issues/6579
 
 ### INF-2676 `triton_flatten_nested_loop_i32_overflow_zero_trip` Triton flatten 嵌套循环 i32 溢出静默执行 0 次
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-01
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-01
 
 - **原因对象**：编译器 / triton / FuseNestedLoops flatten
 - **原因行为**：flatten=True 时 FuseNestedLoops 用 signed i32 计算 ub-lb，跨度超 INT32_MAX 回绕为负，扁平化 trip count 变为 0。
 - **影响对象**：数值结果；输出内容（静默错误）
-- **影响详情**：Triton 3.9/main、RTX 3090 与 H100：lb=-1.5e9、ub=1.5e9、step=1e9 的三次合法循环，flatten=False 得 96.0，flatten=True 得 0.0，无告警；所有中间变量都在 int32 内。
+- **影响详情**：Triton 3.9/main、RTX 3090与H100：lb=-1.5e9、ub=1.5e9、step=1e9，边界、步长与归纳变量在int32内，仅ub-lb超INT32_MAX；flatten=False得96.0，flatten=True无告警得0.0。
 - **改进措施**：检测 待定；修复 issue open；建议在计算 trip count 前把 lb/ub/step 扩到 i64，合入未核实
 - **来源**：https://github.com/triton-lang/triton/issues/12956
 
@@ -13708,6 +13696,18 @@
 - **影响详情**：DeepSeek-V4-Flash-DSpark W4A8 + Ascend KV Pool 下，命中前缀缓存的请求间歇答错（如 secret number 变 1、重复文本），9/9 次 engine 运行至少一次；改阻塞拷贝后 5/5 正确。
 - **改进措施**：检测 对比池命中请求与本地 prefix cache 输出；对 apply_write 前后加同步或阻塞拷贝做差分；修复 待定（issue 给出阻塞 H2D 的止血对照 5/5 正确；open，无修复 PR）
 - **来源**：https://github.com/vllm-project/vllm-ascend/issues/22798
+
+### INF-2663 `vllm_ascend_piecewise_python_op_not_dispatched` PIECEWISE 图内 Python 自定义算子未执行输出恒零
+
+`故障` · `active` · `documented` · `var` · 发现 2026-12-01
+
+- **原因对象**：运行时/执行 / vllm-ascend / PIECEWISE 图捕获
+- **原因行为**：direct_register_custom_op 注册且已从 splitting_ops 移除的 Python-only 自定义算子被完整捕获进 PIECEWISE 图段，重放不调用 op_func。
+- **影响对象**：数值结果；隐状态；输出内容（静默错误）
+- **影响详情**：A5 910B4、默认 VLLM_USE_BREAKABLE_CUDAGRAPH=0、VLLM_COMPILE+PIECEWISE、混合 GDN/线性注意力模型：自定义 GDN 核原地输出重放保持零，embedding 与置零 eager 逐位相同；无报错且 prefill 快约 2.9 倍。
+- **改进措施**：检测 待定；修复 issue open；临时规避 VLLM_USE_BREAKABLE_CUDAGRAPH=1 可恢复正确数值（issue 实测），根治 PR 未核实
+- **来源**：https://github.com/vllm-project/vllm-ascend/issues/23792
+- **关联**：var:INF-1811
 
 ## 集合通信
 
@@ -25720,32 +25720,21 @@
 
 ### INF-2664 `grouped_quant_max_amax_cross_core_race` GroupedQuantMax 跨核合并 amax 偶发返回次大值
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-01
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-01
 
 - **原因对象**：量化 / cann / GroupedQuantMax amax 合并
-- **原因行为**：分组 amax 的跨核合并缺少同步/归约保护，重复调用时组内最大值可能被次大值覆盖，y 与两段返回码正常。
+- **原因行为**：分组数≥2、同一份输入、同一进程内重复调用时，aclnnGroupedQuantMax arch35 跨核合并/同步路径缺陷致 amax 偶发返回组内次大值。
 - **影响对象**：数值结果；输出内容（静默错误）
-- **影响详情**：Ascend950PR/CANN 9.3.0.P009，x=fp32[8,3]、groupList=[3,8]：200 次重复调用 47 次（23.5%）amax 组 0 返回 2.1852 而非 3.8461，另外两轮 16.5%/29.0%；y 逐字节正确，两段 rc=0。
+- **影响详情**：Ascend950PR/CANN9.3.0.P009 arch35路径，分组数≥2、同一份输入、同一进程内重复调用：200次47次不一致（23.5%）；iter51组0 amax为2.185200、期望3.846100，另两轮16.5%/29.0%；y始终正确、两段接口返回0。
 - **改进措施**：检测 待定；修复 issue open（2026-12-01）；修复 MR/发布未核实
 - **来源**：https://gitcode.com/cann/ops-nn/issues/11001
 
-### INF-2671 `online_fp8_tp_multithread_layer_order_scale` 在线 FP8 TP 多线程加载致层间 amax 串扰
-
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-01
-
-- **原因对象**：量化 / vllm / online FP8 权重加载
-- **原因行为**：多线程 safetensors 加载按完成顺序产出 shard，TP 各 rank 处理层顺序不同；逐层 all_reduce(MAX) 在 collective 中把不同层的 amax 合并，得到错误 weight_scale。
-- **影响对象**：模型权重；数值结果；输出内容（静默错误）
-- **影响详情**：ROCm gfx1201、TP=2、online fp8、MiniMax-H3-Image：173/208 层在不同 rank 的处理位置不一致；weight_scale 随运行变化（如 0.00809/0.00420/0.01423），常等于另一层真实 scale，输出逐次变化且无报错。
-- **改进措施**：检测 待定；修复 issue open；修复 PR 改为按文件顺序产出 shard，合入未核实
-- **来源**：https://github.com/vllm-project/vllm/issues/69781
-
 ### INF-2675 `mm_fp4_sm107_alpha_rounded_to_output_dtype` SM107 mm_fp4 把 alpha 先舍入到输出 dtype
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-01
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-01
 
 - **原因对象**：量化 / flashinfer / sm107 block-scaled GEMM
-- **原因行为**：SM107 cute-dsl 的 mm_fp4 在 epilogue 前将 alpha 转成输出 dtype，再与 FP32 累加器相乘；alpha 很小时下溢/为 0，很大时变 inf。
+- **原因行为**：SM107 cute-dsl 的 mm_fp4 在 epilogue 前把 alpha 舍入到 fp16/bf16 输出 dtype，再与 FP32 累加器相乘。
 - **影响对象**：数值结果；输出内容（静默错误）
 - **影响详情**：SM107（CC 10.7）、fp16 输出：alpha<2^-25 时全元素 0，alpha<2^-14 丢精度，alpha≥65520 时 inf；bf16 输出相对偏差可达 2^-9；SM100/103/120 保留 FP32 alpha 无此问题。
 - **改进措施**：检测 待定；修复 issue open；建议 alpha[0].to(cutlass.Float32)，合入未核实
@@ -27820,6 +27809,17 @@
 - **改进措施**：检测 同一 engine step 提交 image+video（或模型内部多次 encoder 调用）并开 tower/connector LoRA，检查第二次 encoder 的 adapter 映射与 sorted index 是否越界；单模态同请求作对照。；修复 待定（issue #67313 open；未见修复 PR，期望按 encoder 调用偏移切片映射或在每次调用前重建）。
 - **来源**：https://github.com/vllm-project/vllm/issues/67313
 - **关联**：var:INF-2500
+
+### INF-2671 `online_fp8_tp_multithread_layer_order_scale` 在线 FP8 TP 多线程加载致层间 amax 串扰
+
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-01
+
+- **原因对象**：权重/检查点 / vllm / online FP8 权重加载
+- **原因行为**：多线程 safetensors 加载按完成顺序产出 shard，TP 各 rank 处理层顺序不同；逐层 all_reduce(MAX) 在 collective 中把不同层的 amax 合并，得到错误 weight_scale。
+- **影响对象**：模型权重；数值结果；输出内容（不可复现）
+- **影响详情**：ROCm gfx1201、TP=2、online fp8、MiniMax-H3-Image：173/208 层在不同 rank 的处理位置不一致；weight_scale 随运行变化（如 0.00809/0.00420/0.01423），常等于另一层真实 scale，输出逐次变化且无报错。
+- **改进措施**：检测 待定；修复 issue open；修复 PR 改为按文件顺序产出 shard，合入未核实
+- **来源**：https://github.com/vllm-project/vllm/issues/69781
 
 ## 数据管线
 

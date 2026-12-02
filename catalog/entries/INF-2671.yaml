@@ -4,10 +4,10 @@ slug: online_fp8_tp_multithread_layer_order_scale
 aliases: []
 title: 在线 FP8 TP 多线程加载致层间 amax 串扰
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
-  - subsystem: 量化
+  - subsystem: 权重/检查点
     stack: vllm
     component: online FP8 权重加载
   behavior: 多线程 safetensors 加载按完成顺序产出 shard，TP 各 rank 处理层顺序不同；逐层 all_reduce(MAX) 在 collective 中把不同层的 amax 合并，得到错误 weight_scale。
@@ -17,7 +17,7 @@ effect:
   - 数值结果
   - 输出内容
   detail: ROCm gfx1201、TP=2、online fp8、MiniMax-H3-Image：173/208 层在不同 rank 的处理位置不一致；weight_scale 随运行变化（如 0.00809/0.00420/0.01423），常等于另一层真实 scale，输出逐次变化且无报错。
-  visibility: 静默错误
+  visibility: 不可复现
 mitigation:
   detect: 待定
   fix: issue open；修复 PR 改为按文件顺序产出 shard，合入未核实
@@ -40,3 +40,20 @@ original:
 migration:
   method: scan
   scanned: '2026-12-01'
+  audit:
+    round: daily-audit-2026-12-02
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    corrected:
+      subsystem:
+        from: 量化
+        to: 权重/检查点
+      visibility:
+        from: 静默错误
+        to: 不可复现

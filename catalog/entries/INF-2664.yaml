@@ -4,18 +4,18 @@ slug: grouped_quant_max_amax_cross_core_race
 aliases: []
 title: GroupedQuantMax 跨核合并 amax 偶发返回次大值
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 量化
     stack: cann
     component: GroupedQuantMax amax 合并
-  behavior: 分组 amax 的跨核合并缺少同步/归约保护，重复调用时组内最大值可能被次大值覆盖，y 与两段返回码正常。
+  behavior: 分组数≥2、同一份输入、同一进程内重复调用时，aclnnGroupedQuantMax arch35 跨核合并/同步路径缺陷致 amax 偶发返回组内次大值。
 effect:
   objects:
   - 数值结果
   - 输出内容
-  detail: Ascend950PR/CANN 9.3.0.P009，x=fp32[8,3]、groupList=[3,8]：200 次重复调用 47 次（23.5%）amax 组 0 返回 2.1852 而非 3.8461，另外两轮 16.5%/29.0%；y 逐字节正确，两段 rc=0。
+  detail: Ascend950PR/CANN9.3.0.P009 arch35路径，分组数≥2、同一份输入、同一进程内重复调用：200次47次不一致（23.5%）；iter51组0 amax为2.185200、期望3.846100，另两轮16.5%/29.0%；y始终正确、两段接口返回0。
   visibility: 静默错误
 mitigation:
   detect: 待定
@@ -39,3 +39,18 @@ original:
 migration:
   method: scan
   scanned: '2026-12-01'
+  audit:
+    round: daily-audit-2026-12-02
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    rewritten:
+    - behavior
+    - detail
+    uncertain:
+    - visibility

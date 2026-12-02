@@ -4,7 +4,7 @@ slug: npu_ge_cpu_scalar_uses_less_scalar
 aliases: []
 title: NPU torch.ge CPU 0 维标量丢等号
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 算子/内核
@@ -32,6 +32,7 @@ evidence:
 relations:
 - kind: var
   target: INF-1503
+pattern: PAT-INF-0221
 original:
   mechanism: op-plugin 的 GeKernelNpuOpApi.cpp 在 ge(Tensor,Tensor) 与 ge_out 两处的 self.dim()==0 && !is_npu(self) 分支里，把 self>=other 等价改写为 other<=self，却调用 aclnnLessScalar（other < self）并执行 EXEC_NPU_CMD(aclnnLessScalar,...)，等于把 >= 当成 >；同族 gt 用 aclnnLtScalar、le 用 aclnnGeScalar 都正确，仅 ge 写错。issue 在 Ascend950PR、torch_npu 2.12 实测 torch.ge(torch.tensor(3.0), torch.tensor([1.0,5.0],device='npu')) 返回 [False,False]，期望 [True,False]；另一环境直接报 aclnnLessScalar not found。修复为两处改为 aclnnLessEqualScalar。与本库 INF-1503（同 CPU 0 维标量特判分支的 dtype 推导错）同属该分支，但本条是算子选择错误而非 dtype。
   source: https://gitcode.com/Ascend/op-plugin/issues/780（open，2026-12-01；Ascend950PR、torch_npu 2.12；含最小复现、同族 gt/le 对照与修复点）
@@ -41,3 +42,14 @@ original:
 migration:
   method: scan
   scanned: '2026-12-01'
+  updates:
+  - date: '2026-12-02'
+    fields:
+    - pattern
+  audit:
+    round: daily-audit-2026-12-02
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel: []

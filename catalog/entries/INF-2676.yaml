@@ -4,7 +4,7 @@ slug: triton_flatten_nested_loop_i32_overflow_zero_trip
 aliases: []
 title: Triton flatten 嵌套循环 i32 溢出静默执行 0 次
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 编译器
@@ -15,7 +15,7 @@ effect:
   objects:
   - 数值结果
   - 输出内容
-  detail: Triton 3.9/main、RTX 3090 与 H100：lb=-1.5e9、ub=1.5e9、step=1e9 的三次合法循环，flatten=False 得 96.0，flatten=True 得 0.0，无告警；所有中间变量都在 int32 内。
+  detail: Triton 3.9/main、RTX 3090与H100：lb=-1.5e9、ub=1.5e9、step=1e9，边界、步长与归纳变量在int32内，仅ub-lb超INT32_MAX；flatten=False得96.0，flatten=True无告警得0.0。
   visibility: 静默错误
 mitigation:
   detect: 待定
@@ -39,3 +39,12 @@ original:
 migration:
   method: scan
   scanned: '2026-12-01'
+  audit:
+    round: daily-audit-2026-12-02
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel: []
+    rewritten:
+    - detail

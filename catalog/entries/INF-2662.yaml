@@ -4,12 +4,12 @@ slug: renorm_128_block_half_columns_unscaled
 aliases: []
 title: Renorm 128 分块模板约一半列未缩放
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 算子/内核
     stack: cann
-    component: Renorm arch35 128 分块
+    component: aclnnRenorm 128 分块模板
   behavior: sliceCount=128 且 numBlocks>=128 时，分块索引错误使约一半列走了不缩放分支，输出直接返回原值。
 effect:
   objects:
@@ -39,3 +39,12 @@ original:
 migration:
   method: scan
   scanned: '2026-12-01'
+  audit:
+    round: daily-audit-2026-12-02
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel: []
+    rewritten:
+    - component

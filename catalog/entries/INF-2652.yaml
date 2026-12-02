@@ -32,6 +32,7 @@ evidence:
 relations:
 - kind: cross
   target: TRN-0421
+pattern: PAT-INF-0223
 original:
   mechanism: cann/ops-nn master 955fa5c92 的 aclnnAddLayerNorm（CANN 9.3.0 发布件 libopapi.so，Atlas A2 910B2）在 biasOptional 元素数小于归一化长度时不做形状校验：op_host/add_layer_norm_tiling.cpp:607-619 只按 bias 元素数分型，op_kernel/add_layer_norm_kernel.h:196 的 biasBufSize = dtSize*biasNum*numColAligned，kernel 按 numCol=8 读 bias；传入 fp32[7]（gamma/beta=[8]、x1/x2=[4,8]）时末尾 1 个元素读到 bias 缓冲区之外，越界字节来自显存残留，进入 x=x1+x2+bias 后污染整行均值/方差，输出随内存残留变化。两段返回 0/0；合法对照 bias=[8] 输出全 0（常数行 LN 正确）。资料 aclnnAddLayerNorm.md 的 §参数说明允许 biasOptional 与 gamma/beta 或 x1/x2 同形，§返回码 561002 已对形状不一致给出报错口径。mssanitizer memcheck 可见 AddLayerNorm_normal_input_all_fp32_high_performance_142 的 illegal read of size 4。
   source: 来源：ops-nn issue https://gitcode.com/cann/ops-nn/issues/9885 （open；修复 MR !16776 为 WIP）。
@@ -61,3 +62,6 @@ migration:
     fields:
     - mitigation.fix
     - original.notes
+  - date: '2026-12-02'
+    fields:
+    - pattern
