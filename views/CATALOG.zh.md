@@ -3,12 +3,12 @@
 > 本文件由 `python3 tools/catalog_tool.py build` 从 `catalog/entries/*.yaml` 生成，**不要手改**。
 > 字段说明见 `catalog/SCHEMA.md`，受控词表见 `catalog/vocab.yaml`。
 
-共 2691 条；状态：active 2600、merged 15、pending_audit 16、retired 60
+共 2691 条；状态：active 2614、merged 15、pending_audit 2、retired 60
 
 | 原因子系统 | 条数 |
 |---|---|
 | 硬件 | 23 |
-| 算子/内核 | 865 |
+| 算子/内核 | 862 |
 | 编译器 | 194 |
 | 运行时/执行 | 144 |
 | 集合通信 | 47 |
@@ -17,7 +17,7 @@
 | 调度/服务 | 98 |
 | 输出解析 | 70 |
 | 解码/采样 | 164 |
-| 量化 | 261 |
+| 量化 | 264 |
 | 位置编码 | 46 |
 | 分词/模板 | 34 |
 | 模型定义 | 54 |
@@ -9927,7 +9927,7 @@
 
 ### INF-2674 `custom_kernels_ignore_strided_inputs` 自定义 kernel 忽略非连续 stride 致错值与越界写
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-01
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-01
 
 - **原因对象**：算子/内核 / cuda / 多框架自定义 kernel
 - **原因行为**：这些 CUDA/Triton kernel 直接用 data_ptr 和打包偏移，不检查 is_contiguous 也不读取真实 stride/offset；非连续切片被按连续布局读写。
@@ -9948,46 +9948,23 @@
 - **来源**：https://gitcode.com/Ascend/op-plugin/issues/458
 - **关联**：var:INF-2323
 
-### INF-2679 `cann_transpose_quant_bmm_a3_m_tail_nondeterministic` TransposeQuantBatchMatMul A3 尾块行错值且不确定
-
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-02
-
-- **原因对象**：算子/内核 / cann / TransposeQuantBatchMatMul
-- **原因行为**：M 非 128 倍数且 K≥256 时 mTail 尾块行与 K 分块 workspace 偏移按整 tile 计算，尾块行被重复写或累加顺序不固定，同一输入多次执行结果不同
-- **影响对象**：数值结果（不可复现）
-- **影响详情**：A3 9.3.0.P009：M=129,K=256 连续 5 次输出哈希互异，m=128 行对 fp64 最大误差 14508.3；M=128 对照 ≤2 ULP；M=129,B=4,K=320 偶发 507015
-- **改进措施**：检测 固定输入同进程连续 5 次执行并比对输出哈希；覆盖 M=129/130、K=256/320/512，M=128 与 K=128 作对照；修复 待定（issue 2026-12-02 open，未见修复 PR）
-- **来源**：https://gitcode.com/cann/ops-nn/issues/11740
-
-### INF-2680 `cann_add_rms_norm_dynamic_quant_v2_empty_scale_uninit` AddRmsNormDynamicQuantV2 空输入不写 scale
-
-`故障` · `pending_audit` · `documented` · `var` · 发现 2026-12-02
-
-- **原因对象**：算子/内核 / cann / AddRmsNormDynamicQuantV2
-- **原因行为**：x1=[B,0] 时走整体早退（workspaceSize=0），只按空形状处理 y/xOut，未写形状为 [B] 的非空 scale1Out/scale2Out，也不返回错误
-- **影响对象**：数值结果（静默错误）
-- **影响详情**：A3 910_93、CANN 9.3.0.P009：0x5A 哨兵预填的 scale1Out 8 字节全部保持原值（dirty=0），两段 ret=0/ws=0；x1=[2,4] 非空对照正常写出
-- **改进措施**：检测 空 batch（x1=[B,0]）调用前用 0x5A/0x3C 两种哨兵预填 scale1Out/scale2Out 并回读 dirty 字节数；同 shape 非空输入作对照；修复 待定（issue 2026-12-02 open；建议早退前按全零行写 0 或返回非 0）
-- **来源**：https://gitcode.com/cann/ops-nn/issues/11793
-- **关联**：var:INF-1794
-
 ### INF-2682 `cann_bsa_select_block_mask_tail_hist_phantom_ub_oob` BSA 块选择掩码尾块幻影计数与 UB 越界
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-02
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-02
 
 - **原因对象**：算子/内核 / cann / bsa_select_block_mask
 - **原因行为**：CalcCumsumHistogram 按 64 对齐窗口计数，尾块陈旧 UB 数据命中 involvedMaskTemp 产生幻影计数，边界值塌缩到反极性；批量池化只按 blockShapeX 定容，by>bx 时 K 路径越界
 - **影响对象**：数值结果；隐状态（静默错误）
-- **影响详情**：小有效网格下 TopK/BottomK 块掩码确定性错误、注意力选错块；by>bx 的特定几何触发 VEC 读写 UB 越界崩溃（#7692）；非方阵写穿 topk workspace 尾部 72B
+- **影响详情**：小有效网格下 TopK/BottomK 块掩码错误、注意力选错块；by>bx 的特定几何触发 UB 越界崩溃；非方阵写穿 topk workspace 尾部几十字节。
 - **改进措施**：检测 对比小有效网格/非方阵/BNSD/TND 变长下 blockSparseMask 与参考实现；mssanitizer memcheck/racecheck 扫 UB、workspace 与 WAR；修复 PR !18240（9.3.0 同步，open）与 master !17998；同一批修复已通过 op_host UT 18/18 与 mssanitizer 0 ERROR，发布版本未核实
 - **来源**：https://gitcode.com/cann/ops-transformer/merge_requests/18240
 
 ### INF-2683 `vllm_ascend_k_only_lora_eager_graph_logprob_divergence` K-only LoRA eager 与 ACLGraph logprob 分歧
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-02
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-02
 
 - **原因对象**：算子/内核 / vllm-ascend / packed QKV LoRA Triton
-- **原因行为**：eager 走 packed QKV Triton 时把 FP32 expand 累加器加到 BF16 base 后再 cast，graph 路径绕开该分支先物化 BF16 delta 再加，两条路径的舍入顺序不同
+- **原因行为**：packed QKV LoRA 的 Triton 分支先把 FP32 expand 累加器加到 BF16 base 再 cast，fallback 先物化 BF16 delta 再加到 BF16 base，舍入顺序不同。
 - **影响对象**：输出分布；输出内容（静默错误）
 - **影响详情**：910B2、CANN 9.2.1、vLLM-Ascend 0.30.0：8 条公开前缀第 2 位置 max|Δraw_logprob|=0.052887；历史 trained adapter 达 0.432461；同权重三次重复稳定
 - **改进措施**：检测 同一权重、同一 token 前缀分别跑 eager / 默认 graph / 绕开 QKV Triton 的 graph 三臂，比较 raw_logprobs；投影级逐元素对照并检查 BF16 base addend；修复 待定（issue 2026-12-02 提问，维护者尚未确认是否属预期舍入差异）
@@ -9995,7 +9972,7 @@
 
 ### INF-2685 `triton_ascend_libdevice_atan2_nan_special_values` triton-ascend atan2 吞 NaN 与 ±inf 语义错
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-02
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-02
 
 - **原因对象**：算子/内核 / triton-ascend / libdevice.atan2 fp16/bf16
 - **原因行为**：fp16/bf16 atan2 在 x==±0.0 且 y=NaN 时返回 ±π/2，把 NaN 当符号处理；(±inf,±inf) 返回 NaN，而 IEEE 应为 ±π/4；fp32 路径正常
@@ -10004,20 +9981,9 @@
 - **改进措施**：检测 对 fp16/bf16/fp32 分别扫描 (NaN,±0.0)、(±inf,±inf)、(±0,±0) 等特殊值组合，与 IEEE-754 atan2 参考逐元素比对；正常有限输入作对照；修复 PR !3597 open（Handle NaN and inf special values in atan2），发布版本未核实
 - **来源**：https://github.com/triton-lang/triton-ascend/issues/3596
 
-### INF-2686 `cann_quant_matmul_reduce_sum_batch_bf16_round_each` QuantMatmulReduceSum 逐 batch bf16 舍入超差
-
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-02
-
-- **原因对象**：算子/内核 / cann / QuantMatmulReduceSum
-- **原因行为**：batch≥2 时每个 batch 的贡献先 cast 成 bf16 再相加，而资料要求在 int32/fp32 域先精确求和、最后乘 scale 并只舍入一次
-- **影响对象**：数值结果（静默错误）
-- **影响详情**：910B3、CANN 9.2.0：b=2,m=1,k=1,n=32 手算精确 0.333333，设备 0.25（单次舍入应 0.333984），误差 10.7×atol；batch≥2 的 458 条中 132 条超容差，batch=1 为 0 条
-- **改进措施**：检测 构造 batch=2、x1=[127,-126]、x2=1、x1Scale=1/3 的最小用例，对比设备输出与单次舍入 bf16(0.333333)；batch=1 作阳性对照，并扫描 batch≥2 的精度用例；修复 待定（issue 2026-12-02 open；建议 int32/fp32 域求和后末步舍入一次）
-- **来源**：https://gitcode.com/cann/ops-nn/issues/11746
-
 ### INF-2691 `cann_transpose_bmm_hf32_permx2_wrong` TransposeBatchMatMul HF32 叠加 permX2 错值
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-02
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-02
 
 - **原因对象**：算子/内核 / cann / TransposeBatchMatMul
 - **原因行为**：cubeMathType=3（USE_HF32）下同时传 permX2=[0,2,1] 时 HF32 通路未正确处理 x2 的 permute 视图，输出错误；同输入改 cubeMathType=0/1/2 均正确
@@ -12195,7 +12161,7 @@
 
 ### INF-2690 `cann_softmax_v2_const_vf_fusion_fp16_nonlast` SoftmaxV2 const 编译 fp16 非末轴精度错
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-02
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-02
 
 - **原因对象**：编译器 / cann / softmax_v2 const build
 - **原因行为**：静态 shape const 编译默认开启 --cce-simd-vf-fusion，softmax_v2 对 fp16 输入沿非末轴归约时生成有缺陷的向量融合代码；binary 预编译路径不触发
@@ -13800,11 +13766,11 @@
 
 ### INF-2688 `tt_metal_open_device_l1_residue_stale_first_compute` tt-metal 重开设备继承 L1 残留致首算错
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-02
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-02
 
 - **原因对象**：运行时/执行 / tt-metal / close_device/open_device
 - **原因行为**：close_device 只断言 RISC reset，不清用户 L1；clear_l1 默认 false，下次 open_device 重载固件后首个 kernel 链在生产者覆盖前读到上一进程残留字节
-- **影响对象**：数值结果；输出内容（不可复现）
+- **影响对象**：数值结果；输出内容（静默错误）
 - **影响详情**：Blackhole p150 4 板：GDN 计算链 RUN1 max_abs 2.5e-3 PASS，RUN2-5 max_abs 11、pcc=-1 FAIL；TT_METAL_CLEAR_L1=1 时 5/5 PASS 且首行逐位一致
 - **改进措施**：检测 同一测试进程反复 close_device→open_device 或在上一进程退出后重开，比较首行输出与逐位 golden；设置 TT_METAL_CLEAR_L1=1 作对照；修复 待定（issue open；建议把 rtoptions::clear_l1 默认改为 true，保留 TT_METAL_CLEAR_L1=0 opt-out）
 - **来源**：https://github.com/tenstorrent/tt-metal/issues/67887
@@ -19196,7 +19162,7 @@
 
 ### INF-2684 `vllm_ascend_mooncake_layerwise_send_failure_closes_get` Mooncake layerwise 发送失败关掉在途 GET
 
-`故障` · `pending_audit` · `documented` · `var` · 发现 2026-12-02
+`故障` · `active` · `documented` · `var` · 发现 2026-12-02
 
 - **原因对象**：KV缓存 / vllm-ascend / Mooncake layerwise
 - **原因行为**：当前层 save fence 检测到发送异常就调用 batch_get_end，接收端 batch_copy_get 仍在进行；GET 会话被提前关闭，恢复后的 copy 被二次拒绝，队列中的读取也看到中止
@@ -25854,26 +25820,60 @@
 
 ### INF-2678 `cann_wqbmmv3_per_group_transposed_view_scale_misread` WQBMMV3 per-group 转置权重视图读错 scale
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-02
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-02
 
 - **原因对象**：量化 / cann / WeightQuantBatchMatmulV3
-- **原因行为**：per_group 伪量化下 antiquantScale 按 (n, group_count) 连续读取，契约却是 (ceil(k,group_size), n)；weight 为转置视图时列分组与 scale 行错配，首段不校验布局
+- **原因行为**：per_group 伪量化下实现按 (n, group_count) 读取 antiquantScale，而资料规定形状为 (ceil(k,group_size), n)；weight 转置视图时列分组与 scale 行错配。
 - **影响对象**：数值结果（静默错误）
 - **影响详情**：A2/A3 双机实测：x/weight 全 1、两段 rc=0，ND 输出恒 192，ND_T 转置视图输出 128/128/256/256（按 n/gc=32 列分界）；per_channel 对照正确
 - **改进措施**：检测 同一权重分别以 ND 连续与 ND_T 转置视图下发，与 fp64 手算 64*scale0+64*scale1 对比；groupSize=0 的 per_channel 作对照；修复 待定（issue 2026-12-02 open，未见修复 PR）
 - **来源**：https://gitcode.com/cann/ops-nn/issues/11752
 
+### INF-2679 `cann_transpose_quant_bmm_a3_m_tail_nondeterministic` TransposeQuantBatchMatMul A3 尾块行错值且不确定
+
+`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-02
+
+- **原因对象**：量化 / cann / TransposeQuantBatchMatMul
+- **原因行为**：M 非 128 倍数且 K≥256 时 mTail 尾块行与 K 分块 workspace 偏移按整 tile 计算，尾块行被重复写或累加顺序不固定，同一输入多次执行结果不同
+- **影响对象**：数值结果（不可复现）
+- **影响详情**：A3 9.3.0.P009：M=129,K=256 连续 5 次输出哈希互异，m=128 行对 fp64 最大误差 14508.3；M=128 对照 ≤2 ULP；M=129,B=4,K=320 偶发 507015
+- **改进措施**：检测 固定输入同进程连续 5 次执行并比对输出哈希；覆盖 M=129/130、K=256/320/512，M=128 与 K=128 作对照；修复 待定（issue 2026-12-02 open，未见修复 PR）
+- **来源**：https://gitcode.com/cann/ops-nn/issues/11740
+
+### INF-2680 `cann_add_rms_norm_dynamic_quant_v2_empty_scale_uninit` AddRmsNormDynamicQuantV2 空输入不写 scale
+
+`故障` · `active` · `documented` · `var` · 发现 2026-12-02
+
+- **原因对象**：量化 / cann / AddRmsNormDynamicQuantV2
+- **原因行为**：x1=[B,0] 时走整体早退（workspaceSize=0），只按空形状处理 y/xOut，未写形状为 [B] 的非空 scale1Out/scale2Out，也不返回错误
+- **影响对象**：数值结果（静默错误）
+- **影响详情**：A3 910_93、CANN 9.3.0.P009：0x5A 哨兵预填的 scale1Out 8 字节全部保持原值（dirty=0），两段 ret=0/ws=0；x1=[2,4] 非空对照正常写出
+- **改进措施**：检测 空 batch（x1=[B,0]）调用前用 0x5A/0x3C 两种哨兵预填 scale1Out/scale2Out 并回读 dirty 字节数；同 shape 非空输入作对照；修复 待定（issue 2026-12-02 open；建议早退前按全零行写 0 或返回非 0）
+- **来源**：https://gitcode.com/cann/ops-nn/issues/11793
+- **关联**：var:INF-1794；cross:TRN-0824
+
 ### INF-2681 `cann_dynamic_mx_quant_e8m0_zero_byte_zeroes_y` DynamicMxQuant 把最小 E8M0 scale 当零丢 Y
 
-`故障` · `pending_audit` · `documented` · `var` · 发现 2026-12-02
+`故障` · `active` · `documented` · `var` · 发现 2026-12-02
 
 - **原因对象**：量化 / cann / dynamic_mx_quant arch35
 - **原因行为**：BF16/FP32 极小非零输入产生 E8M0 字节 0x00（数值 2^-127），kernel 按共享指数把该编码当成零 scale，将生成 Y 的逆 scale 置 0，对应非零输入被量化为 0
 - **影响对象**：数值结果（静默错误）
-- **影响详情**：Ascend950PR、CANN 9.3.0 日包：BF16 2^-119 输入块 Y_npu=0x00 vs golden=0x78，单 case 64 个 Y 编码不同、scale 字节全部相同；FP16 输入未命中
+- **影响详情**：Ascend950PR、CANN 9.3.0，arch35、scale_alg=0、block_size=32、dst_type=E4M3FN：BF16 2^-119 输入块 Y_npu=0x00、golden=0x78，64 个 Y 编码不同、scale 字节相同
 - **改进措施**：检测 构造每 32 元素分块为 2^-119/2^-118/1/0 的 BF16 输入，scale_alg=0、block_size=32、dst_type=E4M3FN，逐字节比对 Y 逻辑编码与 mxscale；与 golden.py 对照；修复 待定（上游 master 2a8de1c8 仍含 Compare/Select；报告者本地修复产物验证 Y 恢复 0x78，未见合并 PR）
 - **来源**：https://gitcode.com/cann/ops-nn/issues/11702
 - **关联**：var:INF-0778
+
+### INF-2686 `cann_quant_matmul_reduce_sum_batch_bf16_round_each` QuantMatmulReduceSum 逐 batch bf16 舍入超差
+
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-02
+
+- **原因对象**：量化 / cann / QuantMatmulReduceSum
+- **原因行为**：batch≥2 时每个 batch 的矩阵乘贡献先舍入为 bf16 再相加，与资料公式 out=Σ_b(x1_b@x2_b)*x1Scale_b*x2Scale 的先精确求和、末步只舍入一次不一致
+- **影响对象**：数值结果（静默错误）
+- **影响详情**：910B3、CANN 9.2.0：b=2,m=1,k=1,n=32 手算精确 0.333333，设备 0.25（单次舍入应 0.333984），误差 10.7×atol；batch≥2 的 458 条中 132 条超容差，batch=1 为 0 条
+- **改进措施**：检测 构造 batch=2、x1=[127,-126]、x2=1、x1Scale=1/3 的最小用例，对比设备输出与单次舍入 bf16(0.333333)；batch=1 作阳性对照，并扫描 batch≥2 的精度用例；修复 待定（issue 2026-12-02 open；建议 int32/fp32 域求和后末步舍入一次）
+- **来源**：https://gitcode.com/cann/ops-nn/issues/11746
 
 ## 位置编码
 
@@ -27372,7 +27372,7 @@
 
 ### INF-2689 `transformers_flash_attention_ignores_mask_overlays` Flash Attention 静默丢弃 mask overlay
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-02
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-02
 
 - **原因对象**：模型定义 / transformers / flash_attention_mask
 - **原因行为**：flash_attention_mask 在 FA 路径只返回 padding mask，create_*_mask 的 or/and_mask_function、block_sequence_ids overlay 被直接丢弃，且不报错
@@ -28692,7 +28692,7 @@
 
 ### INF-2687 `vllm_moe_topk_bias_sentinel_routes_expert_zero` vLLM moeTopK 负 bias 时静默路由到 0 号专家
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-02
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-02
 
 - **原因对象**：MoE路由 / vllm / moeTopK topk_softmax
 - **原因行为**：argmax 累加器初值固定为 {key=0, value=-1.f}，假设输入概率非负；带 correction bias 后 prob+bias 可低于 -1，候选不足 k 个时哨兵胜出，剩余槽位落到 expert 0

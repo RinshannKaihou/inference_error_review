@@ -7,7 +7,7 @@ kind: 故障
 status: pending_audit
 cause:
   objects:
-  - subsystem: 算子/内核
+  - subsystem: 量化
     stack: cann
     component: TransposeQuantBatchMatMul
   behavior: M 非 128 倍数且 K≥256 时 mTail 尾块行与 K 分块 workspace 偏移按整 tile 计算，尾块行被重复写或累加顺序不固定，同一输入多次执行结果不同
@@ -38,3 +38,18 @@ original:
 migration:
   method: scan
   scanned: '2026-12-02'
+  audit:
+    round: daily-audit-2026-12-03
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel: []
+    corrected:
+      subsystem:
+        from: 算子/内核
+        to: 量化
+    issue_unfixed:
+    - behavior
+    held:
+    - issue_unfixed

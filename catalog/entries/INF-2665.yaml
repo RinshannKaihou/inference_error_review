@@ -40,7 +40,7 @@ migration:
   method: scan
   scanned: '2026-12-01'
   audit:
-    round: daily-audit-2026-12-02
+    round: daily-audit-2026-12-03
     base:
     - glm-5.3-flash
     - deepseek-v4.1-flash
@@ -53,5 +53,3 @@ migration:
     - behavior
     held:
     - issue_unfixed
-    uncertain:
-    - detail

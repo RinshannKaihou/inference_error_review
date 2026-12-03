@@ -4,13 +4,13 @@ slug: cann_wqbmmv3_per_group_transposed_view_scale_misread
 aliases: []
 title: WQBMMV3 per-group 转置权重视图读错 scale
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 量化
     stack: cann
     component: WeightQuantBatchMatmulV3
-  behavior: per_group 伪量化下 antiquantScale 按 (n, group_count) 连续读取，契约却是 (ceil(k,group_size), n)；weight 为转置视图时列分组与 scale 行错配，首段不校验布局
+  behavior: per_group 伪量化下实现按 (n, group_count) 读取 antiquantScale，而资料规定形状为 (ceil(k,group_size), n)；weight 转置视图时列分组与 scale 行错配。
 effect:
   objects:
   - 数值结果
@@ -38,3 +38,15 @@ original:
 migration:
   method: scan
   scanned: '2026-12-02'
+  audit:
+    round: daily-audit-2026-12-03
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    rewritten:
+    - behavior

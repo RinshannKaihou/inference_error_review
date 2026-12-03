@@ -4,7 +4,7 @@ slug: cann_softmax_v2_const_vf_fusion_fp16_nonlast
 aliases: []
 title: SoftmaxV2 const 编译 fp16 非末轴精度错
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 编译器
@@ -38,3 +38,15 @@ original:
 migration:
   method: scan
   scanned: '2026-12-02'
+  audit:
+    round: daily-audit-2026-12-03
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    uncertain:
+    - detail

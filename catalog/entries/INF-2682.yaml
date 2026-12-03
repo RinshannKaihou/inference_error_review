@@ -4,7 +4,7 @@ slug: cann_bsa_select_block_mask_tail_hist_phantom_ub_oob
 aliases: []
 title: BSA 块选择掩码尾块幻影计数与 UB 越界
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 算子/内核
@@ -15,7 +15,7 @@ effect:
   objects:
   - 数值结果
   - 隐状态
-  detail: 小有效网格下 TopK/BottomK 块掩码确定性错误、注意力选错块；by>bx 的特定几何触发 VEC 读写 UB 越界崩溃（#7692）；非方阵写穿 topk workspace 尾部 72B
+  detail: 小有效网格下 TopK/BottomK 块掩码错误、注意力选错块；by>bx 的特定几何触发 UB 越界崩溃；非方阵写穿 topk workspace 尾部几十字节。
   visibility: 静默错误
 mitigation:
   detect: 对比小有效网格/非方阵/BNSD/TND 变长下 blockSparseMask 与参考实现；mssanitizer memcheck/racecheck 扫 UB、workspace 与 WAR
@@ -39,3 +39,15 @@ original:
 migration:
   method: scan
   scanned: '2026-12-02'
+  audit:
+    round: daily-audit-2026-12-03
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    rewritten:
+    - detail

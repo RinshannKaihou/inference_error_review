@@ -4,7 +4,7 @@ slug: vllm_moe_topk_bias_sentinel_routes_expert_zero
 aliases: []
 title: vLLM moeTopK 负 bias 时静默路由到 0 号专家
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: MoE路由
@@ -39,3 +39,13 @@ original:
 migration:
   method: scan
   scanned: '2026-12-02'
+  audit:
+    round: daily-audit-2026-12-03
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max

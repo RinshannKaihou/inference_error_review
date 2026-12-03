@@ -4,13 +4,13 @@ slug: vllm_ascend_k_only_lora_eager_graph_logprob_divergence
 aliases: []
 title: K-only LoRA eager 与 ACLGraph logprob 分歧
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 算子/内核
     stack: vllm-ascend
     component: packed QKV LoRA Triton
-  behavior: eager 走 packed QKV Triton 时把 FP32 expand 累加器加到 BF16 base 后再 cast，graph 路径绕开该分支先物化 BF16 delta 再加，两条路径的舍入顺序不同
+  behavior: packed QKV LoRA 的 Triton 分支先把 FP32 expand 累加器加到 BF16 base 再 cast，fallback 先物化 BF16 delta 再加到 BF16 base，舍入顺序不同。
 effect:
   objects:
   - 输出分布
@@ -39,3 +39,12 @@ original:
 migration:
   method: scan
   scanned: '2026-12-02'
+  audit:
+    round: daily-audit-2026-12-03
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel: []
+    rewritten:
+    - behavior
