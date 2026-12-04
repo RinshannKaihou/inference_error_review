@@ -4,7 +4,7 @@ slug: flex_attention_mask_alias_static_cache_length
 aliases: []
 title: FlexAttention mask 闭包捕获 cache 长度别名致错位
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 模型定义
@@ -13,8 +13,8 @@ cause:
   behavior: mask_mod 闭包捕获 StaticLayer.cumulative_length 张量本身；FlexAttention 延迟到各层 kernel 求值，此时 update 已 add_(kv_length)，mask 多用一位。
 effect:
   objects:
-  - 数值结果
   - 输出分布
+  - 数值结果
   detail: 5.23.0/H100 NVL：导出静态 cache 解码 logits 与全量前向不一致，22B Mistral 每个位置 top-1 都变、logit 差 11–21；sdpa 路径正常，第 10 层起分数转负后明显。
   visibility: 静默错误
 mitigation:
@@ -39,3 +39,17 @@ original:
 migration:
   method: scan
   scanned: '2026-12-03'
+  audit:
+    round: daily-audit-2026-12-04
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    corrected:
+      effect:
+        from: 数值结果
+        to: 输出分布

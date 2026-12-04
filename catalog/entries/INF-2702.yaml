@@ -4,10 +4,10 @@ slug: flashinfer_metadata_paged_kv_indptr_staging_race
 aliases: []
 title: FlashInfer 元数据 indptr 暂存缓冲被下一步覆盖
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
-  - subsystem: KV缓存
+  - subsystem: 运行时/执行
     stack: vllm
     component: FlashInfer meta indptr
   behavior: paged_kv_indptr 从持久 pinned staging buffer 以 non_blocking H2D 拷贝；next build 的 np.cumsum 重写同一前缀，GPU 收到新旧混合的 indptr。
@@ -32,6 +32,7 @@ evidence:
 relations:
 - kind: var
   target: INF-2600
+pattern: PAT-INF-0229
 original:
   mechanism: 'vLLM main @ 2bb7eba3，vllm/v1/attention/backends/flashinfer.py 的 FlashInferMetadataBuilder 把 paged_kv_indptr 从持久 pinned CPU staging buffer 以 non_blocking=True 的 H2D 拷贝（CpuGpuBuffer.copy_to_gpu）。在 overlap scheduling（busy stream、host 领先 GPU）下，下一次 build 的 np.cumsum 会在前一次拷贝仍排队时重写同一 pinned 前缀，GPU 收到撕裂的 indptr（新旧 cumulative page counts 混合）。曾经掩盖问题的两处保护都没了：#57214 从 build() 移除了阻塞的 seq_lens.cpu()（fast path needs_seq_lens_cpu=False），#29128 删除了 #23737 加的 snapshot buffer；#64165 只给 plan staging buffer 加了 event 同步，且 synchronize 位于 indptr cumsum/copy_to_gpu 之后，不覆盖这段。触发条件：needs_seq_lens_cpu=False（无 DCP、无 mm-prefix、TRTLLM plan 路径）且 host 比 GPU 领先至少一次 build（深流水、async scheduling）。后果是 plan 使用错误的页计数，注意力读写错误 KV 页。来源 https://github.com/vllm-project/vllm/issues/71494（open，2026-12-03）。'
   source: 2026-12-03 每日扫描（GitHub 已认证检索）。https://github.com/vllm-project/vllm/issues/71494
@@ -41,3 +42,23 @@ original:
 migration:
   method: scan
   scanned: '2026-12-03'
+  updates:
+  - date: '2026-12-04'
+    fields:
+    - pattern
+  audit:
+    round: daily-audit-2026-12-04
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    corrected:
+      subsystem:
+        from: KV缓存
+        to: 运行时/执行
+    uncertain:
+    - detail

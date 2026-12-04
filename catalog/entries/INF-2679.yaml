@@ -4,13 +4,13 @@ slug: cann_transpose_quant_bmm_a3_m_tail_nondeterministic
 aliases: []
 title: TransposeQuantBatchMatMul A3 尾块行错值且不确定
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 量化
     stack: cann
     component: TransposeQuantBatchMatMul
-  behavior: M 非 128 倍数且 K≥256 时 mTail 尾块行与 K 分块 workspace 偏移按整 tile 计算，尾块行被重复写或累加顺序不固定，同一输入多次执行结果不同
+  behavior: M非128倍数且K≥256时，报告者判断尾块tiling的blockDim/mTail与K分块workspace偏移未按真实M截断，致尾块行重复写或累加顺序不固定
 effect:
   objects:
   - 数值结果
@@ -39,17 +39,14 @@ migration:
   method: scan
   scanned: '2026-12-02'
   audit:
-    round: daily-audit-2026-12-03
+    round: daily-audit-2026-12-04
     base:
     - glm-5.3-flash
     - deepseek-v4.1-flash
     - qwen3.8-flash
-    panel: []
-    corrected:
-      subsystem:
-        from: 算子/内核
-        to: 量化
-    issue_unfixed:
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    rewritten:
     - behavior
-    held:
-    - issue_unfixed

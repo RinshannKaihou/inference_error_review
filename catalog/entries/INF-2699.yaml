@@ -4,7 +4,7 @@ slug: unique_consecutive_multicore_userworkspace_missing
 aliases: []
 title: unique_consecutive 多核计数缓冲落系统保留区
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 算子/内核
@@ -32,6 +32,7 @@ evidence:
 relations:
 - kind: var
   target: INF-1632
+pattern: PAT-INF-0227
 original:
   mechanism: ops-nn 的 unique_consecutive 多核 Kernel 已经算出 usrWorkspace=GetUserWorkspace(workspace)，但仍把原始 workspace 指针传入 createAndRunKernel；多核 Init 又直接把该指针作为 coreCollectWorkspaceGm_ 基址，从偏移 0 起读写跨核计数数据。Tiling 侧却把 workspace[0] 声明为 sysWorkspaceSize_（GetLibApiWorkSpaceSize()）+ coreWorkSpace_，即用户段本应从基址后 sysWorkspaceSize_ 处开始。该布局使跨核计数缓冲落入平台保留的 system workspace 区间：arch35 上 GetLibApiWorkSpaceSize() 预留 16MB，大于 0 时就会与平台/库使用重叠，可能破坏跨核计数或库调用，表现为结果异常或 hang。单核路径与 666 空 tensor 路径不使用 workspace，不受影响。报告建议先 SetSysWorkspace(workspace) 再以 GetUserWorkspace 结果传入多核 Init，与同仓同类算子做法一致；tiling 侧单核/空 tensor 的 workspace[0] 声明为 0。证据为 Ascend950 源码分析，未给上板日志或复现。来源 https://gitcode.com/cann/ops-nn/issues/11891（open，2026-12-03）。
   source: 2026-12-03 每日扫描（NPU 批次 batch-20261203T230012852233-bpoijbnw）。https://gitcode.com/cann/ops-nn/issues/11891
@@ -41,3 +42,14 @@ original:
 migration:
   method: scan
   scanned: '2026-12-03'
+  updates:
+  - date: '2026-12-04'
+    fields:
+    - pattern
+  audit:
+    round: daily-audit-2026-12-04
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel: []

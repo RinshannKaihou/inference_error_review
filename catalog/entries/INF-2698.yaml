@@ -4,7 +4,7 @@ slug: mc2_dispatch_ready_flag_stale_slot
 aliases: []
 title: MC2 Dispatch 就绪标志后仍读到旧返回槽位
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 集合通信
@@ -13,10 +13,11 @@ cause:
   behavior: 发送端先写 peer 数据、SyncAll 后写 8 个 int32 就绪标志；A5 接收端看到标志后首次读同一 peer window 仍拿到上一轮值，同一次调用重读才更新。
 effect:
   objects:
+  - 数值结果
   - 跨请求/跨样本数据
   - 可用性/进度
-  detail: 16 机 A5、128 rank：应写回槽位 4，接收端首次读到槽位 3；Combine 按 3 回传后等待槽位 4 的消费端卡住；单次回放可能通过，整批重读 15 次才稳定复现。
-  visibility: 静默错误
+  detail: 16机A5/128 rank：接收端看到就绪标志后首次读到旧槽位3，最终值为4；若Combine按旧槽位回传，真正等待该槽位的消费端就会一直等，表现为跨机MoE偶发卡住或结果写错位置；单次回放经常通过，整批数据重读15次后同一地址才变为4，需多次重读才复现。
+  visibility: 不可复现
 mitigation:
   detect: 跨机 dispatch 回放：记录每轮 [source rank, token, slot]，接收端看到就绪标志后立即读 peer window 并与发送端最终值比对；整批重复读取检查同一地址是否变化。
   fix: issue open（询问当前时序写法是否正确）；报告附 probe patch 与 16 机回放脚本，未见修复 PR/发布版本
@@ -39,3 +40,24 @@ original:
 migration:
   method: scan
   scanned: '2026-12-03'
+  audit:
+    round: daily-audit-2026-12-04
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    corrected:
+      effect:
+        from: 跨请求/跨样本数据
+        to: 数值结果
+      visibility:
+        from: 静默错误
+        to: 不可复现
+    rewritten:
+    - detail
+    uncertain:
+    - subsystem

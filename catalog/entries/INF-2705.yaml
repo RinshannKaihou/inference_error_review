@@ -4,17 +4,17 @@ slug: flashinfer_onlinesoftmax_isinf_positive_inf_skip
 aliases: []
 title: OnlineSoftmax 判 isinf 致 +inf 分块被跳过
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
-  - subsystem: 算子/内核
+  - subsystem: 解码/采样
     stack: flashinfer
     component: sampling.cuh softmax
   behavior: 归约时检查 isinf(block_max) 而非 block_max == -inf，把 +inf 当成空块跳过；含 +inf logit 的 chunk 不参与归一化。
 effect:
   objects:
   - 输出分布
-  detail: FlashInfer 0.7.6/L40：logits 含 +inf 时返回 +inf 或未归一化概率，而非把该 token 概率置 1；接口不报错，采样结果非法。
+  detail: FlashInfer 0.7.6/L40：logits 含 +inf 时返回 +inf 或未归一化概率，而非将含 +inf logit 的 token 概率置 1、其余置 0；调用方拿到非法分布后可能采样到错误 token、抛异常或产生 NaN。
   visibility: 数值异常
 mitigation:
   detect: 构造若干 logit 为 +inf、其余有限的采样输入，检查输出是否为合法概率分布（该 token=1、其余=0），与 CPU softmax 对拍，并覆盖 +inf 落在不同 chunk。
@@ -38,3 +38,19 @@ original:
 migration:
   method: scan
   scanned: '2026-12-03'
+  audit:
+    round: daily-audit-2026-12-04
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    corrected:
+      subsystem:
+        from: 算子/内核
+        to: 解码/采样
+    rewritten:
+    - detail
