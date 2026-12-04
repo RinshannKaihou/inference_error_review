@@ -3,22 +3,22 @@
 > 本文件由 `python3 tools/catalog_tool.py build` 从 `catalog/entries/*.yaml` 生成，**不要手改**。
 > 字段说明见 `catalog/SCHEMA.md`，受控词表见 `catalog/vocab.yaml`。
 
-共 2707 条；状态：active 2631、merged 15、pending_audit 1、retired 60
+共 2715 条；状态：active 2631、merged 15、pending_audit 9、retired 60
 
 | 原因子系统 | 条数 |
 |---|---|
 | 硬件 | 23 |
-| 算子/内核 | 867 |
-| 编译器 | 198 |
+| 算子/内核 | 870 |
+| 编译器 | 199 |
 | 运行时/执行 | 146 |
 | 集合通信 | 48 |
-| 并行切分 | 32 |
-| KV缓存 | 403 |
+| 并行切分 | 33 |
+| KV缓存 | 404 |
 | 调度/服务 | 98 |
 | 输出解析 | 70 |
 | 解码/采样 | 165 |
 | 量化 | 265 |
-| 位置编码 | 46 |
+| 位置编码 | 48 |
 | 分词/模板 | 34 |
 | 模型定义 | 55 |
 | 权重/检查点 | 52 |
@@ -10048,6 +10048,39 @@
 - **改进措施**：检测 对 depth_to_space/space_to_depth/confusion_transpose_d 构造命中 TilingKey=10012 的非整型用例，用 binary_equal 比对 golden，并检查输出是否为输入位模式的正确重排。；修复 PR https://gitcode.com/cann/ops-math/pull/8608（报告中给出，合入状态未核实）；方案为按 sizeof 归一化到同宽整型并加 static_assert
 - **来源**：https://gitcode.com/cann/ops-math/issues/5723
 
+### INF-2710 `ffn_worker_batching_large_h_element_offset_as_byte` FfnWorkerBatching 大 H 把元素偏移当字节偏移
+
+`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-04
+
+- **原因对象**：算子/内核 / cann / ffn_wb_gather_out_all.h
+- **原因行为**：globalXOffset 把 hStart（元素）直接加到 int8 字节地址，未乘 tokenDtypeSize_；fp16/bf16 第二块起偏移减半、token 错位。
+- **影响对象**：数值结果；输出内容（静默错误）
+- **影响详情**：A3 fp16/bf16、H>45488 分块：y 首块对、第二块起错位，H=50000 时 3,509,024/3,600,000 元素错，首错元素 45488，y[90976]=token_data[45488]；H=4096 与 INT8 正常，rc=0。
+- **改进措施**：检测 H=50000、token 数据取 i%251，按元素逐字节比对 y 与输入；H=4096（单块）与 INT8 作对照，检查首错元素是否 45488。；修复 待定（issue https://gitcode.com/cann/ops-transformer/issues/9338 open，2026-12-04；建议 hStart 乘 tokenDtypeSize_ 或统一元素单位，并补 H>UB 分块用例）
+- **来源**：https://gitcode.com/cann/ops-transformer/issues/9338
+
+### INF-2711 `qfmla_vselr_index_table_overwritten_by_fd_workspace` QFMLA vselr 索引表被 FD 工作区覆盖致长 KV 精度崩
+
+`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-04
+
+- **原因对象**：算子/内核 / cann / QFMLA arch35 block_vec
+- **原因行为**：!17842 删 768 B 缓冲后 sizeof(UbLayout)=261120 恰等于 FD 工作区终点；vselr 索引表动态分配落在该处，被 FD 写入覆盖。
+- **影响对象**：数值结果；输出内容（静默错误）
+- **影响详情**：Ascend950 长 KV cache_seqlens=102408：attention out PctRlt 90.05%（阈值 99.5%）、MaxRelErr 1.975，LSE 全过，重复运行逐位一致；恢复 768 B 占位即通过，短 KV 不触发。
+- **改进措施**：检测 跑 QFMLA_HIF8_TND_NZ_B8_QS8_KVS102408_Nq96_SP3_LSE1_007，比对 attention out PctRlt 与 LSE；回退 block_vec.h 或加 768 B 零语义占位作对照。；修复 PR !18545（master）/ !18548（9.3.0）：vselr 索引表改用绝对偏移 261120，并加 static_assert 锁布局；正文称回归 6 例全过，合入/发布未核实
+- **来源**：https://gitcode.com/cann/ops-transformer/issues/9358
+
+### INF-2715 `vllm_flex_attention_nan_unwritten_kv_tail` FLEX_ATTENTION 未写 KV 尾部 NaN 经 0×NaN 扩散
+
+`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-04
+
+- **原因对象**：算子/内核 / vllm / flex_attention backend
+- **原因行为**：flex_attention 的 mask 把 seq_len 之后的 slot 分数置 -inf，但 p@v 仍遍历整个 V block；0×NaN=NaN，最后一块未写槽位里的 NaN/Inf 进入输出。
+- **影响对象**：数值结果；隐状态（数值异常）
+- **影响详情**：B200、block 128/16，只在每请求最后一块 seq_len 之后写 NaN：FLEX_ATTENTION 的 small_decode/small_prefill/mixed 3/3 出现非有限输出；TRITON_ATTN 与 FLASH_ATTN 0/6；同组其他请求尾部也被读入。
+- **改进措施**：检测 复用 vLLM _test_backend_correctness，向每请求最后 KV 块的 seq_len 之后填 NaN，分别跑 FLEX_ATTENTION 与 TRITON_ATTN/FLASH_ATTN 对照，检查输出是否 finite。；修复 待定（issue https://github.com/vllm-project/vllm/issues/71782 open，2026-12-04；候选：FLEX_ATTENTION 层存在时扩展 needs_kv_cache_zeroing 清零新块，或由 torch flex 模板按 seq_len 裁剪 V 加载）
+- **来源**：https://github.com/vllm-project/vllm/issues/71782
+
 ## 编译器
 
 ### INF-0009 `kernel_sync_semantic_silent_error` Triton 多 warpgroup 同步与内联汇编复制执行致静默错值
@@ -11988,7 +12021,7 @@
 - **影响对象**：数值结果（静默错误）
 - **影响详情**：torch.compile 后 |−8589934599| 输出 7（低 32 位）、25 元素布尔加 9 个翻转、±FLT_MAX 的 hypot 输出 inf/NaN、f64 pow 只剩 f32 精度；eager 与 CPU 参考零差异，无报错。
 - **改进措施**：检测 待定；修复 待定（issue 建议短期把 4 组合从 triton codegen 注册清单豁免走 extern aclnn 兜底、长期逐机制修 lowering/codegen 并补 dtype 契约单测；无修复 PR）。
-- **来源**：https://github.com/triton-lang/triton-ascend/issues/3076
+- **来源**：https://github.com/triton-lang/triton-ascend/issues/3076；https://gitcode.com/Ascend/pytorch/issues/6571
 - **关联**：cross:TRN-0720
 
 ### INF-2495 `npu_combo_kernel_rsplit_missing_combine` NPU 组合核双归约缺 combine 输出未初始化
@@ -12270,6 +12303,17 @@
 - **影响详情**：gfx950/BF16：E=8,K=2048,N=768,BM=64/BN=128/BK=32，num_stages=2/3 时 max_abs 约 220（stages=1 为 0.5 的 bf16 舍入）；无 crash/NaN，量级看似合理。
 - **改进措施**：检测 构造三层嵌套、全部 runtime bound 且内层 tl.dot 的 GEMM，逐 num_stages=1/2/3 与 fp32 参考比对 max_abs；stages=1 作为对照。；修复 issue open，未给 PR/发布版本；临时规避 num_stages=1（未核实对其他 kernel 的代价）
 - **来源**：https://github.com/triton-lang/triton/issues/13059
+
+### INF-2712 `triton_ascend_950pr_scalar_gate_auto_subblock` triton-ascend 950PR 标量门控 dv 误编译
+
+`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-04
+
+- **原因对象**：编译器 / triton-ascend / auto sub-block binding
+- **原因行为**：3.2.2 在 950PR 上对 FLA scalar-gated common-dv kernel 的默认自动子块绑定调度错误，输出 NaN/错值；enable_auto_bind_sub_block=False 即正确。
+- **影响对象**：数值结果（数值异常）
+- **影响详情**：950PR、3.2.2、K=64 默认绑定输出非有限值；K=32/48/96 相对 RMS 0.223/0.133/0.089；binding off 为 3.76e-6；3.2.2.post2 通过；time-gate/ungated 正常。
+- **改进措施**：检测 用独立 repro_common_dv_scalar_gate.py 在 950PR 跑 --gate gamma --binding default/off 对照，检查输出是否有限并算相对 RMS；再跑 K=32/48/96 与 3.2.2.post2。；修复 3.2.2.post2 为已验证通过版本（非首修版本声明）；FLA 侧拟在 3.2.2 区间、950PR、scalar gate 下限界规避，上游编译器修复 commit 未定位
+- **来源**：https://github.com/triton-lang/triton-ascend/issues/3692
 
 ## 运行时/执行
 
@@ -14792,6 +14836,17 @@
 - **影响详情**：DeepSeek-V4-Flash W8A8 TP8+EP8、16 冗余专家、step=30 时 gsm8k 从 95.6 降到 89.3；禁 rearrange 或加 torch.npu.synchronize() 回到 95.3
 - **改进措施**：检测 对比 EPLB rearrange on/off 的 gsm8k；在 move_from_buffer 前后加 synchronize 做差分；检查 commit 后静态权重指纹（全绿仍可能中招）；修复 待定（open；issue 给出 synchronize 止血实验，未给修复 PR）
 - **来源**：https://github.com/vllm-project/vllm-ascend/issues/22199
+
+### INF-2708 `vllm_ascend_flashcomm1_t1_sp_detect_gibberish` FlashComm1 单 token decode 误判非 SP 致乱码
+
+`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-04
+
+- **原因对象**：并行切分 / vllm-ascend / DeepseekV2 SP 判定
+- **原因行为**：以 hidden_states.shape[0] != positions.shape[0] 判 SP；T=1 时二者相等，rank1..TP-1 跳过 AllGather，在零填充行算 attention 与 logits。
+- **影响对象**：隐状态；输出内容（静默错误）
+- **影响详情**：TP>1、PP=1、enable_flashcomm1、T=1 decode：各 rank hidden 差 0.92~2.54、logit 差 3.83，GLM-5.3 输出重复「eeee…」；T>=2 或关 flashcomm1 即逐位一致。
+- **改进措施**：检测 同一权重分别以 use_sequence_parallel_moe=True/False 跑 T=1 decode，逐 rank 比 hidden/aux/logits；T=2 作对照。；修复 待定（issue https://github.com/vllm-project/vllm-ascend/issues/24703 open，2026-12-04；正文建议改用上游显式 input_is_sequence_parallel 契约，vllm PR #50691）
+- **来源**：https://github.com/vllm-project/vllm-ascend/issues/24703
 
 ## KV缓存
 
@@ -19318,6 +19373,17 @@
 - **影响详情**：transformers 5.24/5.25 + sarvam-30b 远程代码：无报错无 warning，生成文本错误；5.23 正常；逐步解码只喂最新 token、位置重置。
 - **改进措施**：检测 对 forward 仅声明 past_key_values+**kwargs 的远程代码模型，比较 5.23 与 5.24+ 的 generate 输出；或在 forward 内断言 cache/past_key_values 非空。；修复 issue open；建议 generate 兼容 past_key_values 形参或显式报错（未核实 PR）
 - **来源**：https://github.com/huggingface/transformers/issues/51698
+
+### INF-2709 `mooncake_v1_hybrid_page_mapping_three_defects` Mooncake V1 hybrid 缓存 P/D 页映射三处错配
+
+`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-04
+
+- **原因对象**：KV缓存 / vllm / MooncakeConnectorV1 页映射
+- **原因行为**：非 layerwise V1 三处缺陷：spec 含 dtype 时 repr 序列化丢嵌套字段；裁剪 SWA 表把绝对页号当列表下标；环形状态 ID 按注意力页展开。
+- **影响对象**：KV状态；输出内容（静默错误）
+- **影响详情**：DeepSeek-V4.1-Flash hybrid + Mooncake 1P1D：滑动窗口/环形状态组可选中错误 P 页或报 Insufficient remote KV blocks；3 个定向单测在社区基线上 failed，修复分支 passed。
+- **改进措施**：检测 运行 TestMooncakeConnectorWorker 的 serialized_cache_specs_preserve_transfer_geometry、non_cp_sliding_window_tail_uses_absolute_prompt_positions、circular_state_pages_keep_their_physical_block_ids 三例；打印 P/D 块对与 spec 解包结果。；修复 PR https://github.com/vllm-project/vllm-ascend/pull/24578（open，未合入；2026-12-04 核验 state=open、merged=false）
+- **来源**：https://github.com/vllm-project/vllm-ascend/issues/24664；https://github.com/vllm-project/vllm-ascend/pull/24578
 
 ## 调度/服务
 
@@ -25994,7 +26060,7 @@
 - **原因对象**：量化 / cann / TransposeQuantBatchMatMul
 - **原因行为**：M非128倍数且K≥256时，报告者判断尾块tiling的blockDim/mTail与K分块workspace偏移未按真实M截断，致尾块行重复写或累加顺序不固定
 - **影响对象**：数值结果（不可复现）
-- **影响详情**：A3 9.3.0.P009：M=129,K=256 连续 5 次输出哈希互异，m=128 行对 fp64 最大误差 14508.3；M=128 对照 ≤2 ULP；M=129,B=4,K=320 偶发 507015
+- **影响详情**：A3：token 数非 128 整数倍（M=129,K=256）时尾部行结果乱漂，连续 5 次哈希互异、m=128 行误差 14508.3；M=128 对照 ≤2 ULP；M=129,B=4,K=320 偶发 507015
 - **改进措施**：检测 固定输入同进程连续 5 次执行并比对输出哈希；覆盖 M=129/130、K=256/320/512，M=128 与 K=128 作对照；修复 待定（issue 2026-12-02 open，未见修复 PR）
 - **来源**：https://gitcode.com/cann/ops-nn/issues/11740
 
@@ -26019,7 +26085,7 @@
 - **影响对象**：数值结果（静默错误）
 - **影响详情**：Ascend950PR、CANN 9.3.0，arch35、scale_alg=0、block_size=32、dst_type=E4M3FN：BF16 2^-119 输入块 Y_npu=0x00、golden=0x78，64 个 Y 编码不同、scale 字节相同
 - **改进措施**：检测 构造每 32 元素分块为 2^-119/2^-118/1/0 的 BF16 输入，scale_alg=0、block_size=32、dst_type=E4M3FN，逐字节比对 Y 逻辑编码与 mxscale；与 golden.py 对照；修复 待定（上游 master 2a8de1c8 仍含 Compare/Select；报告者本地修复产物验证 Y 恢复 0x78，未见合并 PR）
-- **来源**：https://gitcode.com/cann/ops-nn/issues/11702
+- **来源**：https://gitcode.com/cann/ops-nn/issues/11702；https://gitcode.com/cann/ops-nn/issues/11782
 - **关联**：var:INF-0778
 
 ### INF-2686 `cann_quant_matmul_reduce_sum_batch_bf16_round_each` QuantMatmulReduceSum 逐 batch bf16 舍入超差
@@ -26564,6 +26630,28 @@
 - **影响详情**：CANN 9.3.0 + Ascend950PR 实测前向与 Grad 对 mode=4294967296 均返回 0，执行 half 模式；非法值未按参数错误拒绝，语义静默错误。
 - **改进措施**：检测 传 mode=2^32 等超出 int32 的 int64 值，检查两段是否返回 0；与 mode=0 输出逐字节对比，相同即命中截断。；修复 修复 PR !15834（open，未发布）：tiling 统一按 int64 读取 mode 并做范围校验。
 - **来源**：https://gitcode.com/cann/ops-transformer/issues/7470；https://gitcode.com/cann/ops-transformer/merge_requests/15834
+
+### INF-2713 `transformers_v5_dbrx_rope_theta_ignored` transformers v5 DBRX 忽略 rope_theta
+
+`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-04
+
+- **原因对象**：位置编码 / transformers / DbrxRotaryEmbedding
+- **原因行为**：v5 的 DbrxRotaryEmbedding 从 config.rope_parameters['rope_theta'] 取 base；DBRX 把 500000 存在 attn_config、未填充该字段，回退 10000。
+- **影响对象**：输出分布；输出内容（质量退化）
+- **影响详情**：transformers 5.26 + DBRX 官方 config：inv_freq 匹配 theta=10000 而非 500000；2 层随机权重 64 token 的 logits 相对差 8.4e-2、top-1 一致率 82.8%；无任何日志。
+- **改进措施**：检测 加载 DBRX config 后检查 config.rope_parameters['rope_theta'] 是否为 500000，并比对 DbrxRotaryEmbedding.inv_freq 与 theta=500000/10000 的参考；v4.57.6 作对照。；修复 待定（issue https://github.com/huggingface/transformers/issues/51709 open，2026-12-04；期望从 attn_config.rope_theta 填充 rope_parameters）
+- **来源**：https://github.com/huggingface/transformers/issues/51709
+
+### INF-2714 `sglang_qsa_indexer_overwrites_main_rope_state` SGLang QSA indexer 覆写主注意力 RoPE 位置状态
+
+`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-04
+
+- **原因对象**：位置编码 / sglang / QSAIndexer RoPE 状态
+- **原因行为**：QSAIndexer 复用主注意力同一 RoPE 对象；apply_rope 对 compressed key 取组位置时原地改写 position_cos/sin，后续层用错位置旋转 q/k。
+- **影响对象**：隐状态；输出内容（静默错误）
+- **影响详情**：Ascend NPU、Qwen4Exp/QSA：后续层用压缩组位置而非当前 token 位置旋转 q/k，decode graph 与 eager 分歧，生成 token 改变甚至 tool call 判定翻转；无报错。
+- **改进措施**：检测 构造 QSAIndexer 与 RotaryEmbedding 的 CPU 级最小复现，比较 apply_rope 前后共享对象的 position_cos/sin；同时跑 decode graph 与 eager 逐步对比生成 token。；修复 待定（issue https://github.com/sgl-project/sglang/issues/55387 open，2026-12-04；根因含 rotary_emb 别名与 get_cos_sin_with_position 原地改写）
+- **来源**：https://github.com/sgl-project/sglang/issues/55387
 
 ## 分词/模板
 
@@ -27556,7 +27644,7 @@
 
 - **原因对象**：模型定义 / transformers / flex_attention mask_mod
 - **原因行为**：mask_mod 闭包捕获 StaticLayer.cumulative_length 张量本身；FlexAttention 延迟到各层 kernel 求值，此时 update 已 add_(kv_length)，mask 多用一位。
-- **影响对象**：输出分布；数值结果（静默错误）
+- **影响对象**：数值结果；输出分布（静默错误）
 - **影响详情**：5.23.0/H100 NVL：导出静态 cache 解码 logits 与全量前向不一致，22B Mistral 每个位置 top-1 都变、logit 差 11–21；sdpa 路径正常，第 10 层起分数转负后明显。
 - **改进措施**：检测 同一 prompt 分别走全量前向与 TorchExportableModuleWithStaticCache+flex_attention 逐步解码，逐位置比 logits/top-1；同时用 sdpa 作对照。；修复 issue open；建议把 cumulative_length 的值快照进 mask 闭包而非捕获张量别名（未核实 PR）
 - **来源**：https://github.com/huggingface/transformers/issues/51659
