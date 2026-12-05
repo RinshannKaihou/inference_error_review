@@ -3,7 +3,7 @@
 > 本文件由 `python3 tools/catalog_tool.py build` 从 `catalog/entries/*.yaml` 生成，**不要手改**。
 > 字段说明见 `catalog/SCHEMA.md`，受控词表见 `catalog/vocab.yaml`。
 
-共 2715 条；状态：active 2631、merged 15、pending_audit 9、retired 60
+共 2715 条；状态：active 2639、merged 15、pending_audit 1、retired 60
 
 | 原因子系统 | 条数 |
 |---|---|
@@ -9859,10 +9859,10 @@
 
 ### INF-2665 `inplace_renorm_pinf_multislice_zero` InplaceRenorm p=inf 多片大值整片清零
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-01
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-01
 
 - **原因对象**：算子/内核 / cann / InplaceRenorm p=inf 多片
-- **原因行为**：p=inf 的范数计算在多片路径上发生上溢/错误分支，scale 被算成 0，整片输出写成 0；单片路径正确。
+- **原因行为**：p=inf、|x|接近fp32上限、maxNorm=3时，sliceCount>1的多片路径把范数或scale算成0，随后整片乘0；单片路径输出正确。
 - **影响对象**：数值结果；输出内容（静默错误）
 - **影响详情**：Ascend950PR/CANN 9.3.0，p=inf、maxNorm=3、|x|接近fp32上限(3.4028235e38)：[1,16]单片输出2.999999762（正确）；[2,16]两片整片0（应±3），两段接口返回0，无NaN/报错。
 - **改进措施**：检测 待定；修复 issue open（2026-12-01）；修复 MR/发布未核实
@@ -10050,7 +10050,7 @@
 
 ### INF-2710 `ffn_worker_batching_large_h_element_offset_as_byte` FfnWorkerBatching 大 H 把元素偏移当字节偏移
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-04
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-04
 
 - **原因对象**：算子/内核 / cann / ffn_wb_gather_out_all.h
 - **原因行为**：globalXOffset 把 hStart（元素）直接加到 int8 字节地址，未乘 tokenDtypeSize_；fp16/bf16 第二块起偏移减半、token 错位。
@@ -10061,12 +10061,12 @@
 
 ### INF-2711 `qfmla_vselr_index_table_overwritten_by_fd_workspace` QFMLA vselr 索引表被 FD 工作区覆盖致长 KV 精度崩
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-04
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-04
 
 - **原因对象**：算子/内核 / cann / QFMLA arch35 block_vec
 - **原因行为**：!17842 删 768 B 缓冲后 sizeof(UbLayout)=261120 恰等于 FD 工作区终点；vselr 索引表动态分配落在该处，被 FD 写入覆盖。
 - **影响对象**：数值结果；输出内容（静默错误）
-- **影响详情**：Ascend950 长 KV cache_seqlens=102408：attention out PctRlt 90.05%（阈值 99.5%）、MaxRelErr 1.975，LSE 全过，重复运行逐位一致；恢复 768 B 占位即通过，短 KV 不触发。
+- **影响详情**：Ascend950 长 KV cache_seqlens=102408：attention 输出 PctRlt 90.05%（阈值 99.5%）、MaxRelErr 1.975（阈值 10），LSE 全过，重复运行逐位一致；短 KV 场景通常正常，只有走多 S2 loop 的长序列才稳定复现。
 - **改进措施**：检测 跑 QFMLA_HIF8_TND_NZ_B8_QS8_KVS102408_Nq96_SP3_LSE1_007，比对 attention out PctRlt 与 LSE；回退 block_vec.h 或加 768 B 零语义占位作对照。；修复 PR !18545（master）/ !18548（9.3.0）：vselr 索引表改用绝对偏移 261120，并加 static_assert 锁布局；正文称回归 6 例全过，合入/发布未核实
 - **来源**：https://gitcode.com/cann/ops-transformer/issues/9358
 
@@ -12306,7 +12306,7 @@
 
 ### INF-2712 `triton_ascend_950pr_scalar_gate_auto_subblock` triton-ascend 950PR 标量门控 dv 误编译
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-04
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-04
 
 - **原因对象**：编译器 / triton-ascend / auto sub-block binding
 - **原因行为**：3.2.2 在 950PR 上对 FLA scalar-gated common-dv kernel 的默认自动子块绑定调度错误，输出 NaN/错值；enable_auto_bind_sub_block=False 即正确。
@@ -12314,6 +12314,7 @@
 - **影响详情**：950PR、3.2.2、K=64 默认绑定输出非有限值；K=32/48/96 相对 RMS 0.223/0.133/0.089；binding off 为 3.76e-6；3.2.2.post2 通过；time-gate/ungated 正常。
 - **改进措施**：检测 用独立 repro_common_dv_scalar_gate.py 在 950PR 跑 --gate gamma --binding default/off 对照，检查输出是否有限并算相对 RMS；再跑 K=32/48/96 与 3.2.2.post2。；修复 3.2.2.post2 为已验证通过版本（非首修版本声明）；FLA 侧拟在 3.2.2 区间、950PR、scalar gate 下限界规避，上游编译器修复 commit 未定位
 - **来源**：https://github.com/triton-lang/triton-ascend/issues/3692
+- **关联**：cross:TRN-0870
 
 ## 运行时/执行
 
@@ -14839,11 +14840,11 @@
 
 ### INF-2708 `vllm_ascend_flashcomm1_t1_sp_detect_gibberish` FlashComm1 单 token decode 误判非 SP 致乱码
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-04
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-04
 
 - **原因对象**：并行切分 / vllm-ascend / DeepseekV2 SP 判定
 - **原因行为**：以 hidden_states.shape[0] != positions.shape[0] 判 SP；T=1 时二者相等，rank1..TP-1 跳过 AllGather，在零填充行算 attention 与 logits。
-- **影响对象**：隐状态；输出内容（静默错误）
+- **影响对象**：输出内容；隐状态（静默错误）
 - **影响详情**：TP>1、PP=1、enable_flashcomm1、T=1 decode：各 rank hidden 差 0.92~2.54、logit 差 3.83，GLM-5.3 输出重复「eeee…」；T>=2 或关 flashcomm1 即逐位一致。
 - **改进措施**：检测 同一权重分别以 use_sequence_parallel_moe=True/False 跑 T=1 decode，逐 rank 比 hidden/aux/logits；T=2 作对照。；修复 待定（issue https://github.com/vllm-project/vllm-ascend/issues/24703 open，2026-12-04；正文建议改用上游显式 input_is_sequence_parallel 契约，vllm PR #50691）
 - **来源**：https://github.com/vllm-project/vllm-ascend/issues/24703
@@ -19376,7 +19377,7 @@
 
 ### INF-2709 `mooncake_v1_hybrid_page_mapping_three_defects` Mooncake V1 hybrid 缓存 P/D 页映射三处错配
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-04
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-04
 
 - **原因对象**：KV缓存 / vllm / MooncakeConnectorV1 页映射
 - **原因行为**：非 layerwise V1 三处缺陷：spec 含 dtype 时 repr 序列化丢嵌套字段；裁剪 SWA 表把绝对页号当列表下标；环形状态 ID 按注意力页展开。
@@ -26633,18 +26634,18 @@
 
 ### INF-2713 `transformers_v5_dbrx_rope_theta_ignored` transformers v5 DBRX 忽略 rope_theta
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-04
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-04
 
 - **原因对象**：位置编码 / transformers / DbrxRotaryEmbedding
 - **原因行为**：v5 的 DbrxRotaryEmbedding 从 config.rope_parameters['rope_theta'] 取 base；DBRX 把 500000 存在 attn_config、未填充该字段，回退 10000。
 - **影响对象**：输出分布；输出内容（质量退化）
-- **影响详情**：transformers 5.26 + DBRX 官方 config：inv_freq 匹配 theta=10000 而非 500000；2 层随机权重 64 token 的 logits 相对差 8.4e-2、top-1 一致率 82.8%；无任何日志。
+- **影响详情**：transformers 5.26 + DBRX 官方 config：模型正常加载、生成，日志里没有任何警告；inv_freq 匹配 theta=10000 而非 500000；2 层随机权重 64 token 的 logits 相对差 8.4e-2、top-1 一致率 82.8%。
 - **改进措施**：检测 加载 DBRX config 后检查 config.rope_parameters['rope_theta'] 是否为 500000，并比对 DbrxRotaryEmbedding.inv_freq 与 theta=500000/10000 的参考；v4.57.6 作对照。；修复 待定（issue https://github.com/huggingface/transformers/issues/51709 open，2026-12-04；期望从 attn_config.rope_theta 填充 rope_parameters）
 - **来源**：https://github.com/huggingface/transformers/issues/51709
 
 ### INF-2714 `sglang_qsa_indexer_overwrites_main_rope_state` SGLang QSA indexer 覆写主注意力 RoPE 位置状态
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-04
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-04
 
 - **原因对象**：位置编码 / sglang / QSAIndexer RoPE 状态
 - **原因行为**：QSAIndexer 复用主注意力同一 RoPE 对象；apply_rope 对 compressed key 取组位置时原地改写 position_cos/sin，后续层用错位置旋转 q/k。

@@ -4,7 +4,7 @@ slug: transformers_v5_dbrx_rope_theta_ignored
 aliases: []
 title: transformers v5 DBRX 忽略 rope_theta
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 位置编码
@@ -15,7 +15,7 @@ effect:
   objects:
   - 输出分布
   - 输出内容
-  detail: transformers 5.26 + DBRX 官方 config：inv_freq 匹配 theta=10000 而非 500000；2 层随机权重 64 token 的 logits 相对差 8.4e-2、top-1 一致率 82.8%；无任何日志。
+  detail: transformers 5.26 + DBRX 官方 config：模型正常加载、生成，日志里没有任何警告；inv_freq 匹配 theta=10000 而非 500000；2 层随机权重 64 token 的 logits 相对差 8.4e-2、top-1 一致率 82.8%。
   visibility: 质量退化
 mitigation:
   detect: 加载 DBRX config 后检查 config.rope_parameters['rope_theta'] 是否为 500000，并比对 DbrxRotaryEmbedding.inv_freq 与 theta=500000/10000 的参考；v4.57.6 作对照。
@@ -39,3 +39,17 @@ original:
 migration:
   method: scan
   scanned: '2026-12-04'
+  audit:
+    round: daily-audit-2026-12-05
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    rewritten:
+    - detail
+    uncertain:
+    - visibility

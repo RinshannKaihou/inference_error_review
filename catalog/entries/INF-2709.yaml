@@ -4,7 +4,7 @@ slug: mooncake_v1_hybrid_page_mapping_three_defects
 aliases: []
 title: Mooncake V1 hybrid 缓存 P/D 页映射三处错配
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: KV缓存
@@ -41,3 +41,15 @@ original:
 migration:
   method: scan
   scanned: '2026-12-04'
+  audit:
+    round: daily-audit-2026-12-05
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    uncertain:
+    - detail

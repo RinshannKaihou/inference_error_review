@@ -4,7 +4,7 @@ slug: qfmla_vselr_index_table_overwritten_by_fd_workspace
 aliases: []
 title: QFMLA vselr 索引表被 FD 工作区覆盖致长 KV 精度崩
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 算子/内核
@@ -15,7 +15,7 @@ effect:
   objects:
   - 数值结果
   - 输出内容
-  detail: Ascend950 长 KV cache_seqlens=102408：attention out PctRlt 90.05%（阈值 99.5%）、MaxRelErr 1.975，LSE 全过，重复运行逐位一致；恢复 768 B 占位即通过，短 KV 不触发。
+  detail: Ascend950 长 KV cache_seqlens=102408：attention 输出 PctRlt 90.05%（阈值 99.5%）、MaxRelErr 1.975（阈值 10），LSE 全过，重复运行逐位一致；短 KV 场景通常正常，只有走多 S2 loop 的长序列才稳定复现。
   visibility: 静默错误
 mitigation:
   detect: 跑 QFMLA_HIF8_TND_NZ_B8_QS8_KVS102408_Nq96_SP3_LSE1_007，比对 attention out PctRlt 与 LSE；回退 block_vec.h 或加 768 B 零语义占位作对照。
@@ -39,3 +39,17 @@ original:
 migration:
   method: scan
   scanned: '2026-12-04'
+  audit:
+    round: daily-audit-2026-12-05
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    rewritten:
+    - detail
+    uncertain:
+    - subsystem

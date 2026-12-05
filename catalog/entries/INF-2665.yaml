@@ -4,13 +4,13 @@ slug: inplace_renorm_pinf_multislice_zero
 aliases: []
 title: InplaceRenorm p=inf 多片大值整片清零
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 算子/内核
     stack: cann
     component: InplaceRenorm p=inf 多片
-  behavior: p=inf 的范数计算在多片路径上发生上溢/错误分支，scale 被算成 0，整片输出写成 0；单片路径正确。
+  behavior: p=inf、|x|接近fp32上限、maxNorm=3时，sliceCount>1的多片路径把范数或scale算成0，随后整片乘0；单片路径输出正确。
 effect:
   objects:
   - 数值结果
@@ -40,15 +40,11 @@ migration:
   method: scan
   scanned: '2026-12-01'
   audit:
-    round: daily-audit-2026-12-04
+    round: daily-audit-2026-12-05
     base:
     - glm-5.3-flash
     - deepseek-v4.1-flash
     - qwen3.8-flash
     panel: []
     rewritten:
-    - detail
-    issue_unfixed:
     - behavior
-    held:
-    - issue_unfixed
