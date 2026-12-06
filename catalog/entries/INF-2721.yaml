@@ -4,7 +4,7 @@ slug: ascend_quant_offset_inf_zero_key
 aliases: []
 title: AscendQuant 把 +inf offset 判零致漏加偏移
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 量化
@@ -14,7 +14,7 @@ cause:
 effect:
   objects:
   - 数值结果
-  detail: ascend950/CANN 9.3.0，x∈(-1,1)、scale=1、offset=+inf、int8 时 golden 应全饱和到 127，实际输出 -1/0/1；fp8_e5m2 同样失败；offset=-inf 对照正常，修复后 TTK 3/3 PASS。
+  detail: ascend950 TTK 中，x∈(-1,1)、scale=1、offset=+inf、int8 时 golden 应为 127，实际输出 0/1；fp8_e5m2 同样失败；offset=-inf 前后正常，修复后转 PASS。
   visibility: 静默错误
 mitigation:
   detect: 对 +inf、极小非零（1e-46/1.19e-7 量级）和精确 0 三组 offset 分别跑 AscendQuant，检查输出是否等于带 Adds 的参考；同时覆盖 int8 与 fp8_e5m2。
@@ -38,3 +38,17 @@ original:
 migration:
   method: scan
   scanned: '2026-12-05'
+  audit:
+    round: daily-audit-2026-12-06
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    rewritten:
+    - detail
+    uncertain:
+    - behavior

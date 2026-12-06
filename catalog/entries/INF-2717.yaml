@@ -4,7 +4,7 @@ slug: shared_expert_dense_mlp_tp_selector
 aliases: []
 title: 共享专家误走 dense MLP 选择器致输出乱码
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 并行切分
@@ -13,6 +13,7 @@ cause:
   behavior: 启用 mlp_tensor_parallel_size 后，共享专家投影未隔离在专用分派分支，落入通用 dense-MLP 选择器；融合 W8A8 runner 直接读该分片并绕过 collective，TP=1 时只算一个分片。
 effect:
   objects:
+  - 数值结果
   - 隐状态
   - 输出内容
   detail: DeepSeek V4.1 Flash W8A8 + DSpark，A3 实机各逻辑 rank 的共享专家输出相对 L2 误差 0.968~1.074，生成间歇性错误或乱码文本；修复后 8 个 rank 与 TP1 全权重对照完全一致。
@@ -39,3 +40,17 @@ original:
 migration:
   method: scan
   scanned: '2026-12-05'
+  audit:
+    round: daily-audit-2026-12-06
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    corrected:
+      effect:
+        from: 隐状态
+        to: 数值结果

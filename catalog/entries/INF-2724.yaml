@@ -4,7 +4,7 @@ slug: te_select_lane_extract_slice_stride_gt2
 aliases: []
 title: TE extract_slice 忽略 strides>2 致切片错
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 编译器
@@ -29,7 +29,9 @@ remarks: ''
 evidence:
 - url: https://gitcode.com/Ascend/pytorch/issues/6659
   kind: gitcode_issue
-relations: []
+relations:
+- kind: cross
+  target: TRN-0876
 original:
   mechanism: '`torch_npu` 的 triton_experimental 后端把用户写的 `x[:, ::k]` 改写成「k 倍宽连续 load + `extract_slice(strides=[1,k])`」，以减少离散访存。triton-ascend 3.2.x 的 `extract_slice` lowering 在 `strides > 2` 时把步长当作 1，返回连续 lane，而不是每隔 k 个元素取值；同一份生成源码在 triton-ascend 3.6.0 上结果正确，说明缺陷在 3.2.x 的 stride lowering。复现环境为 Ascend950PR（A5）、CANN 9.3.0、triton-ascend 3.2.2 / triton core 3.2.0、torch 2.15.0+cpu / torch_npu 2.15.0+git579017b；最小复现 `x = torch.arange(8*64).reshape(8,64); torch.compile(lambda t: t[:, ::4] + 1.0, options={"npu_backend":"triton_experimental"})` 的 row0 期望 `[1,5,9,13,...]`、实际 `[1,2,3,4,...]`。`select_extract_slice_strided=False` 或 `codegen_linearize=False` 均正确，与 autotune、tile 上限、shape 维度无关；27 个用例矩阵中 3.2.2 有 18 个 BAD，3.6.0 为 0。'
   source: 来源：Ascend/pytorch issue https://gitcode.com/Ascend/pytorch/issues/6659 （open，2026-12-05）。
@@ -39,3 +41,14 @@ original:
 migration:
   method: scan
   scanned: '2026-12-05'
+  updates:
+  - date: '2026-12-06'
+    fields:
+    - relations
+  audit:
+    round: daily-audit-2026-12-06
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel: []

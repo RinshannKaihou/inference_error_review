@@ -3,7 +3,7 @@
 > 本文件由 `python3 tools/catalog_tool.py build` 从 `catalog/entries/*.yaml` 生成，**不要手改**。
 > 字段说明见 `catalog/SCHEMA.md`，受控词表见 `catalog/vocab.yaml`。
 
-共 2724 条；状态：active 2639、merged 15、pending_audit 10、retired 60
+共 2724 条；状态：active 2648、merged 15、pending_audit 1、retired 60
 
 | 原因子系统 | 条数 |
 |---|---|
@@ -10072,18 +10072,18 @@
 
 ### INF-2715 `vllm_flex_attention_nan_unwritten_kv_tail` FLEX_ATTENTION 未写 KV 尾部 NaN 经 0×NaN 扩散
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-04
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-04
 
 - **原因对象**：算子/内核 / vllm / flex_attention backend
 - **原因行为**：flex_attention 的 mask 把 seq_len 之后的 slot 分数置 -inf，但 p@v 仍遍历整个 V block；0×NaN=NaN，最后一块未写槽位里的 NaN/Inf 进入输出。
 - **影响对象**：数值结果；隐状态（数值异常）
-- **影响详情**：B200、block 128/16，只在每请求最后一块 seq_len 之后写 NaN：FLEX_ATTENTION 的 small_decode/small_prefill/mixed 3/3 出现非有限输出；TRITON_ATTN 与 FLASH_ATTN 0/6；同组其他请求尾部也被读入。
+- **影响详情**：B200、block128/16，只在每请求最后一块seq_len后写NaN：FLEX_ATTENTION small_decode/small_prefill/mixed_small 3/3非有限；TRITON_ATTN/FLASH_ATTN在block16下0/6；同组请求也被污染。
 - **改进措施**：检测 复用 vLLM _test_backend_correctness，向每请求最后 KV 块的 seq_len 之后填 NaN，分别跑 FLEX_ATTENTION 与 TRITON_ATTN/FLASH_ATTN 对照，检查输出是否 finite。；修复 待定（issue https://github.com/vllm-project/vllm/issues/71782 open，2026-12-04；候选：FLEX_ATTENTION 层存在时扩展 needs_kv_cache_zeroing 清零新块，或由 torch flex 模板按 seq_len 裁剪 V 加载）
 - **来源**：https://github.com/vllm-project/vllm/issues/71782
 
 ### INF-2720 `gbsa_union_tnd_srcstride_byte_units` 块稀疏注意力 TND 连续输出 srcStride 单位错
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-05
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-05
 
 - **原因对象**：算子/内核 / cann / GBSA epilogue
 - **原因行为**：UNION TND、KV head=1 连续输出路径中，epilogue 多行搬运的 srcGap 按字节算，而 DataCopyPad 的 srcStride 单位是 32B 块；headDim 非 16 对齐时跨行寻址错位。
@@ -10091,10 +10091,11 @@
 - **影响详情**：Atlas A2/910B、maskType=3 UNION、blockShapeX=8、Q 布局 TND、KV head=1，headDim=80/96/112 等非 16 倍数时 attentionOut 除每块首行外全部错位；非 UNION 或 KV head>1 逐行搬运不触发。
 - **改进措施**：检测 在 A2 UNION TND、KV head=1 下用 headDim=80/96/112 与参考实现逐元素比对 attentionOut，重点看每块第二行起的偏移；同时覆盖非 UNION/BNSD/KV head>1 对照。；修复 PR https://gitcode.com/cann/ops-transformer/merge_requests/18657 （merged）：srcGap 改为 `(embedRound - embed) / (32U / sizeof(ElementOutput))`，按 32B 块单位计算；9.3.0 同步 !18671 亦 merged，发布版本未核实。
 - **来源**：https://gitcode.com/cann/ops-transformer/issues/9399；https://gitcode.com/cann/ops-transformer/merge_requests/18657
+- **关联**：cross:TRN-0874
 
 ### INF-2722 `add_rms_norm_cast_binary_output_index_dup` AddRmsNormCast 二进制输出 index 重复致 y2 错
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-05
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-05
 
 - **原因对象**：算子/内核 / cann / add_rms_norm_cast binary
 - **原因行为**：regbase 家族的 binary json 把输出 index 编成 y1:0、y2:0、rstd:1、x:2，y2 与 y1 同槽；图模式按 index 绑定，y2 被绑到 y1 槽位，写出错误数据。
@@ -12340,7 +12341,7 @@
 
 ### INF-2724 `te_select_lane_extract_slice_stride_gt2` TE extract_slice 忽略 strides>2 致切片错
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-05
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-05
 
 - **原因对象**：编译器 / torch_npu / TE select_extract_slice
 - **原因行为**：后端把 x[:, ::k] 改写成 k 倍宽连续 load 加 extract_slice(strides=[1,k])；triton-ascend 3.2.x 把 strides>2 当作 1，返回连续 lane，k=4/8 切片错。
@@ -12348,6 +12349,7 @@
 - **影响详情**：Ascend950PR/CANN9.3.0/triton-ascend 3.2.2：x[:, ::4]+1 的 row0 期望 [1,5,9,13,...]，实际 [1,2,3,4,...]；k=2 正确，k=4/8 全错（27 用例中 18 BAD），同源码在 3.6.0 上 0 BAD。
 - **改进措施**：检测 用 `x[:, ::4]`、`x[:, ::8]` 等跨步切片在 triton_experimental 下与 eager 逐元素比对，覆盖 k=2/4/8 与不同 tile/autotune 配置；同时检查生成的 extract_slice strides 参数。；修复 torch_npu 侧按后端版本门控：triton-ascend 3.2.x 只放行 k=2，k=4/8 退回普通 stride-k gather（正确但慢）；3.6+ 放开 k=2/4/8。上游 3.2.x 的 extract_slice 修复未核实。
 - **来源**：https://gitcode.com/Ascend/pytorch/issues/6659
+- **关联**：cross:TRN-0876
 
 ## 运行时/执行
 
@@ -14884,11 +14886,11 @@
 
 ### INF-2717 `shared_expert_dense_mlp_tp_selector` 共享专家误走 dense MLP 选择器致输出乱码
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-05
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-05
 
 - **原因对象**：并行切分 / vllm-ascend / get_parallel_op 共享专家分派
 - **原因行为**：启用 mlp_tensor_parallel_size 后，共享专家投影未隔离在专用分派分支，落入通用 dense-MLP 选择器；融合 W8A8 runner 直接读该分片并绕过 collective，TP=1 时只算一个分片。
-- **影响对象**：隐状态；输出内容（静默错误）
+- **影响对象**：数值结果；隐状态；输出内容（静默错误）
 - **影响详情**：DeepSeek V4.1 Flash W8A8 + DSpark，A3 实机各逻辑 rank 的共享专家输出相对 L2 误差 0.968~1.074，生成间歇性错误或乱码文本；修复后 8 个 rank 与 TP1 全权重对照完全一致。
 - **改进措施**：检测 对比共享专家 Gate-Up/Down 在 mlp_tensor_parallel_size>1 与 TP1 全权重下的逐 rank 输出；检查 get_parallel_op 是否对 shared-expert 层返回通用 MLPColumnParallelOp。；修复 PR https://github.com/vllm-project/vllm-ascend/pull/24735 （open，未合入）：共享专家与通用 dense-MLP 算子分派改为互斥，启用共享专家 TP 组时走专用组，共享专家 DP 时复制权重，否则用标准 TP rank/size；单测 32 passed（vLLM 0.34.0 与 main 各一次）。
 - **来源**：https://github.com/vllm-project/vllm-ascend/pull/24735
@@ -19432,21 +19434,21 @@
 
 ### INF-2716 `swa_null_page_nan_draft_logits` SWA 浮点 KV 空页未清理致 draft 全 NaN
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-05
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-05
 
 - **原因对象**：KV缓存 / vllm-ascend / FIA 滑窗 null page 清零
 - **原因行为**：浮点滑窗 draft 只保留一块预留页零，启动时清零一次；dummy/idle 执行会把页零写脏成 NaN，之后每次 cached FIA 读的掩码边界 tile 仍会读到该页，未在读取前重新中和。
-- **影响对象**：KV状态；输出分布；输出内容（数值异常）
+- **影响对象**：数值结果；KV状态；输出分布（数值异常）
 - **影响详情**：Qwen3.6-35B-A3B W4A8/C8 的 P/D 服务中 draft 首层 query 有限但 attention 输出 NaN，draft logits 全 NaN，7 个预测全为 token 0、接受率为 0；P 与 D 的可见上下文 KV 一致。
 - **改进措施**：检测 在每次 cached FIA 前 dump 页零并检查非有限值；用重复污染页零、跨步视图和 KV 共享用例回归，同时核对活跃页逐 bit 未变。；修复 PR https://github.com/vllm-project/vllm-ascend/pull/24779 （open，未合入）：在每次 cached FIA 读前用两次 device fill 中和浮点 SWA null page，图捕获回放同样执行；CPU 回归 20 failed/3 passed→23 passed，NPU 4 failed→4 passed，16/16 长请求恢复，发布未核实。
 - **来源**：https://github.com/vllm-project/vllm-ascend/pull/24779
 
 ### INF-2719 `hicache_pp_hf3fs_eic_key_collision` HiCache PP 各 stage 共用 L3 键互读对方 KV
 
-`故障` · `pending_audit` · `documented` · `var` · 发现 2026-12-05
+`故障` · `active` · `documented` · `var` · 发现 2026-12-05
 
 - **原因对象**：KV缓存 / sglang / HF3FS / EIC L3 storage 键
-- **原因行为**：HiCache 页键是各 rank 相同的 token hash，HF3FS/EIC 只用 tp_rank 生成名；PP>1 时各 stage 落进同一文件与同一元数据表，后写覆盖或跳过，读取时拿到别 stage 的层。
+- **原因行为**：HiCache页键各rank相同，HF3FS/EIC仅用tp_rank；PP>1且TP=1或各stage的TP rank相同时，未加pp_rank，致共用同一文件与元数据表，后写覆盖或跳过并读到别stage层。
 - **影响对象**：KV状态；输出内容（静默错误）
 - **影响详情**：PP=2、TP=1 时两个 stage 都用 hicache.0.bin / rank0 元数据；本地元数据下互相覆盖页面，全局元数据下第二 stage 跳过写入并读回第一 stage 的页，前缀命中后模型无报错输出错误。
 - **改进措施**：检测 PP>1 + HiCache 时在 L3 对象名/文件名中核对是否含 pp_rank；对同一前缀分别由各 stage 写入后读回，比对各层 KV 的 layer 归属与内容。；修复 待定（issue 2026-12-05 open；正文称 NIXL 同类问题见 #54230，HF3FS/EIC 尚未修复）
@@ -23197,7 +23199,7 @@
 
 - **原因对象**：解码/采样 / vllm-ascend / 采样与重采样 kernel
 - **原因行为**：FP32 舍入使 threshold 超过块质量和，或尖锐 top_p 分布的残差质量全词表下溢为 0 时，采样回退到零质量尾块或固定 index 0；TP>1 各 rank 还可能采出不同 draft token。
-- **影响对象**：输出分布；输出内容（静默错误）
+- **影响对象**：输出内容；输出分布（静默错误）
 - **影响详情**：DeepSeek-V4.1-Flash FP8 + DSpark MTP-5，4×950PR TP4：尖锐分布下残差质量全为 0，生成中途静默插入 token 0（<bos>）；尾块在 uniform=1.0 时选到零质量块；TP4 各 rank draft token 分歧污染后续验证。
 - **改进措施**：检测 构造 target_prob==draft_prob==1.0 的尖锐 post-top_p 分布、uniform=1.0 的尾块边界与 vocab_size 非块整数倍用例，检查是否输出 token 0；TP>1 时比对各 rank 每步 draft token 是否一致。；修复 PR https://github.com/vllm-project/vllm-ascend/pull/24719 （open，未合入）：尾块回退到最后正质量块、token 钳到 vocab_size-1、零总质量回退 greedy_token，并在 TP>1 复制式顺序 draft 时广播 rank-0 token；Triton CPU 解释器与 E2E 已验证，发布未核实。
 - **来源**：https://github.com/vllm-project/vllm-ascend/pull/24719
@@ -26192,12 +26194,12 @@
 
 ### INF-2721 `ascend_quant_offset_inf_zero_key` AscendQuant 把 +inf offset 判零致漏加偏移
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-05
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-05
 
 - **原因对象**：量化 / cann / ascend_quant tiling
 - **原因行为**：IsFloatEqual(offset_,0) 只比较符号位，+inf 与 +0 同号被判相等，选 ZERO 模板后 kernel 裁掉 Adds；|offset|≤1.19e-7 的极小非零值同样被误判为零。
 - **影响对象**：数值结果（静默错误）
-- **影响详情**：ascend950/CANN 9.3.0，x∈(-1,1)、scale=1、offset=+inf、int8 时 golden 应全饱和到 127，实际输出 -1/0/1；fp8_e5m2 同样失败；offset=-inf 对照正常，修复后 TTK 3/3 PASS。
+- **影响详情**：ascend950 TTK 中，x∈(-1,1)、scale=1、offset=+inf、int8 时 golden 应为 127，实际输出 0/1；fp8_e5m2 同样失败；offset=-inf 前后正常，修复后转 PASS。
 - **改进措施**：检测 对 +inf、极小非零（1e-46/1.19e-7 量级）和精确 0 三组 offset 分别跑 AscendQuant，检查输出是否等于带 Adds 的参考；同时覆盖 int8 与 fp8_e5m2。；修复 PR https://gitcode.com/cann/ops-nn/merge_requests/18693 （open，未合入）：仅当 `std::isfinite(offset_) && offset_ == 0` 时才走 TPL_OFFSET_ZERO；ascend950 编译通过，TTK int8/fp8 修复前 FAIL→修复后 PASS。
 - **来源**：https://gitcode.com/cann/ops-nn/merge_requests/18693
 
@@ -28328,12 +28330,12 @@
 
 ### INF-2723 `sglang_qwen3moe_fused_expert_skip` Qwen3-MoE 融合专家 checkpoint 被静默跳过
 
-`故障` · `pending_audit` · `documented` · `var` · 发现 2026-12-05
+`故障` · `active` · `documented` · `var` · 发现 2026-12-05
 
 - **原因对象**：权重/检查点 / sglang / Qwen3Moe.load_weights
 - **原因行为**：transformers 5 的融合 experts.gate_up_proj/down_proj 布局在 mlp.experts 守卫处被 continue 跳过；分专家映射不匹配，专家权重静默不加载。
 - **影响对象**：模型权重；输出内容（静默错误）
-- **影响详情**：Qwen3-30B-A3B 用 transformers 5 融合格式导出后，SGLang 启动成功、无 warning，每个 MoE 层的专家权重保持未初始化，生成结果为乱码；同一目录在 vLLM 上正常，tiny random config 可确认张量名与形状。
+- **影响详情**：Qwen3-30B-A3B 经 transformers 5 save_original_format=False 导出后，SGLang 启动正常且无缺失参数 warning，但每个 MoE 层专家权重未初始化，生成从首个 token 起乱码或重复噪声；同一目录 vLLM 加载正常。
 - **改进措施**：检测 加载后用 `experts.w13_weight/w2_weight` 与源 checkpoint 的 `gate_up_proj/down_proj` 逐元素比对，或检查加载日志中缺失参数；对 transformer 5 融合导出目录跑一次短生成并与原格式对照。；修复 待定（issue 2026-12-05 open，未见修复 PR）
 - **来源**：https://github.com/sgl-project/sglang/issues/55479
 - **关联**：var:INF-1125

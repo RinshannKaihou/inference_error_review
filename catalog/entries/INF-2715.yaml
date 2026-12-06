@@ -4,7 +4,7 @@ slug: vllm_flex_attention_nan_unwritten_kv_tail
 aliases: []
 title: FLEX_ATTENTION 未写 KV 尾部 NaN 经 0×NaN 扩散
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 算子/内核
@@ -15,7 +15,7 @@ effect:
   objects:
   - 数值结果
   - 隐状态
-  detail: B200、block 128/16，只在每请求最后一块 seq_len 之后写 NaN：FLEX_ATTENTION 的 small_decode/small_prefill/mixed 3/3 出现非有限输出；TRITON_ATTN 与 FLASH_ATTN 0/6；同组其他请求尾部也被读入。
+  detail: B200、block128/16，只在每请求最后一块seq_len后写NaN：FLEX_ATTENTION small_decode/small_prefill/mixed_small 3/3非有限；TRITON_ATTN/FLASH_ATTN在block16下0/6；同组请求也被污染。
   visibility: 数值异常
 mitigation:
   detect: 复用 vLLM _test_backend_correctness，向每请求最后 KV 块的 seq_len 之后填 NaN，分别跑 FLEX_ATTENTION 与 TRITON_ATTN/FLASH_ATTN 对照，检查输出是否 finite。
@@ -40,7 +40,7 @@ migration:
   method: scan
   scanned: '2026-12-04'
   audit:
-    round: daily-audit-2026-12-05
+    round: daily-audit-2026-12-06
     base:
     - glm-5.3-flash
     - deepseek-v4.1-flash
@@ -49,7 +49,5 @@ migration:
     - kimi-k3.1-pro
     - glm-5.3
     - qwen3.8-max
-    issue_unfixed:
+    rewritten:
     - detail
-    held:
-    - issue_unfixed
