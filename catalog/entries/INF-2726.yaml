@@ -4,7 +4,7 @@ slug: offloading_connector_stale_sw_block_after_reset
 aliases: []
 title: 连接器缓存重置后仍存已释放滑窗块
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: KV缓存
@@ -15,7 +15,7 @@ effect:
   objects:
   - KV状态
   - 输出内容
-  detail: '运行中重置 connector 缓存后，store 把已释放/已被其他位置复用的块按本请求键写入 CPU 层；后续前缀命中加载到错误位置的 KV，输出内容错误。同一块被 fence 两次时还会抛 KeyError: 1 中断服务。'
+  detail: '运行中重置 connector 缓存后，后续前缀命中可能加载其他位置或其他请求的 KV，输出内容错乱、重复或答非所问；某些时序下同一步骤会因同一块被重复 fence 抛 KeyError: 1，请求中断。'
   visibility: 静默错误
 mitigation:
   detect: 待定
@@ -40,3 +40,12 @@ original:
 migration:
   method: scan
   scanned: '2026-12-06'
+  audit:
+    round: daily-audit-2026-12-07
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel: []
+    rewritten:
+    - detail

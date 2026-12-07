@@ -3,7 +3,7 @@
 > 本文件由 `python3 tools/catalog_tool.py build` 从 `catalog/entries/*.yaml` 生成，**不要手改**。
 > 字段说明见 `catalog/SCHEMA.md`，受控词表见 `catalog/vocab.yaml`。
 
-共 2731 条；状态：active 2648、merged 15、pending_audit 8、retired 60
+共 2731 条；状态：active 2655、merged 15、pending_audit 1、retired 60
 
 | 原因子系统 | 条数 |
 |---|---|
@@ -20,12 +20,12 @@
 | 量化 | 267 |
 | 位置编码 | 48 |
 | 分词/模板 | 34 |
-| 模型定义 | 56 |
+| 模型定义 | 55 |
 | 权重/检查点 | 53 |
 | 数据管线 | 5 |
 | 优化器 | 4 |
 | 损失计算 | 3 |
-| MoE路由 | 53 |
+| MoE路由 | 54 |
 | 重计算/卸载 | 8 |
 | RL训练回路 | 1 |
 | 观测/评测 | 73 |
@@ -10106,11 +10106,11 @@
 
 ### INF-2728 `qsa_fast_topk_atomic_order_nondeterministic` QSA fast_topk 原子序致块选择跨次不确定
 
-`故障` · `pending_audit` · `documented` · `var` · 发现 2026-12-06
+`故障` · `active` · `documented` · `var` · 发现 2026-12-06
 
 - **原因对象**：算子/内核 / sglang / qsa_fast_topk JIT
-- **原因行为**：JIT fast_topk 用共享内存 atomicAdd 计数器分配每个选中索引的输出槽位，块顺序随调度变化；第 k 名并列时由原子到达序决定谁入选，选中集合本身也会变。
-- **影响对象**：数值结果；输出分布；输出内容（不可复现）
+- **原因行为**：JIT fast_topk 用共享内存 atomicAdd 计数器为选中索引分配输出槽位，行长度超过 k 时 512 个索引写出顺序每次 launch 都不同；多个 entry 与第 k 名同分时，剩余槽位由原子到达序决定，选中集合变化
+- **影响对象**：输出分布；数值结果；输出内容（不可复现）
 - **影响详情**：Qwen4-35B-A3B-FP8/H200 同一 prompt 5 次：4k 上下文 mean|Δlogprob| 0.045、max 3.1，32k 为 0.15/8.6，仅 50%/6.7% 位置逐位一致；MoE 路由翻转使后续 QSA 层选择不同块集，长生成可换 token。
 - **改进措施**：检测 待定；修复 未核实：issue 提出按 (score, block_id) 稳定排序或确定性写入输出槽位，未见修复 PR；--enable-deterministic-inference 是否覆盖该 JIT 路径未核实。
 - **来源**：https://github.com/sgl-project/sglang/issues/55813
@@ -10118,18 +10118,18 @@
 
 ### INF-2729 `ascend_fused_mc2_idle_dummy_changes_peer_logprob` 融合 MC2 空闲 rank dummy 行改变他 rank logprob
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-06
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-06
 
 - **原因对象**：算子/内核 / vllm-ascend / dispatch_ffn_combine BF16
 - **原因行为**：BF16 融合 MC2 分支调 aclnnDispatchFFNCombineBF16 漏传 x_active_mask，空闲 DP rank 的 dummy 行进入 EP collective，embedding 复用前请求缓冲。
-- **影响对象**：数值结果；输出分布；跨请求/跨样本数据（静默错误）
+- **影响对象**：输出分布；数值结果；跨请求/跨样本数据（不可复现）
 - **影响详情**：A3 双机 DP4/TP8/EP32、BF16 DeepSeek-V4.1-Flash、enable_fused_mc2=1：DP3 前序请求 World→Hello，DP1 同一贪心请求 29 个 token ID 不变但 29 个 logprob 全变，max|Δ|=0.415。
 - **改进措施**：检测 待定；修复 未核实：issue 给出两处可核实的输入侧原因（dummy embedding 复用、BF16 分支漏传 x_active_mask）与对照实验，但 EP32 输出分歧的内核步骤仍未闭合；关闭 enable_fused_mc2 或清零 dummy embedding 可规避。
 - **来源**：https://github.com/vllm-project/vllm-ascend/issues/24808
 
 ### INF-2731 `ascend_310p3_topk_neginf_out_of_range_index` 310P3 topk 把 -inf 换成最小值并返回越界索引
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-06
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-06
 
 - **原因对象**：算子/内核 / torch_npu / topk/argsort (310P3)
 - **原因行为**：310P3 的 topk/argsort 排序路径把 -inf 换成 dtype 最小有限值（-3.4e38 / -65504），返回值不再是 -inf，配对索引越出输入长度（长 4 返回 4）。
@@ -10792,6 +10792,7 @@
 - **影响详情**：辅助损失累加器 eager 2.2566e-4 → DVM 0.6538；单独损失的 DVM 值仍为 2.2566e-4；同 buffer 对照 0.54419416 变 128.04419（128 为第一阶段归约结果）。
 - **改进措施**：检测 对 in-place 累加（out 与旧 accumulator 同一 buffer）的归约图做 A/B：禁止 reduction 与 mutation 垂直融合后对比数值；修复 在 NpuDvmScheduling.can_fuse_vertical 拦截「mutation 目标是仍需读旧值的实际输入」的 reduction+mutation 融合（报告者本地规避）；issue open，master 5148ffb 未见该保护
 - **来源**：https://gitcode.com/Ascend/pytorch/issues/4958
+- **关联**：cross:TRN-0880
 
 ### INF-1523 `torchnpu_inductor_layernorm_welford_cross_row_accum` LayerNorm welford 归约多行互相累加致错值
 
@@ -19491,22 +19492,22 @@
 
 ### INF-2726 `offloading_connector_stale_sw_block_after_reset` 连接器缓存重置后仍存已释放滑窗块
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-06
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-06
 
 - **原因对象**：KV缓存 / vllm / OffloadingConnector
 - **原因行为**：reset_prefix_cache(reset_connector=True) 把 store handler 进度回卷到 chunk 0，却不刷新旧进度之前的滑窗块 ID；下一步 store 按旧 ID 读取已释放并复用的块。
 - **影响对象**：KV状态；输出内容（静默错误）
-- **影响详情**：运行中重置 connector 缓存后，store 把已释放/已被其他位置复用的块按本请求键写入 CPU 层；后续前缀命中加载到错误位置的 KV，输出内容错误。同一块被 fence 两次时还会抛 KeyError: 1 中断服务。
+- **影响详情**：运行中重置 connector 缓存后，后续前缀命中可能加载其他位置或其他请求的 KV，输出内容错乱、重复或答非所问；某些时序下同一步骤会因同一块被重复 fence 抛 KeyError: 1，请求中断。
 - **改进措施**：检测 待定；修复 未核实：issue 作者称已有修复（reset 时按 scheduler block table 刷新滑窗块 ID）与回归测试，但尚未见 PR 链接与合入状态。
 - **来源**：https://github.com/vllm-project/vllm/issues/72193
 
 ### INF-2730 `dflash2_prefix_hit_acceptance_zero` DFlash2 前缀命中后 draft 接受率归零
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-06
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-06
 
 - **原因对象**：KV缓存 / vllm-ascend / SlidingWindowManager 命中
-- **原因行为**：滑窗 KV 命中把 null 块计入 hit_length（4×896=3584），调度器误判前缀已算并跳过 target 前向；drafter 缺 hidden state，draft KV 与块映射不一致。
-- **影响对象**：KV状态；性能/资源（性能退化）
+- **原因行为**：DFlash2 且 APC 命中时缺陷机制未合并确认：或为 hit_length 虚高跳过 target 前向，或为非因果滑窗 FIA 缺 mask 读未写块。
+- **影响对象**：性能/资源；KV状态（性能退化）
 - **影响详情**：DFlash2 + APC：warm 请求 ≥~3.5k token 接受率从 65–80% 掉到恰好 0%，cold 正常；真实 17–26k agentic 请求持续 0%，输出文本不变、吞吐退化。
 - **改进措施**：检测 待定；修复 部分修复待核实：PR #24788（backport #19512）改为非因果滑窗缓存 splitfuse mask 并使用 sparse_mode=4，A/B 中 warm 接受率由 0 恢复至 39.9–100%，16 个输出 SHA256 与基线一致；open，未合入。issue #24699 另提出 hit_length 不应计入 null 块。
 - **来源**：https://github.com/vllm-project/vllm-ascend/issues/24699；https://github.com/vllm-project/vllm-ascend/pull/24788
@@ -26261,12 +26262,12 @@
 
 ### INF-2725 `compressed_tensors_hadamard_reload_skips_norm` Hadamard 权重 reload 后漏除 sqrt(N) 致错算
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-06
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-06
 
 - **原因对象**：量化 / vllm / HadamardTransform
 - **原因行为**：类级 scaled_data_ptrs 以 data_ptr 记录已归一化缓冲且从不清空；reload 原地覆写同地址权重后仍被判已归一化，process_weights_after_loading 跳过 1/sqrt(N) 缩放。
 - **影响对象**：模型权重；输出分布；输出内容（静默错误）
-- **影响详情**：reload_weights（direct 或 layerwise）或同进程重建模型后，随机 Hadamard 变换矩阵少乘 1/sqrt(N)；N=4096 时每层差 64 倍，变换后的激活与量化输出整体错值，但权重张量本身看起来正常、无任何报错。
+- **影响详情**：reload_weights（direct/layerwise）或同进程反复实例化模型且复用同一data_ptr（含CUDA caching allocator复用地址）后，随机Hadamard变换少乘1/sqrt(N)，N=4096偏差64倍；无报错但输出整体错乱，重启恢复。
 - **改进措施**：检测 待定；修复 未核实：issue 报告者给出根因与最小复现，未见修复 PR；需按模型实例清空/重建 scaled_data_ptrs 或在 reload 后强制重算归一化。
 - **来源**：https://github.com/vllm-project/vllm/issues/72241
 
@@ -27809,18 +27810,6 @@
 - **改进措施**：检测 同一 prompt 分别走全量前向与 TorchExportableModuleWithStaticCache+flex_attention 逐步解码，逐位置比 logits/top-1；同时用 sdpa 作对照。；修复 issue open；建议把 cumulative_length 的值快照进 mask 闭包而非捕获张量别名（未核实 PR）
 - **来源**：https://github.com/huggingface/transformers/issues/51659
 
-### INF-2727 `sglang_dual_stream_counts_shared_expert_twice` 解码双流路径重复计入共享专家致长生成漂移
-
-`故障` · `pending_audit` · `documented` · `var` · 发现 2026-12-06
-
-- **原因对象**：模型定义 / sglang / DeepseekV2MoE 双流分支
-- **原因行为**：全量 decode CUDA graph 分支调用 forward_normal_dual_stream 时未转发 skip_shared_experts=True，路由行又跑一遍共享专家；返回后再加本地 S_local，共享贡献被计两次。
-- **影响对象**：隐状态；输出内容（质量退化）
-- **影响详情**：8×H800 decode worker 同开 SGLANG_SHARED_EXPERT_TP1 与 SGLANG_DP_SHARED_EXPERT_LOCAL 时，长生成逐步漂移：先跑题，随后破碎英文、混排多语种字符，最终出现 �；同请求可复现，漂移起点每次不同。
-- **改进措施**：检测 待定；修复 未核实：issue 提出在两条双流 dispatch 分支都传递 skip_shared_experts，尚未见修复 PR；作者给出的规避是 decode worker 关闭 rank-local shared experts。
-- **来源**：https://github.com/sgl-project/sglang/issues/55799
-- **关联**：var:INF-2639
-
 ## 权重/检查点
 
 ### INF-0352 `ep_checkpoint_shard_mismatch` EP 重分片或跨框架转换致 expert 权重错位
@@ -29152,6 +29141,18 @@
 - **影响详情**：vLLM 0.34.0/L40：num_experts=10 的非 2 幂路径，bias 使 4 号专家 -1.177、0 号 -2.499 时输出 [0,0] 而非 [4,…]；topk_softmax 与 topk_sigmoid 共用该 kernel
 - **改进措施**：检测 构造 num_experts 非 2 幂或 >256、带负 correction bias 且不足 k 个专家得分 >-1 的输入，检查 top-k indices 是否出现 0 号专家重复；与无 bias / 正 bias 对照；修复 待定（issue 2026-12-02 open；建议把哨兵 value 改为 -inf 或按实际最小 float 初始化）
 - **来源**：https://github.com/vllm-project/vllm/issues/71370
+
+### INF-2727 `sglang_dual_stream_counts_shared_expert_twice` 解码双流路径重复计入共享专家致长生成漂移
+
+`故障` · `active` · `documented` · `var` · 发现 2026-12-06
+
+- **原因对象**：MoE路由 / sglang / DeepseekV2MoE 双流分支
+- **原因行为**：全量 decode CUDA graph 分支调用 forward_normal_dual_stream 时未转发 skip_shared_experts=True，路由行又跑一遍共享专家；返回后再加本地 S_local，共享贡献被计两次。
+- **影响对象**：隐状态；输出内容（质量退化）
+- **影响详情**：8×H800 decode worker 全量 CUDA graph 且同开 SGLANG_SHARED_EXPERT_TP1=1、SGLANG_DP_SHARED_EXPERT_LOCAL=1 时，长生成约1–2k token后跑题、破碎英文、多语种混排并出现替换符；关闭局部共享专家后恢复。
+- **改进措施**：检测 待定；修复 未核实：issue 提出在两条双流 dispatch 分支都传递 skip_shared_experts，尚未见修复 PR；作者给出的规避是 decode worker 关闭 rank-local shared experts。
+- **来源**：https://github.com/sgl-project/sglang/issues/55799
+- **关联**：var:INF-2639
 
 ## 重计算/卸载
 

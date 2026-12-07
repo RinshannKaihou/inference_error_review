@@ -47,7 +47,7 @@ migration:
     fields:
     - pattern
   audit:
-    round: daily-audit-2026-12-06
+    round: daily-audit-2026-12-07
     base:
     - glm-5.3-flash
     - deepseek-v4.1-flash
@@ -56,10 +56,6 @@ migration:
     - kimi-k3.1-pro
     - glm-5.3
     - qwen3.8-max
-    corrected:
-      effect:
-        from: 输出分布
-        to: 输出内容
     issue_unfixed:
     - detail
     held:

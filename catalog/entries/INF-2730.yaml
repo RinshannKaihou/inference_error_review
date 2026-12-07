@@ -4,17 +4,17 @@ slug: dflash2_prefix_hit_acceptance_zero
 aliases: []
 title: DFlash2 前缀命中后 draft 接受率归零
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: KV缓存
     stack: vllm-ascend
     component: SlidingWindowManager 命中
-  behavior: 滑窗 KV 命中把 null 块计入 hit_length（4×896=3584），调度器误判前缀已算并跳过 target 前向；drafter 缺 hidden state，draft KV 与块映射不一致。
+  behavior: DFlash2 且 APC 命中时缺陷机制未合并确认：或为 hit_length 虚高跳过 target 前向，或为非因果滑窗 FIA 缺 mask 读未写块。
 effect:
   objects:
-  - KV状态
   - 性能/资源
+  - KV状态
   detail: DFlash2 + APC：warm 请求 ≥~3.5k token 接受率从 65–80% 掉到恰好 0%，cold 正常；真实 17–26k agentic 请求持续 0%，输出文本不变、吞吐退化。
   visibility: 性能退化
 mitigation:
@@ -42,3 +42,16 @@ original:
 migration:
   method: scan
   scanned: '2026-12-06'
+  audit:
+    round: daily-audit-2026-12-07
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel: []
+    corrected:
+      effect:
+        from: KV状态
+        to: 性能/资源
+    rewritten:
+    - behavior

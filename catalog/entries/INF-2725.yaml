@@ -4,7 +4,7 @@ slug: compressed_tensors_hadamard_reload_skips_norm
 aliases: []
 title: Hadamard 权重 reload 后漏除 sqrt(N) 致错算
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 量化
@@ -16,7 +16,7 @@ effect:
   - 模型权重
   - 输出分布
   - 输出内容
-  detail: reload_weights（direct 或 layerwise）或同进程重建模型后，随机 Hadamard 变换矩阵少乘 1/sqrt(N)；N=4096 时每层差 64 倍，变换后的激活与量化输出整体错值，但权重张量本身看起来正常、无任何报错。
+  detail: reload_weights（direct/layerwise）或同进程反复实例化模型且复用同一data_ptr（含CUDA caching allocator复用地址）后，随机Hadamard变换少乘1/sqrt(N)，N=4096偏差64倍；无报错但输出整体错乱，重启恢复。
   visibility: 静默错误
 mitigation:
   detect: 待定
@@ -41,3 +41,17 @@ original:
 migration:
   method: scan
   scanned: '2026-12-06'
+  audit:
+    round: daily-audit-2026-12-07
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    rewritten:
+    - detail
+    uncertain:
+    - effect
