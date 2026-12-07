@@ -3,19 +3,19 @@
 > 本文件由 `python3 tools/catalog_tool.py build` 从 `catalog/entries/*.yaml` 生成，**不要手改**。
 > 字段说明见 `catalog/SCHEMA.md`，受控词表见 `catalog/vocab.yaml`。
 
-共 2731 条；状态：active 2655、merged 15、pending_audit 1、retired 60
+共 2742 条；状态：active 2655、merged 15、pending_audit 12、retired 60
 
 | 原因子系统 | 条数 |
 |---|---|
 | 硬件 | 23 |
-| 算子/内核 | 875 |
-| 编译器 | 200 |
+| 算子/内核 | 883 |
+| 编译器 | 201 |
 | 运行时/执行 | 146 |
 | 集合通信 | 48 |
 | 并行切分 | 34 |
-| KV缓存 | 408 |
+| KV缓存 | 409 |
 | 调度/服务 | 98 |
-| 输出解析 | 70 |
+| 输出解析 | 71 |
 | 解码/采样 | 166 |
 | 量化 | 267 |
 | 位置编码 | 48 |
@@ -10110,8 +10110,8 @@
 
 - **原因对象**：算子/内核 / sglang / qsa_fast_topk JIT
 - **原因行为**：JIT fast_topk 用共享内存 atomicAdd 计数器为选中索引分配输出槽位，行长度超过 k 时 512 个索引写出顺序每次 launch 都不同；多个 entry 与第 k 名同分时，剩余槽位由原子到达序决定，选中集合变化
-- **影响对象**：输出分布；数值结果；输出内容（不可复现）
-- **影响详情**：Qwen4-35B-A3B-FP8/H200 同一 prompt 5 次：4k 上下文 mean|Δlogprob| 0.045、max 3.1，32k 为 0.15/8.6，仅 50%/6.7% 位置逐位一致；MoE 路由翻转使后续 QSA 层选择不同块集，长生成可换 token。
+- **影响对象**：数值结果；输出分布；输出内容（不可复现）
+- **影响详情**：Qwen4-35B-A3B-FP8/H200 同一 prompt 5 次：4k mean|Δlogprob| 0.045、max 3.1，32k 0.15/8.6，仅 50%/6.7% 位置逐位一致——即重复请求概率值漂移；MoE 路由翻转使后续 QSA 层选不同块，长生成可换 token。
 - **改进措施**：检测 待定；修复 未核实：issue 提出按 (score, block_id) 稳定排序或确定性写入输出槽位，未见修复 PR；--enable-deterministic-inference 是否覆盖该 JIT 路径未核实。
 - **来源**：https://github.com/sgl-project/sglang/issues/55813
 - **关联**：var:INF-0326
@@ -10122,7 +10122,7 @@
 
 - **原因对象**：算子/内核 / vllm-ascend / dispatch_ffn_combine BF16
 - **原因行为**：BF16 融合 MC2 分支调 aclnnDispatchFFNCombineBF16 漏传 x_active_mask，空闲 DP rank 的 dummy 行进入 EP collective，embedding 复用前请求缓冲。
-- **影响对象**：输出分布；数值结果；跨请求/跨样本数据（不可复现）
+- **影响对象**：跨请求/跨样本数据；数值结果；输出分布（不可复现）
 - **影响详情**：A3 双机 DP4/TP8/EP32、BF16 DeepSeek-V4.1-Flash、enable_fused_mc2=1：DP3 前序请求 World→Hello，DP1 同一贪心请求 29 个 token ID 不变但 29 个 logprob 全变，max|Δ|=0.415。
 - **改进措施**：检测 待定；修复 未核实：issue 给出两处可核实的输入侧原因（dummy embedding 复用、BF16 分支漏传 x_active_mask）与对照实验，但 EP32 输出分歧的内核步骤仍未闭合；关闭 enable_fused_mc2 或清零 dummy embedding 可规避。
 - **来源**：https://github.com/vllm-project/vllm-ascend/issues/24808
@@ -10137,6 +10137,95 @@
 - **影响详情**：310P3、torch_npu 2.10.0.post7：x=[2,-inf,-3,-inf] 的 topk(3) 返回 values [2,-3,-3.4028e38]、indices [0,2,4]；全 -inf 长度 3 返回 [3,4,5]。20 次字节一致，sorted=False 正常。
 - **改进措施**：检测 待定；修复 未核实：issue 给出手工绕开方案（用原布尔有效掩码 gather、单独拒绝越界索引并写 -1），不是算子修复；报告者仅要求索引落在 [0, n) 并保留 -inf 或明确文档化替代值。
 - **来源**：https://gitcode.com/Ascend/pytorch/issues/6660
+
+### INF-2732 `npu_batchnormstats_high_offset_mean_precision` BatchNormStats 高偏置 FP32 均值精度退化
+
+`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-07
+
+- **原因对象**：算子/内核 / cann / ReduceVar two-pass arch35
+- **原因行为**：ReduceVar 两遍归约对高偏置小残差输入未做中心化双缩放，均值累加吃掉残差有效位，mean 的 RMSE 达 GPU FP32 的 1.5–2.5 倍。
+- **影响对象**：数值结果（静默错误）
+- **影响详情**：Ascend950PR arch35，偏置 4096/8192/16384、残差 ±0.0078~0.0156：高偏置 FP32 族失败 13/46，RMSE 比 GPU 1.504x–2.511x，invstd 正常。
+- **改进措施**：检测 待定；修复 issue 给出根因（reduce_var_twopass.h 未中心化双缩放）与 A/B 对照数据；未见修复 PR，未核实已发布版本。
+- **来源**：https://gitcode.com/cann/ops-math/issues/5815
+
+### INF-2733 `sglang_dcp_lse_combine_out_lse_stride_mismatch` DCP LSE combine 用错 stride 写 out_lse 越界
+
+`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-07
+
+- **原因对象**：算子/内核 / sglang / dcp_lse_combine_triton
+- **原因行为**：kernel 不接收 out_lse stride，按 recv_lse 的 B/H stride 存 out_lse；recv_lse 为转置或带间隔视图时写错位并越界。
+- **影响对象**：数值结果；输出分布（静默错误）
+- **影响详情**：SGLang DCP：recv_lse 为 view/permute 非连续视图时，转置视图把 out_lse 写转置，stride_H=2 时奇数槽未写且越界写到 out_lse 末尾之外，无报错。
+- **改进措施**：检测 待定；修复 issue 给出最小复现与修复方向（kernel 增传 out_stride_B/H，仿照同文件 correct_attn_out 的显式布局处理）；未见修复 PR，未核实已发布版本。
+- **来源**：https://github.com/sgl-project/sglang/issues/56044
+
+### INF-2734 `triton_kernels_reduce_contiguous_singleton_broadcast_oob` triton_kernels reduce 单例维广播被判非广播越界读
+
+`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-07
+
+- **原因对象**：算子/内核 / triton / triton_kernels.reduce
+- **原因行为**：广播只按 stride==0 判定，contiguous 的 (B,M,1)/(1,M,N) 单例维 stride 非零被当实维，forward/backward 沿该维越界索引并静默算错。
+- **影响对象**：数值结果（静默错误）
+- **影响详情**：triton_kernels：mask/scale 为 contiguous (B,M,1) 或 (1,M,N) 时 reduce_forward/backward 结果错误且无报错；低秩 (N,) 直接 assert，双维广播触发 CompilationError。
+- **改进措施**：检测 待定；修复 issue 给出根因与修复方向（按 shape 而非仅 stride==0 判定广播，或先把单例维归一为 stride=0 视图）；未见修复 PR，未核实已发布版本。
+- **来源**：https://github.com/triton-lang/triton/issues/13150
+
+### INF-2736 `npu_gathernd_mixkernel_int32_xshape_truncation` gather_nd 多维大维 int32 截断输出全零
+
+`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-07
+
+- **原因对象**：算子/内核 / cann / gather_nd MixKernel
+- **原因行为**：MixKernel 索引位宽只按 indicesNum/outputSize 选 int32，xShape/stride 强转 int32 回绕为负，越界比较恒真，偏移置 -1 后整块写 0。
+- **影响对象**：数值结果（静默错误）
+- **影响详情**：Ascend950PR/CANN 9.3.0：x 含 2^31 元素维且 indices depth>1 时 aclnnGatherNd 返回成功但输出全 0；rank=1 扁平路径同 shape 正确，4 次复跑稳定复现。
+- **改进措施**：检测 待定；修复 issue 给出源码定位与修复方向（按 x 维度绝对值选 T3、stride/偏移改 64 位）；未见修复 PR，截至 2026-12-07 未核实已发布版本。
+- **来源**：https://gitcode.com/cann/ops-nn/issues/12091
+
+### INF-2737 `npu_gmm_a16w4_msd_skewed_grouplist_a2_offset` GMM A16W4 偏斜 groupList 第二块 a2 读错行
+
+`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-07
+
+- **原因对象**：算子/内核 / cann / GMM A16W4 MSD
+- **原因行为**：A16W4 MSD 展开缓冲第二块 a2 源偏移用 mL1Size 而非该组实际 mSize，mSize>32 时 C1/C2 行错配，该组输出静默错值。
+- **影响对象**：数值结果；输出分布（静默错误）
+- **影响详情**：A3/CANN 9.2.1，m=120、groupList={64,8,...} 首组 64 行全部偏离参考、其余组正确；balanced 每组 15 全对，rc=0 且无 NaN。
+- **改进措施**：检测 待定；修复 issue 给出代码级根因与修复方向（按组实际 mSize 计算 a2 基址，或与写侧 UnfoldAMatrix 布局对齐）；未见修复 PR，未核实已发布版本。
+- **来源**：https://gitcode.com/cann/ops-transformer/issues/9447
+
+### INF-2738 `npu_mqsmla_int8_swa_padded_page_stride_zero_rows` MQSMLA INT8 滑窗填充页表窄窗行残留零
+
+`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-07
+
+- **原因对象**：算子/内核 / cann / MQSMLA INT8 SWA
+- **原因行为**：fast-drain 跳过窄窗查询后因 padded stride 走 fallback，回拉条件限定 !fallback，被跳过的窄窗查询未重放，输出停在初始零值。
+- **影响对象**：数值结果；隐状态（静默错误）
+- **影响详情**：A2/A3 INT8 纯 SWA + PA_BBND、页 stride=129×608、窗宽 121~127 与 128 混合：窄窗行输出全零 5376/23040，avg_re 远超阈值。
+- **改进措施**：检测 待定；修复 issue 给出修复（回拉条件改为 if (hasRamp)）并称新增 device 侧 padded 页表测试修复前 FAIL/修复后 fp16+bf16 PASS；未见 PR 链接，未核实合入版本。
+- **来源**：https://gitcode.com/cann/ops-transformer/issues/9478
+
+### INF-2740 `npu_matmul_v3_fma_bias_tile_cross_read` mat_mul_v3 FMA 后续 tile 读到下一 tile bias
+
+`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-07
+
+- **原因对象**：算子/内核 / cann / block_mmad_fma_mul bias
+- **原因行为**：bias 行只有一份 UB 缓冲且只插 MTE2→V，缺 V→MTE2 反依赖，下一 tile 的 CopyInBias 覆盖当前 tile 尚未读完的 bias 行。
+- **影响对象**：数值结果（静默错误）
+- **影响详情**：Ascend950 fp32 高精度模式 opImplMode=0x20、N=11792/baseN=256 时同核首 tile 正确、后续 tile 全错，误差约 25.5%，等效 bias 等于下一 tile。
+- **改进措施**：检测 待定；修复 issue 给出修复方向（bias 行补 V_MTE2(0x3) 事件：构造 Set、CopyInBias 前 Wait、BiasFillVfT 后 Set、析构 Wait，仅 hasBias 路径）；未见修复 PR，未核实已发布版本。
+- **来源**：https://gitcode.com/cann/ops-nn/issues/12097
+
+### INF-2741 `flashinfer_triton_rmsnorm_noncontiguous_inner_stride` FlashInfer Triton RMSNorm 非连续内维写坏输出
+
+`故障` · `pending_audit` · `documented` · `var` · 发现 2026-12-07
+
+- **原因对象**：算子/内核 / flashinfer / triton rms_norm kernel
+- **原因行为**：kernel 沿 hidden 维硬编码单位 stride，wrapper 只传 row stride 且不校验 stride(-1)==1；非连续视图按连续地址读写，写穿视图外元素。
+- **影响对象**：数值结果（静默错误）
+- **影响详情**：B300/SM103、flashinfer Triton norm：x/out 为 buf[:,::2]（stride=(128,2)）时结果错且视图间隔哨兵被覆盖，16×64 fp16 最小复现，无报错。
+- **改进措施**：检测 待定；修复 issue 给出根因与修复方向（按 stride(1) 寻址或显式拒绝 stride(-1)!=1）；未见修复 PR，未核实已发布版本。
+- **来源**：https://github.com/flashinfer-ai/flashinfer/issues/10476
+- **关联**：var:INF-2550
 
 ## 编译器
 
@@ -12348,7 +12437,7 @@
 - **原因行为**：conv 走 aclnn fallback 后 bias 被剥成独立原地 Triton 逐点 kernel，复用 fallback 输出 buffer；单次调用内该非幂等 epilogue 被多次执行，bias 被加多倍。
 - **影响对象**：数值结果（静默错误）
 - **影响详情**：Ascend950DT/CANN 9.3：Conv3d(3,32,3,stride=2,bias=1)+(4,3,96,96,96)，maxdiff 1.9~81，误差为 bias 整数倍（中位 9、最大 19 倍）；bias=0 或 inplace_buffers=False 正确。
-- **改进措施**：检测 用非零 bias 的 Conv3d 构造最小例（bias=1 便于看倍数），对比 torch.compile triton_experimental 与 eager；bias=0 无法暴露；再关 inplace_buffers 对照。；修复 issue open；短期建议 triton_experimental 激活时置 inductor_config.inplace_buffers=False，长期禁止 fallback 输出接非幂等原地 epilogue（未核实 PR）
+- **改进措施**：检测 用非零 bias 的 Conv3d 构造最小例（bias=1 便于看倍数），对比 torch.compile triton_experimental 与 eager；bias=0 无法暴露；再关 inplace_buffers 对照。；修复 issue 已 closed（2026-12-04）；报告者回访称在 torch_npu 2.15.0+git10c2e21（2026-12-03 构建）上最小复现已不复现，未见具体修复 PR，发布版本覆盖未核实。
 - **来源**：https://gitcode.com/Ascend/pytorch/issues/6621
 
 ### INF-2707 `triton_nested_dynamic_range_pipeline_wrong` Triton 三层动态 tl.range 流水致 dot 结果错
@@ -12385,6 +12474,17 @@
 - **改进措施**：检测 用 `x[:, ::4]`、`x[:, ::8]` 等跨步切片在 triton_experimental 下与 eager 逐元素比对，覆盖 k=2/4/8 与不同 tile/autotune 配置；同时检查生成的 extract_slice strides 参数。；修复 torch_npu 侧按后端版本门控：triton-ascend 3.2.x 只放行 k=2，k=4/8 退回普通 stride-k gather（正确但慢）；3.6+ 放开 k=2/4/8。上游 3.2.x 的 extract_slice 修复未核实。
 - **来源**：https://gitcode.com/Ascend/pytorch/issues/6659
 - **关联**：cross:TRN-0876
+
+### INF-2739 `torch_npu_triton_safe_softmax_full_neg_inf_nan` triton_experimental 全掩码行 softmax 变 NaN
+
+`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-07
+
+- **原因对象**：编译器 / torch_npu / inductor decomposition
+- **原因行为**：_override_safe_softmax_decomp 把 aten._safe_softmax 注册为 _softmax，删掉全 -inf 行返回 0 的守卫；整行 -inf 时 eager 得 0、编译后得 NaN。
+- **影响对象**：数值结果；输出分布（数值异常）
+- **影响详情**：A5/Ascend950DT、torch_npu 2.15.0、triton_experimental 默认开：x=[[-inf,-inf,-inf],[1,2,3]] 时 eager 首行全 0、compiled 全 NaN。
+- **改进措施**：检测 待定；修复 issue 给出最小复现与修复方向（保留 where(all(row==-inf),0,softmax) 守卫，或关闭 safe_softmax_aclnn_fallback）；未见修复 PR，未核实已发布版本。
+- **来源**：https://gitcode.com/Ascend/pytorch/issues/6681
 
 ## 运行时/执行
 
@@ -19507,10 +19607,22 @@
 
 - **原因对象**：KV缓存 / vllm-ascend / SlidingWindowManager 命中
 - **原因行为**：DFlash2 且 APC 命中时缺陷机制未合并确认：或为 hit_length 虚高跳过 target 前向，或为非因果滑窗 FIA 缺 mask 读未写块。
-- **影响对象**：性能/资源；KV状态（性能退化）
+- **影响对象**：KV状态；性能/资源（性能退化）
 - **影响详情**：DFlash2 + APC：warm 请求 ≥~3.5k token 接受率从 65–80% 掉到恰好 0%，cold 正常；真实 17–26k agentic 请求持续 0%，输出文本不变、吞吐退化。
 - **改进措施**：检测 待定；修复 部分修复待核实：PR #24788（backport #19512）改为非因果滑窗缓存 splitfuse mask 并使用 sparse_mode=4，A/B 中 warm 接受率由 0 恢复至 39.9–100%，16 个输出 SHA256 与基线一致；open，未合入。issue #24699 另提出 hit_length 不应计入 null 块。
 - **来源**：https://github.com/vllm-project/vllm-ascend/issues/24699；https://github.com/vllm-project/vllm-ascend/pull/24788
+
+### INF-2742 `vllm_kv_cache_ops_missing_slot_upper_bound` vLLM KV 写/搬运算子缺 slot 上界致静默越界
+
+`故障` · `pending_audit` · `documented` · `var` · 发现 2026-12-07
+
+- **原因对象**：KV缓存 / vllm / vLLM cache ops
+- **原因行为**：KV 写入/搬运族只跳过负 slot，slot_mapping/block_table/block_mapping 无上界校验，地址按 slot*num_heads*head_size 直算，越界值静默读写缓冲外。
+- **影响对象**：KV状态；跨请求/跨样本数据（静默错误）
+- **影响详情**：A100/vLLM 0.34.0 哨兵实验：block_table 越界一页时 cp_gather_cache 读回 7777 哨兵 16 行，swap_blocks 越界写 4096 个 1.5，进程无 CUDA 错误。
+- **改进措施**：检测 待定；修复 issue 给出可复现哨兵实验与修复方向（统一给 slot/block 加下界与上界校验）；未见修复 PR，未核实已发布版本。
+- **来源**：https://github.com/vllm-project/vllm/issues/70761
+- **关联**：var:INF-1985
 
 ## 调度/服务
 
@@ -21404,6 +21516,17 @@
 - **影响详情**：缺一个 </parameter> 时 city 值变成 "Dallas\n<parameter=state>\nTX"，state 参数丢失；Python parser 返回三个正确键；qwen3_xml 同样。
 - **改进措施**：检测 用缺 </parameter> 的固定输出分别跑 Python 与 Rust parser，比较 arguments；键集合与值都应不同。；修复 待定（issue open，未附修复 PR）
 - **来源**：https://github.com/vllm-project/vllm/issues/67923
+
+### INF-2735 `vllm_poolside_v1_nonstream_arg_wipe` PoolsideV1 非流式解析把工具参数清空
+
+`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-07
+
+- **原因对象**：输出解析 / vllm / PoolsideV1ToolParser 非流式
+- **原因行为**：非流式用非贪婪正则 <tool_call>.*?</tool_call>，字符串参数内含字面 </tool_call> 时提前截断，找不到完整参数对，返回 name + arguments={}。
+- **影响对象**：输出内容（静默错误）
+- **影响详情**：vLLM 0.32.0、Qwen2.5-0.5B、poolside_v1：command 含 printf '<tool_call>not-a-call</tool_call>' 时 HTTP 200 返回 arguments {}，必填参数全丢；stream=true 同输入完整。
+- **改进措施**：检测 待定；修复 issue 给出离线/在线复现与修复方向（非流式改有状态扫描，或忽略字符串参数内的 </tool_call>）；未见修复 PR，未核实已发布版本。
+- **来源**：https://github.com/vllm-project/vllm/issues/72306
 
 ## 解码/采样
 
@@ -26258,7 +26381,7 @@
 - **影响对象**：数值结果（静默错误）
 - **影响详情**：ascend950 TTK 中，x∈(-1,1)、scale=1、offset=+inf、int8 时 golden 应为 127，实际输出 0/1；fp8_e5m2 同样失败；offset=-inf 前后正常，修复后转 PASS。
 - **改进措施**：检测 对 +inf、极小非零（1e-46/1.19e-7 量级）和精确 0 三组 offset 分别跑 AscendQuant，检查输出是否等于带 Adds 的参考；同时覆盖 int8 与 fp8_e5m2。；修复 PR https://gitcode.com/cann/ops-nn/merge_requests/18693 （open，未合入）：仅当 `std::isfinite(offset_) && offset_ == 0` 时才走 TPL_OFFSET_ZERO；ascend950 编译通过，TTK int8/fp8 修复前 FAIL→修复后 PASS。
-- **来源**：https://gitcode.com/cann/ops-nn/merge_requests/18693
+- **来源**：https://gitcode.com/cann/ops-nn/merge_requests/18693；https://gitcode.com/cann/ops-nn/issues/12100
 
 ### INF-2725 `compressed_tensors_hadamard_reload_skips_norm` Hadamard 权重 reload 后漏除 sqrt(N) 致错算
 
