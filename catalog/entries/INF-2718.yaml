@@ -4,7 +4,7 @@ slug: dspark_zero_mass_fallback_bos
 aliases: []
 title: DSpark 概率采样零质量回退输出 token 0
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 解码/采样
@@ -15,7 +15,7 @@ effect:
   objects:
   - 输出内容
   - 输出分布
-  detail: DeepSeek-V4.1-Flash FP8 + DSpark MTP-5，4×950PR TP4：尖锐分布下残差质量全为 0，生成中途静默插入 token 0（<bos>）；尾块在 uniform=1.0 时选到零质量块；TP4 各 rank draft token 分歧污染后续验证。
+  detail: 概率 draft 且 top_p 使分布尖锐时，Ascend 上生成中途静默插入 token 0（<bos>）；TP>1 复制式顺序 draft 时各 rank 可能采出不同 draft token，导致验证步 embedding 错位、整段输出崩坏。
   visibility: 静默错误
 mitigation:
   detect: 构造 target_prob==draft_prob==1.0 的尖锐 post-top_p 分布、uniform=1.0 的尾块边界与 vocab_size 非块整数倍用例，检查是否输出 token 0；TP>1 时比对各 rank 每步 draft token 是否一致。
@@ -47,7 +47,7 @@ migration:
     fields:
     - pattern
   audit:
-    round: daily-audit-2026-12-07
+    round: daily-audit-2026-12-08
     base:
     - glm-5.3-flash
     - deepseek-v4.1-flash
@@ -56,7 +56,5 @@ migration:
     - kimi-k3.1-pro
     - glm-5.3
     - qwen3.8-max
-    issue_unfixed:
+    rewritten:
     - detail
-    held:
-    - issue_unfixed

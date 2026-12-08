@@ -4,13 +4,13 @@ slug: npu_batchnormstats_high_offset_mean_precision
 aliases: []
 title: BatchNormStats 高偏置 FP32 均值精度退化
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 算子/内核
     stack: cann
     component: ReduceVar two-pass arch35
-  behavior: ReduceVar 两遍归约对高偏置小残差输入未做中心化双缩放，均值累加吃掉残差有效位，mean 的 RMSE 达 GPU FP32 的 1.5–2.5 倍。
+  behavior: ReduceVar 两遍归约对高偏置、小残差 FP32 输入未先中心化再双缩放，累加高偏置时吃掉残差有效位，导致 mean 系统性精度退化。
 effect:
   objects:
   - 数值结果
@@ -39,3 +39,15 @@ original:
 migration:
   method: scan
   scanned: '2026-12-07'
+  audit:
+    round: daily-audit-2026-12-08
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    rewritten:
+    - behavior

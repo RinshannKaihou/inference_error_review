@@ -3,12 +3,12 @@
 > 本文件由 `python3 tools/catalog_tool.py build` 从 `catalog/entries/*.yaml` 生成，**不要手改**。
 > 字段说明见 `catalog/SCHEMA.md`，受控词表见 `catalog/vocab.yaml`。
 
-共 2742 条；状态：active 2655、merged 15、pending_audit 12、retired 60
+共 2742 条；状态：active 2667、merged 15、retired 60
 
 | 原因子系统 | 条数 |
 |---|---|
 | 硬件 | 23 |
-| 算子/内核 | 883 |
+| 算子/内核 | 882 |
 | 编译器 | 201 |
 | 运行时/执行 | 146 |
 | 集合通信 | 48 |
@@ -17,7 +17,7 @@
 | 调度/服务 | 98 |
 | 输出解析 | 71 |
 | 解码/采样 | 166 |
-| 量化 | 267 |
+| 量化 | 268 |
 | 位置编码 | 48 |
 | 分词/模板 | 34 |
 | 模型定义 | 55 |
@@ -10140,10 +10140,10 @@
 
 ### INF-2732 `npu_batchnormstats_high_offset_mean_precision` BatchNormStats 高偏置 FP32 均值精度退化
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-07
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-07
 
 - **原因对象**：算子/内核 / cann / ReduceVar two-pass arch35
-- **原因行为**：ReduceVar 两遍归约对高偏置小残差输入未做中心化双缩放，均值累加吃掉残差有效位，mean 的 RMSE 达 GPU FP32 的 1.5–2.5 倍。
+- **原因行为**：ReduceVar 两遍归约对高偏置、小残差 FP32 输入未先中心化再双缩放，累加高偏置时吃掉残差有效位，导致 mean 系统性精度退化。
 - **影响对象**：数值结果（静默错误）
 - **影响详情**：Ascend950PR arch35，偏置 4096/8192/16384、残差 ±0.0078~0.0156：高偏置 FP32 族失败 13/46，RMSE 比 GPU 1.504x–2.511x，invstd 正常。
 - **改进措施**：检测 待定；修复 issue 给出根因（reduce_var_twopass.h 未中心化双缩放）与 A/B 对照数据；未见修复 PR，未核实已发布版本。
@@ -10151,7 +10151,7 @@
 
 ### INF-2733 `sglang_dcp_lse_combine_out_lse_stride_mismatch` DCP LSE combine 用错 stride 写 out_lse 越界
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-07
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-07
 
 - **原因对象**：算子/内核 / sglang / dcp_lse_combine_triton
 - **原因行为**：kernel 不接收 out_lse stride，按 recv_lse 的 B/H stride 存 out_lse；recv_lse 为转置或带间隔视图时写错位并越界。
@@ -10162,7 +10162,7 @@
 
 ### INF-2734 `triton_kernels_reduce_contiguous_singleton_broadcast_oob` triton_kernels reduce 单例维广播被判非广播越界读
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-07
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-07
 
 - **原因对象**：算子/内核 / triton / triton_kernels.reduce
 - **原因行为**：广播只按 stride==0 判定，contiguous 的 (B,M,1)/(1,M,N) 单例维 stride 非零被当实维，forward/backward 沿该维越界索引并静默算错。
@@ -10173,29 +10173,18 @@
 
 ### INF-2736 `npu_gathernd_mixkernel_int32_xshape_truncation` gather_nd 多维大维 int32 截断输出全零
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-07
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-07
 
 - **原因对象**：算子/内核 / cann / gather_nd MixKernel
 - **原因行为**：MixKernel 索引位宽只按 indicesNum/outputSize 选 int32，xShape/stride 强转 int32 回绕为负，越界比较恒真，偏移置 -1 后整块写 0。
 - **影响对象**：数值结果（静默错误）
-- **影响详情**：Ascend950PR/CANN 9.3.0：x 含 2^31 元素维且 indices depth>1 时 aclnnGatherNd 返回成功但输出全 0；rank=1 扁平路径同 shape 正确，4 次复跑稳定复现。
+- **影响详情**：arch35 MixKernel rank>1：x维恰为2^31、c>1、indicesNum/outputSize均<2^31、gatherSize*xDtypeSize≤SIMD_THRESH且indicesNum≥MIN_INDICES_NUM时，成功但输出全0；仅CANN9.3.0实测。
 - **改进措施**：检测 待定；修复 issue 给出源码定位与修复方向（按 x 维度绝对值选 T3、stride/偏移改 64 位）；未见修复 PR，截至 2026-12-07 未核实已发布版本。
 - **来源**：https://gitcode.com/cann/ops-nn/issues/12091
 
-### INF-2737 `npu_gmm_a16w4_msd_skewed_grouplist_a2_offset` GMM A16W4 偏斜 groupList 第二块 a2 读错行
-
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-07
-
-- **原因对象**：算子/内核 / cann / GMM A16W4 MSD
-- **原因行为**：A16W4 MSD 展开缓冲第二块 a2 源偏移用 mL1Size 而非该组实际 mSize，mSize>32 时 C1/C2 行错配，该组输出静默错值。
-- **影响对象**：数值结果；输出分布（静默错误）
-- **影响详情**：A3/CANN 9.2.1，m=120、groupList={64,8,...} 首组 64 行全部偏离参考、其余组正确；balanced 每组 15 全对，rc=0 且无 NaN。
-- **改进措施**：检测 待定；修复 issue 给出代码级根因与修复方向（按组实际 mSize 计算 a2 基址，或与写侧 UnfoldAMatrix 布局对齐）；未见修复 PR，未核实已发布版本。
-- **来源**：https://gitcode.com/cann/ops-transformer/issues/9447
-
 ### INF-2738 `npu_mqsmla_int8_swa_padded_page_stride_zero_rows` MQSMLA INT8 滑窗填充页表窄窗行残留零
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-07
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-07
 
 - **原因对象**：算子/内核 / cann / MQSMLA INT8 SWA
 - **原因行为**：fast-drain 跳过窄窗查询后因 padded stride 走 fallback，回拉条件限定 !fallback，被跳过的窄窗查询未重放，输出停在初始零值。
@@ -10206,7 +10195,7 @@
 
 ### INF-2740 `npu_matmul_v3_fma_bias_tile_cross_read` mat_mul_v3 FMA 后续 tile 读到下一 tile bias
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-07
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-07
 
 - **原因对象**：算子/内核 / cann / block_mmad_fma_mul bias
 - **原因行为**：bias 行只有一份 UB 缓冲且只插 MTE2→V，缺 V→MTE2 反依赖，下一 tile 的 CopyInBias 覆盖当前 tile 尚未读完的 bias 行。
@@ -10214,10 +10203,11 @@
 - **影响详情**：Ascend950 fp32 高精度模式 opImplMode=0x20、N=11792/baseN=256 时同核首 tile 正确、后续 tile 全错，误差约 25.5%，等效 bias 等于下一 tile。
 - **改进措施**：检测 待定；修复 issue 给出修复方向（bias 行补 V_MTE2(0x3) 事件：构造 Set、CopyInBias 前 Wait、BiasFillVfT 后 Set、析构 Wait，仅 hasBias 路径）；未见修复 PR，未核实已发布版本。
 - **来源**：https://gitcode.com/cann/ops-nn/issues/12097
+- **关联**：cross:TRN-0886
 
 ### INF-2741 `flashinfer_triton_rmsnorm_noncontiguous_inner_stride` FlashInfer Triton RMSNorm 非连续内维写坏输出
 
-`故障` · `pending_audit` · `documented` · `var` · 发现 2026-12-07
+`故障` · `active` · `documented` · `var` · 发现 2026-12-07
 
 - **原因对象**：算子/内核 / flashinfer / triton rms_norm kernel
 - **原因行为**：kernel 沿 hidden 维硬编码单位 stride，wrapper 只传 row stride 且不校验 stride(-1)==1；非连续视图按连续地址读写，写穿视图外元素。
@@ -12477,14 +12467,15 @@
 
 ### INF-2739 `torch_npu_triton_safe_softmax_full_neg_inf_nan` triton_experimental 全掩码行 softmax 变 NaN
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-07
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-07
 
 - **原因对象**：编译器 / torch_npu / inductor decomposition
-- **原因行为**：_override_safe_softmax_decomp 把 aten._safe_softmax 注册为 _softmax，删掉全 -inf 行返回 0 的守卫；整行 -inf 时 eager 得 0、编译后得 NaN。
+- **原因行为**：triton_experimental backend 下，_override_safe_softmax_decomp 把 aten._safe_softmax 注册成普通 aten._softmax，丢掉全 -inf 行返回 0 的守卫。
 - **影响对象**：数值结果；输出分布（数值异常）
 - **影响详情**：A5/Ascend950DT、torch_npu 2.15.0、triton_experimental 默认开：x=[[-inf,-inf,-inf],[1,2,3]] 时 eager 首行全 0、compiled 全 NaN。
 - **改进措施**：检测 待定；修复 issue 给出最小复现与修复方向（保留 where(all(row==-inf),0,softmax) 守卫，或关闭 safe_softmax_aclnn_fallback）；未见修复 PR，未核实已发布版本。
 - **来源**：https://gitcode.com/Ascend/pytorch/issues/6681
+- **关联**：cross:TRN-0890
 
 ## 运行时/执行
 
@@ -19614,7 +19605,7 @@
 
 ### INF-2742 `vllm_kv_cache_ops_missing_slot_upper_bound` vLLM KV 写/搬运算子缺 slot 上界致静默越界
 
-`故障` · `pending_audit` · `documented` · `var` · 发现 2026-12-07
+`故障` · `active` · `documented` · `var` · 发现 2026-12-07
 
 - **原因对象**：KV缓存 / vllm / vLLM cache ops
 - **原因行为**：KV 写入/搬运族只跳过负 slot，slot_mapping/block_table/block_mapping 无上界校验，地址按 slot*num_heads*head_size 直算，越界值静默读写缓冲外。
@@ -21519,7 +21510,7 @@
 
 ### INF-2735 `vllm_poolside_v1_nonstream_arg_wipe` PoolsideV1 非流式解析把工具参数清空
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-07
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-07
 
 - **原因对象**：输出解析 / vllm / PoolsideV1ToolParser 非流式
 - **原因行为**：非流式用非贪婪正则 <tool_call>.*?</tool_call>，字符串参数内含字面 </tool_call> 时提前截断，找不到完整参数对，返回 name + arguments={}。
@@ -23375,12 +23366,12 @@
 
 ### INF-2718 `dspark_zero_mass_fallback_bos` DSpark 概率采样零质量回退输出 token 0
 
-`故障` · `pending_audit` · `documented` · `var` · 发现 2026-12-05
+`故障` · `active` · `documented` · `var` · 发现 2026-12-05
 
 - **原因对象**：解码/采样 / vllm-ascend / 采样与重采样 kernel
 - **原因行为**：FP32 舍入使 threshold 超过块质量和，或尖锐 top_p 分布的残差质量全词表下溢为 0 时，采样回退到零质量尾块或固定 index 0；TP>1 各 rank 还可能采出不同 draft token。
 - **影响对象**：输出内容；输出分布（静默错误）
-- **影响详情**：DeepSeek-V4.1-Flash FP8 + DSpark MTP-5，4×950PR TP4：尖锐分布下残差质量全为 0，生成中途静默插入 token 0（<bos>）；尾块在 uniform=1.0 时选到零质量块；TP4 各 rank draft token 分歧污染后续验证。
+- **影响详情**：概率 draft 且 top_p 使分布尖锐时，Ascend 上生成中途静默插入 token 0（<bos>）；TP>1 复制式顺序 draft 时各 rank 可能采出不同 draft token，导致验证步 embedding 错位、整段输出崩坏。
 - **改进措施**：检测 构造 target_prob==draft_prob==1.0 的尖锐 post-top_p 分布、uniform=1.0 的尾块边界与 vocab_size 非块整数倍用例，检查是否输出 token 0；TP>1 时比对各 rank 每步 draft token 是否一致。；修复 PR https://github.com/vllm-project/vllm-ascend/pull/24719 （open，未合入）：尾块回退到最后正质量块、token 钳到 vocab_size-1、零总质量回退 greedy_token，并在 TP>1 复制式顺序 draft 时广播 rank-0 token；Triton CPU 解释器与 E2E 已验证，发布未核实。
 - **来源**：https://github.com/vllm-project/vllm-ascend/pull/24719
 - **关联**：var:INF-1045
@@ -26393,6 +26384,18 @@
 - **影响详情**：reload_weights（direct/layerwise）或同进程反复实例化模型且复用同一data_ptr（含CUDA caching allocator复用地址）后，随机Hadamard变换少乘1/sqrt(N)，N=4096偏差64倍；无报错但输出整体错乱，重启恢复。
 - **改进措施**：检测 待定；修复 未核实：issue 报告者给出根因与最小复现，未见修复 PR；需按模型实例清空/重建 scaled_data_ptrs 或在 reload 后强制重算归一化。
 - **来源**：https://github.com/vllm-project/vllm/issues/72241
+
+### INF-2737 `npu_gmm_a16w4_msd_skewed_grouplist_a2_offset` GMM A16W4 偏斜 groupList 第二块 a2 读错行
+
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-07
+
+- **原因对象**：量化 / cann / GMM A16W4 MSD
+- **原因行为**：A16W4 MSD 展开缓冲第二块 a2 源偏移用 mL1Size 而非该组实际 mSize，mSize>32 时 C1/C2 行错配，该组输出静默错值。
+- **影响对象**：数值结果；输出分布（静默错误）
+- **影响详情**：A3/CANN 9.2.1，m=120、groupList={64,8,...} 首组 64 行全部偏离参考、其余组正确；balanced 每组 15 全对，rc=0 且无 NaN。
+- **改进措施**：检测 待定；修复 issue 给出代码级根因与修复方向（按组实际 mSize 计算 a2 基址，或与写侧 UnfoldAMatrix 布局对齐）；未见修复 PR，未核实已发布版本。
+- **来源**：https://gitcode.com/cann/ops-transformer/issues/9447
+- **关联**：cross:TRN-0887
 
 ## 位置编码
 
