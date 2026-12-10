@@ -133,3 +133,124 @@ cutoff `2026-12-03`；`gh_api.py` 从 profile `.env` 读取 token，未回显。
 
 - 写入方式：全部经 `tools/catalog_tool.py new/update`，未手改 YAML/`views/`。
 - `build` 生成了 `views/CATALOG.zh.md`、`views/fault_catalog.csv`、`views/fault_catalog.xlsx`；`validate` 结果 `ok=true`、`entries=2760`、`patterns=226`、`n_errors=0`、`pending_audit=18`、`n_warnings=70`。
+
+---
+
+# 第二轮扫描（2026-12-10T05:27:23Z – 2026-12-10T23:00:22Z）
+
+## 11. 第二轮窗口与结论
+
+- 扫描窗口：`2026-12-10T05:27:23Z` – `2026-12-10T23:00:22Z`（NPU 增量 cursor `2026-12-10T06:27:23Z`；`Ascend/pytorch` 与 `cann/ops-transformer` 自 `2026-12-07T22:00:12Z` 起滚动）。
+- NPU 共享批次：`/root/.hermes/profiles/third/cache/fault_scan_sources/batch-20261210T230022970154-9aojyhl7`，`generated_at=2026-12-10T23:00:22Z`，22 个来源全部 `complete=true`、`failures=[]`。
+- 候选：`inference.jsonl` 67,856 条；`inference_delta.jsonl` 3,169 条，其中窗口内新建 **869** 条（issue 232、PR 637），窗口内被更新的旧条目 2,300 条；新建中命中精度/错值/静默/NaN/溢出等关键词 480 条（issue 109、PR 371）。
+- 本轮新建 **13 条** `pending_audit`：`INF-2761`–`INF-2773`；补强 2 条既有条目（`INF-0532`、`INF-0329`），修正 1 条返工单（`INF-2718`）。
+- 本轮不是“22 仓逐条评估”：深读约 40 条，其余按标题/摘要判定，范围见 11.10 节。
+
+## 12. 第二轮 Git 前置
+
+- 分支 `main`，上游 `origin/main`；`git status --porcelain -uall` 为空；`git fetch origin main` 成功；`HEAD` 与 `origin/main` 均为 `95ac219444e47b3108d5414895601f7c75fdf418`（含第一轮提交）。
+- 前置脚本未报 BLOCKED；未执行 pull/reset/push --force。本轮提交与远程核验结果见最终摘要（报告随提交写入，无法包含自身 commit ID）。
+
+## 13. 第二轮 NPU 共享批次覆盖
+
+22 个来源逐仓 fetched（窗口内）：`cann/ops-transformer` 1380、`Ascend/pytorch` 1181、`cann/ops-nn` 556、`vllm-project/vllm-ascend` 518、`cann/ops-math` 357、`cann/hcomm` 157、`Ascend/torchair` 118、`cann/ge` 100、`cann/runtime` 93、`cann/hccl` 90、`Ascend/op-plugin` 75、`Ascend/msmodelslim` 48、`mindspore/mindspore` 37、`triton-lang/triton-ascend` 36、`sgl-project/sgl-kernel-npu` 21、`Ascend/msprobe` 16、`Ascend/MindSpeed` 12、`Ascend/MindSpeed-LLM` 11、`mindspore/mindformers` 10、`Ascend/mssanitizer` 8、`Ascend/MindIE-LLM` 3、`Ascend/MindSpeed-RL` 0；合计 **4,827** 条。
+
+- **完整性**：22 个来源的 issues 与 pulls 均 `complete=true`、`incomplete=null`，`validated_pages` 与 `total_page` 一致；本轮无尾页缺口。
+- 869 条新建中，232 条 issue 全部过标题；480 条关键词命中进入二级筛选，对约 40 条读正文/源码/修复 PR。
+
+## 14. 第二轮 GitHub 7 仓查询账本（已认证，Search ≥2.5 秒间隔）
+
+cutoff `2026-12-03`；`gh_api.py` 从 profile `.env` 读取 token，未回显。查询均为 `repo:<repo> is:issue created:>=2026-12-03`，per_page=100，`--max-pages 3`。
+
+| 仓库 | A 组 `wrong OR incorrect OR precision OR NaN OR silent OR corrupt` | B 组 `mismatch OR "KV cache" OR quantization OR accuracy OR overflow` | 分页/完整性 |
+|---|---:|---:|---|
+| vllm-project/vllm | 103 | 185 | 各 2 页，complete=true、has_more=false |
+| sgl-project/sglang | 57 | 96 | 各 1 页完整 |
+| huggingface/transformers | 17 | 15 | 各 1 页完整 |
+| NVIDIA/TensorRT-LLM | 7 | 5 | 各 1 页完整 |
+| triton-lang/triton | 6 | 5 | 各 1 页完整 |
+| tenstorrent/tt-metal | 47 | 42 | 各 1 页完整 |
+| flashinfer-ai/flashinfer | 25 | 28 | 各 1 页完整 |
+
+- 跨组去重 **498** 个唯一 issue；全部 `status=200`、`has_more=false`、`complete=true`。窗口内新建 38 条逐条过标题，深读 12 条（vllm #73347、#73433、#73436、#73457；transformers #51964、#51981、#51988；sglang #57022；flashinfer #10677、#10697；triton #13220；tt-metal #69256）。
+- **缺口**：本轮 GitHub 仍只检索 issue，未单独跑 PR 查询；PR 侧覆盖以 NPU 批次与既有条目回访为准。
+
+## 15. 第二轮 arXiv
+
+4 组查询均以 `curl -fsSL` 返回有效 Atom（各 6 条）：`"silent data corruption"+LLM`、`"KV cache"+corruption`、`"bit flip"+inference`、`"numerical correctness"+transformer`。窗口内无新的 SDC/KV 损坏/数值正确性论文：最新相关仍是 [BridgeHammer 2611.34684](https://arxiv.org/abs/2611.34684)（2026-11-25）、[BlockJack 2611.25945](https://arxiv.org/abs/2611.25945)（2026-11-19）、[KVGuard 2611.06138](https://arxiv.org/abs/2611.06138)（2026-11-04），均已被现有方法/结论条目覆盖。本轮不因 arXiv 新建条目。
+
+## 16. 第二轮新增条目（13 条，均 `pending_audit`）
+
+| 编号 | 来源 | 判定要点 |
+|---|---|---|
+| `INF-2761` | [cann/ops-transformer #9678](https://gitcode.com/cann/ops-transformer/issues/9678) | INT4 KV 奇数尾列 `DealKvInt4ColumnOdd` 只清 8 个 query head 首行补位，翻转不可见 V[1] 输出最大变化 13.875（应恒 0）；修复 PR !19373 open。 |
+| `INF-2762` | [cann/ops-nn #12351](https://gitcode.com/cann/ops-nn/issues/12351) | conv2d_v2 `l0PingPong=ALL_CLOSE` 且 nL0=80/nBL1=96 时只写 Co0–15，Co16–95 完全未写回，dump 保留 1.0。 |
+| `INF-2763` | [cann/ops-nn #12380](https://gitcode.com/cann/ops-nn/issues/12380) | LayerNormV3/V4 统计量尾块先按 float 下标取子张量再 ReinterpretCast，B16 mean/rstd 尾块写错位置；R=2 方差另有精度损失。 |
+| `INF-2764` | [cann/ops-math #5933](https://gitcode.com/cann/ops-math/issues/5933) | HansEncode `Sync()` 把 magic=12138 放进原子累加区，2/3/6 核实测 header 为 24276/36414/72828；arch35 decode 校验后早退，输出全未写且不报错。 |
+| `INF-2765` | [Ascend/pytorch #6779](https://gitcode.com/Ascend/pytorch/issues/6779) / [#6781](https://gitcode.com/Ascend/pytorch/issues/6781) | AscendC AOT/FX 缓存键漏 `allow_hf32` 与控核数：65533/65536 元素不同、maxdiff 0.0457；控核切换后 maxdiff 68.6、16961 元素为 0。 |
+| `INF-2766` | [Ascend/pytorch #6772](https://gitcode.com/Ascend/pytorch/issues/6772) | A5 triton_experimental grid 与 kernel tile 数不一致，原地别名算子被重复写 1–7 次；33.5M neg_ 只覆盖前一半。 |
+| `INF-2767` | [triton-ascend #3805](https://github.com/triton-lang/triton-ascend/issues/3805) / [#3806](https://github.com/triton-lang/triton-ascend/issues/3806) | 950 上 tl.dot 操作数 staging 损坏：全掩码 other 未搬运（other=1 得 28.4481，应 67.63）；16 位 load 转 fp32 进 dot 的 GKA 反向 reldiff 0.904。 |
+| `INF-2768` | [triton-ascend #3807](https://github.com/triton-lang/triton-ascend/issues/3807) | 950 动态循环 loop-carried 状态循环后读 NaN：fp16 T=65 时 ht NaN=6120，T=64/fp32 全对，多种源码级规避无效。 |
+| `INF-2769` | [vllm-ascend #25515](https://github.com/vllm-project/vllm-ascend/issues/25515) | TP2 并发解码下 1%–3% 流突破 `allowed_token_ids=[300]`（出现 198/220 等），关 MTP/前缀缓存仍复现，根因未隔离。 |
+| `INF-2770` | [transformers #51964](https://github.com/huggingface/transformers/issues/51964) | 压缩缓存 `crop(-1)` 回滚按旧 batch 行恢复尾部；reorder/select/repeat 后 7/7 用例与“先回滚再变换”参考不一致；`var` → `INF-2401`。 |
+| `INF-2771` | [vllm #73457](https://github.com/vllm-project/vllm/issues/73457) | Responses API 直接复用调用方 request_id 作 response id 且不查重，两个 background+store 请求互相覆盖消息/任务；源码定位，未实机复现。 |
+| `INF-2772` | [vllm #73433](https://github.com/vllm-project/vllm/issues/73433) | hybrid 页对齐最大值恰好等于 attn page 时提前 return，较小 PLE Mamba spec 不 padding，Offload 恢复按 163840 而非 2162688 步长读写，恢复后 0/32 token 正确、NaN logits；`var` → `INF-0850`。 |
+| `INF-2773` | [mindspore #29879](https://atomgit.com/mindspore/mindspore/issues/29879) / [#29880](https://atomgit.com/mindspore/mindspore/issues/29880) | ms.jit O0 丢失 View/reshape 别名：对 View 原地 mul_ 不传播到 base，Eager base=[3,6,9,12] 而 O0 base=[1,2,3,4]。 |
+
+`effect.objects` 均按物理因果直接度排序（数值结果/KV状态/隐状态在前，输出内容/测试判定在后），数组内无重复枚举。`relations` 回显已核对：`INF-2770` → `INF-2401`“DeepSeek-V4 beam search 压缩缓存未随 beam 重排”、`INF-2772` → `INF-0850`“hybrid 对齐按语义 head size 定 MLA 页大小漏算打包位宽”，均为预期目标。
+
+## 17. 第二轮补强既有条目（未新占编号）
+
+- [vllm-ascend #25498](https://github.com/vllm-project/vllm-ascend/issues/25498) → `INF-0532`（`update --add-evidence`）：同步 `load_async=false` + `kv_load_failure_policy=recompute` 下 KV load 失败后，scheduler 置 `num_computed_tokens=0`，但 Model Runner V2 只改 CPU 镜像、未回滚 device 侧 `num_computed_tokens/total_len`，step 2 从未初始化 HBM block 继续前向；实测 HTTP 200 乱码，`load_async=true` 或 `policy=fail` 正常。把原“罕见 overlap 推测帧”扩到默认同步配置，symptom 由未观测变为 200 乱码。
+- [sglang #57022](https://github.com/sgl-project/sglang/issues/57022) → `INF-0329`（`update --add-evidence`）：SM100/SM120 的 `_resolve_trtllm_sparse_decode()` 走 FlashInfer `trtllm_batch_decode_with_kv_cache`，`computeCtaAndClusterConfig` 按 batch 可用 SM 分配 KV split，batch 24 与 32 结果不同（32 并发 0/32 与单请求一致）；标准后端会传 `fixed_split_size/disable_split_kv`，此路径没有。为本条“确定性 flag 覆盖不全”补上具体根因实例。
+
+## 18. 第二轮拒绝 / 留观（完整 URL）
+
+**留观（证据已读，本轮未写）**：
+- [cann/ops-transformer #9688](https://gitcode.com/cann/ops-transformer/issues/9688) — KeyPool LayerNorm 先平方后除 D，2^64 输入使 2^128 溢出，池化输出全零；幅度极端，留观。
+- [cann/ops-transformer #9671](https://gitcode.com/cann/ops-transformer/issues/9671) — BlockAttnResPrepare 未归一化点积和在 2^60 残差下溢出为 +Inf；极端幅度，留观。
+- [cann/ops-transformer #9669](https://gitcode.com/cann/ops-transformer/issues/9669) — AttentionUpdate 合并两个 FP32 max 有限值输出 +Inf；需接近 FLT_MAX 的 localOut，留观（`INF-2254` 已覆盖大 LSE 偏移族）。
+- [cann/ops-transformer #9694](https://gitcode.com/cann/ops-transformer/issues/9694) — SparseFlashMlaSoftmaxL1Norm 256 条 UB WAR，仅 sanitizer 告警、无错值实测，留观。
+- [cann/ops-transformer #9693](https://gitcode.com/cann/ops-transformer/issues/9693) — QFA metadata maskmode 默认值非 0，无影响证据，留观。
+- [cann/ops-nn #12377](https://gitcode.com/cann/ops-nn/issues/12377) — unsorted_segment 输出元素 >2^32 写错行，尺寸极端，留观。
+- [cann/ops-math #5951](https://gitcode.com/cann/ops-math/issues/5951) — TopKV2 临时空间超 UB 预算与尾块候选多搬 115 槽，精度影响未确认，留观。
+- [cann/ops-math #5935](https://gitcode.com/cann/ops-math/issues/5935) — aclnnTopk fp64 含 NaN 选值语义与 fp32/bf16 不一致，接续 #5067，留观。
+- [cann/ops-math #5936](https://gitcode.com/cann/ops-math/issues/5936) — HansEncode 三出参非连续声明与实现不符，与 `INF-2521` 同族，待并证据，留观。
+- [cann/ops-math #5940](https://gitcode.com/cann/ops-math/issues/5940) — HansDecode fixed header 校验仅 950 生效，A2/A3 越界读，留观。
+- [vllm-ascend #25494](https://github.com/vllm-project/vllm-ascend/issues/25494) — GLM-5.2 MLA DSpark 长上下文首候选接受率 6.78%，根因未定位，留观。
+- [vllm-ascend #25554](https://github.com/vllm-project/vllm-ascend/issues/25554) — add_lora_logits 读未初始化 `_sampler_indices` 触发 507035，fail-loud，留观。
+- [vllm #73347](https://github.com/vllm-project/vllm/issues/73347) — DP rank1 全词表 logit NaN，被 NaN checker 捕获并报错，fail-loud，留观。
+- [flashinfer #10677](https://github.com/flashinfer-ai/flashinfer/issues/10677) — custom allreduce 1/4096 元素超 1e-3 容差（0.00146），测试容差问题，留观。
+- [flashinfer #10697](https://github.com/flashinfer-ai/flashinfer/issues/10697) — autotune 将全局 CUDA RNG 重置为 515，影响 `bench_moe_ep.py` 输入，benchmark 脚本，留观。
+- [tt-metal #69256](https://github.com/tenstorrent/tt-metal/issues/69256) — test_topk 无法覆盖 K=64，测试盲区，不入故障编号。
+- [transformers #51988](https://github.com/huggingface/transformers/issues/51988) — DeepSeek-VL2/Nemotron-H Omni 丢 router_logits，观测缺失，留观。
+
+**拒收 / 不占编号**：
+- [vllm #73436](https://github.com/vllm-project/vllm/issues/73436) — async scheduling 自抢占只影响延迟/吞吐（输出正确），纯性能，不入库。
+- [cann/ops-nn #12341](https://gitcode.com/cann/ops-nn/issues/12341)（PreluBackward 空输入 gradWeight 未写）、[#12328](https://gitcode.com/cann/ops-nn/issues/12328)（FastGeluBackward fp16 大输入 NaN）、[#12366](https://gitcode.com/cann/ops-nn/issues/12366)（EmbeddingDenseGradV2 尾列错）、[#12384](https://gitcode.com/cann/ops-nn/issues/12384)（GeGluV3Backward NaN）、[#12361](https://gitcode.com/cann/ops-nn/issues/12361)（avg_pool3_d_grad）、[#12352](https://gitcode.com/cann/ops-nn/issues/12352)（bn3d_training_update_grad 溢出）— 纯反向/训练算子，归训练域。
+- [cann/ops-math #5945](https://gitcode.com/cann/ops-math/issues/5945)（ExpSegsumGrad）、[#5957](https://gitcode.com/cann/ops-math/issues/5957)（StridedSliceGrad uint32 截断）— 训练域。
+- [cann/ops-transformer #9681](https://gitcode.com/cann/ops-transformer/issues/9681)（flash_attention_score_grad TND EOD）、[#9665](https://gitcode.com/cann/ops-transformer/issues/9665)（rotary_position_embedding_grad）、[#9697](https://gitcode.com/cann/ops-transformer/issues/9697)（MoeGatingTopKBackward）— 训练域。
+- [cann/ops-nn #12376](https://gitcode.com/cann/ops-nn/issues/12376)（ChunkLossBackward）、[#12334](https://gitcode.com/cann/ops-nn/issues/12334)（BatchNormGradV3）— 训练域。
+
+**归训练域（不在本库新建 `INF-*`）**：上述反向/优化器/训练 loss 类共 12 条，均在日报记录，训练库当日任务自行判定。
+
+## 19. 第二轮回访与勘误
+
+- `INF-2718` 返工单（`todo-2aef6b62b5`，因果逆序）：核对原 issue 后确认“后 top_p 残差质量整体下溢为 0（输出分布退化）”先于“采出 token 0”，已将 `effect.objects` 改为 `输出分布 → 输出内容` 并写 note；`rag_auto_sync.py done-todo` 返回 `status=done`。
+- 旧来源回访 3 条：
+  - `INF-2020`（[cann/ops-transformer #4532](https://gitcode.com/cann/ops-transformer/issues/4532)）仍 **closed**（2026-09-28 更新），标题即“修复空 Tensor blockNum=0”，无新评论或状态变化；未据此推断已发布修复。
+  - `INF-1506`（[Ascend/op-plugin #495](https://gitcode.com/Ascend/op-plugin/issues/495)）仍 **closed**（2026-09-29 更新），标题“修复空输入 mean/rstd shape”；无新证据。
+  - `INF-2701`（[Ascend/pytorch #6634](https://gitcode.com/Ascend/pytorch/issues/6634)）仍 **open**（2026-12-07 更新），无状态变化。
+- 来源勘误：本轮无条目需要修正旧结论；`INF-0532`、`INF-0329` 为补证，不改原判定方向。
+
+## 20. 第二轮未覆盖范围
+
+- NPU：869 条新建中 480 条关键词命中，仅约 40 条读正文/源码；371 条新建 PR 绝大多数只按标题判定，232 条 issue 中约 25 条深读；2,300 条窗口内更新的旧来源只做标题级核对。
+- GitHub：只检索 issue，未单独跑 PR 查询；498 个唯一 issue 中约 20 条读正文，其余按标题分类。
+- arXiv：4 组关键词查询，未覆盖其它检索词。
+- 以上缺口不改变本轮已写入条目的判定；不能表述为“NPU/GitHub 全量逐条评估”。
+
+## 21. 第二轮写入与校验
+
+- 写入方式：全部经 `tools/catalog_tool.py new/update`，未手改 YAML/`views/`。
+- `build` 生成 `views/CATALOG.zh.md`、`views/fault_catalog.csv`、`views/fault_catalog.xlsx`；`validate` 结果 `ok=true`、`entries=2773`、`patterns=226`、`n_errors=0`、`pending_audit=31`、`n_warnings=70`。
