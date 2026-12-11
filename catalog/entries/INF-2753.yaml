@@ -4,7 +4,7 @@ slug: xpress_argmax_nan_unmasked_load_cross_request_leak
 aliases: []
 title: XPress argmax 全 NaN 时越界读 8 字节泄漏跨请求 token
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 解码/采样
@@ -15,7 +15,7 @@ effect:
   objects:
   - 跨请求/跨样本数据
   - 输出内容
-  detail: vLLM main b624cae 的 fused_add_argmax_to_blk/fused_topc_argmax_to_blk：logits 含 NaN 时返回越界 token，并多读 8 字节相邻请求的 token id；无异常，仅偶发错 token。
+  detail: vLLM XPress fused_add/topc_argmax_to_blk：某行draft logits全NaN且C<BLOCK_C或N%BLOCK_N≠0时，多读8字节，当前请求可能拿到下一请求候选token（实测999999），最后一行可能越界访问；无异常，仅偶发错token。
   visibility: 静默错误
 mitigation:
   detect: 用 compute-sanitizer memcheck 跑全 NaN logits、C<BLOCK_C 或 N%BLOCK_N≠0 的 XPress 用例；检查输出 token 是否等于相邻行 cand[1,0] 的哨兵值。
@@ -32,6 +32,7 @@ evidence:
 relations:
 - kind: var
   target: INF-1286
+pattern: PAT-INF-0233
 original:
   mechanism: vLLM main b624cae81f，vllm/v1/worker/gpu/spec_decode/xpress/kernels.py。_xpress_add_argmax_to_blk_kernel（319-324 行）与 _xpress_topc_argmax_to_blk_kernel（421-423 行）先把越界 lane（offs>=N 或 offs>=C）填 -inf，再对整块做 tl.argmax；当所有有效 lane 都是 NaN 时，Triton argmax 会选第一个非 NaN 的 -inf padding lane（pos>=N-start 或 best>=C）。随后代码用这个越界 lane 对 out_idx_ptr/cand_ptr 做无 mask 的 tl.load：在 batch 内不是最后一行时静默读到相邻请求的 cand[row+1,0]（实测把 999999 从 row1 泄漏到 row0），最后一行则触发 8 字节 global OOB。H200/SM90 上 compute-sanitizer 明确报 Invalid __global__ read of size 8 bytes；有限 logits 对照 0 错误且与 torch.argmax 一致。
   source: 2026-12-10 每日扫描。GitHub vllm-project/vllm issue https://github.com/vllm-project/vllm/issues/72945 （open，2026-12-09，含 compute-sanitizer 与跨行泄漏复现）
@@ -41,3 +42,19 @@ original:
 migration:
   method: scan
   scanned: '2026-12-10'
+  updates:
+  - date: '2026-12-11'
+    fields:
+    - pattern
+  audit:
+    round: daily-audit-2026-12-11
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    rewritten:
+    - detail

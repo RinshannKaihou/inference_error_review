@@ -4,7 +4,7 @@ slug: vllm_adaptive_verification_token_corruption
 aliases: []
 title: adaptive_verification 致输出 token 重复丢失
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 解码/采样
@@ -15,7 +15,7 @@ effect:
   objects:
   - 输出内容
   detail: vLLM 0.34.0/GB200 TP4：开启后代码生成偶发单 token 重复/丢失/插入，程序语义被破坏；同模型关推测解码或关 adaptive verification 后正确，GLM-5.3 评测约掉 2 个百分点；无报错。
-  visibility: 质量退化
+  visibility: 静默错误
 mitigation:
   detect: 固定 prompt/seed 对同一模型分别开/关 enable_adaptive_verification 做贪心生成，逐 token 对比；代码任务最容易暴露单 token 重复/丢失。
   fix: issue 仅给配置对照与影响面（两种 drafter 均可复现），未定位到具体代码分支；未见修复 PR。
@@ -38,3 +38,19 @@ original:
 migration:
   method: scan
   scanned: '2026-12-10'
+  audit:
+    round: daily-audit-2026-12-11
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    corrected:
+      visibility:
+        from: 质量退化
+        to: 静默错误
+    uncertain:
+    - behavior

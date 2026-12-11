@@ -4,18 +4,18 @@ slug: keypool_layernorm_tmpbuff_ub_overflow
 aliases: []
 title: KeyPool LayerNorm tmpBuff 不足致池化失真与 UB 越界
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
-  - subsystem: KV缓存
+  - subsystem: 算子/内核
     stack: cann
     component: aclnnKeyPool LayerNorm 暂存
   behavior: D=512 启用 LayerNorm 时每行 2KB，核内 tmpBuff2 固定 64KB；N>32 行即越界写相邻 UB 队列，N≥65 触发 507015；host 侧不校验容量。
 effect:
   objects:
-  - KV状态
   - 数值结果
-  detail: 910B4/CANN 9.3.0 上 D=512+LN：64 行时误差 0.496（无 LN 为 7.8e-5），尾组 33 行精确写坏第 33 行（err 4.212），128 行直接 507015；ATK 1000 例 9 精度失败/26 执行错误。
+  - KV状态
+  detail: 910B4/CANN 9.3.0 上 D=512+LN：64 行时误差 0.49628（无 LN 为 7.7952e-05），尾组恰好 33 行时第 33 行被写成完全错误的值，128 行接口仍返回0但同步报507015；ATK 1000 例 9 精度失败/26 执行错误。
   visibility: 静默错误
 mitigation:
   detect: D=512 + normWeightOptional 非空的 KeyPool 用例，对 N=32/33/64/65/128 边界逐档预填金丝雀并比对池化输出；观察 507015 与相邻 UB 缓冲是否被改写。
@@ -39,3 +39,22 @@ original:
 migration:
   method: scan
   scanned: '2026-12-10'
+  audit:
+    round: daily-audit-2026-12-11
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    corrected:
+      subsystem:
+        from: KV缓存
+        to: 算子/内核
+      effect:
+        from: KV状态
+        to: 数值结果
+    rewritten:
+    - detail

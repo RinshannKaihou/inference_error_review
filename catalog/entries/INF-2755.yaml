@@ -4,7 +4,7 @@ slug: scatter_pa_kv_cache_noncontiguous_stride_ignored
 aliases: []
 title: ScatterPaKvCache 忽略非连续 stride 污染 KV 并越界写
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: KV缓存
@@ -15,7 +15,7 @@ effect:
   objects:
   - KV状态
   - 跨请求/跨样本数据
-  detail: 910B4/CANN 9.3.0 上 10/10 非连续用例失败：6 例把 -13/29 间隙值写入 cache（128–719 元素污染），4 例 PA_NZ cacheStride=1 越步写破坏 64–576 个间隙元素；2/2 连续对照通过，返回 0 无报错。
+  detail: 910B4/CANN 9.3.0：key/value 非连续时，-13/29 保护值写入 KV cache，污染128–719元素；PA_NZ cache非连续且cacheStride=1时，越步覆写HBM间隙保护区64–576元素；连续对照2/2通过，接口返回0。
   visibility: 静默错误
 mitigation:
   detect: 用 stride=2 的 key/value 视图和 PA_NZ cacheStride=1 视图调用 aclnnScatterPaKvCache，预填金丝雀后逐元素比对逻辑槽位与物理间隙；连续视图作对照。
@@ -39,3 +39,15 @@ original:
 migration:
   method: scan
   scanned: '2026-12-10'
+  audit:
+    round: daily-audit-2026-12-11
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    rewritten:
+    - detail

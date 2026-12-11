@@ -4,15 +4,16 @@ slug: triton_ascend_950_loop_carried_state_nan
 aliases: []
 title: 950 动态循环携带状态循环后读出 NaN
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 编译器
     stack: triton-ascend
     component: 950 动态循环 carry tile 生命周期
-  behavior: 动态循环内 loop-carried fp32 状态 tile 在循环体内读取正确，循环结束后同一 tile 读出 NaN；16 位输入+门控+非整 chunk 尾块+≥2 program 触发。
+  behavior: 16位输入、gate衰减、动态循环跨度≥2个chunk且T非chunk整数倍、program数≥2时，loop-carried fp32状态tile生命周期被破坏：循环内读正确，循环后读为NaN。
 effect:
   objects:
+  - KV状态
   - 隐状态
   - 数值结果
   detail: fp16 T=65 时 ht 中 NaN=6120（历史 4975；真实 kernel 256/8192），T=64 与 fp32 全对；循环体内 b_h 快照干净，循环后读同一 tile 为 NaN。
@@ -29,7 +30,9 @@ remarks: ''
 evidence:
 - url: https://github.com/triton-lang/triton-ascend/issues/3807
   kind: github_issue
-relations: []
+relations:
+- kind: cross
+  target: TRN-0905
 original:
   mechanism: triton-ascend 3.6.0.post2（BiShengIR 2.0.0、AscendNPU-IR release/v2.0.x @ f94ebe365e88）在 Ascend 950PR（driver 25.7.rc1、torch_npu 2.10.0.post7）上，动态循环里的 loop-carried fp32 状态 tile 生命周期被破坏：循环体内对 `b_h` 的读取正确，循环结束后读取同一 `b_h` 得到 NaN（固定别名形态）。触发条件为 16 位输入 + gate 衰减 + 动态循环跨度 ≥2 个 chunk 且 T 不是 chunk_size 的整数倍（存在 partial tail chunk）+ program 数 ≥2；fp32 输入、无 gate、T 为 chunk 整数倍、单 program 均不触发。最小复现为 FLA chunk_h 状态递推：k 全为 2^-7、g=-0.01、H=2、K=64、BT=64，fp16 T=65 时 `ht` 中 NaN=6120（历史 4975，真实 kernel 形态 256/8192），T=64 与 fp32 全对；循环体内 `b_h` 快照干净，循环后读同一 tile 为 NaN。源码级规避（b_h+0.0 materialize、tl.debug_barrier、把最终 store 移进循环、两操作数 dot+add、num_stages=1）均无效，`workspace_multibuffer` 只改变损坏出现的位置；存在设备缓冲残留依赖，单次运行可能偶然干净。同版本 A3（910，triton-ascend 3.6.0）不复现。来源 https://github.com/triton-lang/triton-ascend/issues/3807 （open，2026-12-10）。
   source: 来源：triton-lang/triton-ascend issue https://github.com/triton-lang/triton-ascend/issues/3807 （open，2026-12-10）。
@@ -39,3 +42,25 @@ original:
 migration:
   method: scan
   scanned: '2026-12-10'
+  updates:
+  - date: '2026-12-11'
+    fields:
+    - relations
+  audit:
+    round: daily-audit-2026-12-11
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    corrected:
+      effect:
+        from: 隐状态
+        to: KV状态
+    rewritten:
+    - behavior
+    uncertain:
+    - detail

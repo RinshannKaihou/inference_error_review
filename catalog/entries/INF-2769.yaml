@@ -4,7 +4,7 @@ slug: vllm_ascend_allowed_token_ids_concurrent_violation
 aliases: []
 title: Ascend 并发解码静默突破 allowed_token_ids
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 解码/采样
@@ -15,7 +15,7 @@ effect:
   objects:
   - 输出内容
   - 输出分布
-  detail: temperature=0、allowed_token_ids=[300]、32 token 流：MTP2 1/96、关 MTP 2/96、独立复现 2/96、关前缀缓存 3/96 流含 198/220 等非法 ID；请求正常结束、HTTP 200。
+  detail: temperature=0、allowed_token_ids=[300]的32 token流含198/220等非法ID；MTP2 1/96、关MTP 2/96、独立复现2/96；关MTP、关prefix caching、mamba_cache_mode=none的直接TP2 3/96，流正常结束
   visibility: 静默错误
 mitigation:
   detect: TP2、temperature=0、min_tokens=max_tokens=32、allowed_token_ids=[300]，并发多流后逐流检查 token ID 集合；同时开/关 MTP 与 prefix caching 对照。
@@ -39,3 +39,15 @@ original:
 migration:
   method: scan
   scanned: '2026-12-10'
+  audit:
+    round: daily-audit-2026-12-11
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    rewritten:
+    - detail

@@ -4,7 +4,7 @@ slug: aclnn_addn_k1_noncontiguous_gap_leak
 aliases: []
 title: AddN K=1 双非连续把物理间隙值泄漏进输出
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 算子/内核
@@ -14,7 +14,7 @@ cause:
 effect:
   objects:
   - 数值结果
-  detail: 910B4/CANN 9.3.0：fp16/bf16/fp32/int32/int64 全部 10/10 用例失败，如 int32[2,15]、stride=2、间隙 -91 时输出 [31,-91,31,-91...]；连续对照 2/2 全过，返回 0。
+  detail: Ascend 910B4/CANN 9.3.0：K=1且输入/输出均为末维stride=2非连续视图时，FLOAT16/BFLOAT16/FLOAT32/INT32/INT64 10/10失败；如全31输入的输出变为31,-91,...；连续对照2/2精确通过，接口均返回0。
   visibility: 静默错误
 mitigation:
   detect: 构造 K=1、输入与输出均为末维 stride=2 的非连续视图，输入底层间隙预填独特保护值，输出预填另一保护值，逐逻辑元素比对；连续视图作对照。
@@ -38,3 +38,15 @@ original:
 migration:
   method: scan
   scanned: '2026-12-10'
+  audit:
+    round: daily-audit-2026-12-11
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    rewritten:
+    - detail

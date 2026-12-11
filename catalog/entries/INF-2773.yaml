@@ -4,7 +4,7 @@ slug: mindspore_graph_o0_view_alias_lost
 aliases: []
 title: MindSpore O0 编译丢失 View 别名原地写不传播
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 编译器
@@ -41,3 +41,10 @@ original:
 migration:
   method: scan
   scanned: '2026-12-10'
+  audit:
+    round: daily-audit-2026-12-11
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel: []

@@ -4,7 +4,7 @@ slug: moe_gating_top_k_arch22_normtype2_wrong_route
 aliases: []
 title: MoeGatingTopK arch22 反向选专家并出 NaN
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: MoE路由
@@ -16,7 +16,7 @@ effect:
   - 数值结果
   - 隐状态
   detail: 910B3/arch22：全 -20 输入 k=4 权重应各约 0.25、实测全 0；递增分数应选 [31,30,29,28]、实测 [0,1,2,3] 且权重全 0；全 100 时权重 NaN、normOut Inf；三例均正常返回。
-  visibility: 数值异常
+  visibility: 静默错误
 mitigation:
   detect: arch22 上对 norm_type=2、group_count=1 构造全负、递增、全正三组有限输入，与 FP64 sqrt(softplus) + topk 参考比较专家索引与归一化权重。
   fix: issue 给出三组最小复现与源码 commit；未见修复 PR，未核实发布版本。
@@ -32,6 +32,7 @@ evidence:
 relations:
 - kind: var
   target: INF-1567
+pattern: PAT-INF-0232
 original:
   mechanism: cann/ops-transformer moe_gating_top_k，Ascend910B3（arch22/DAV_2201），CANN 9.3.0（20261021 weekly），源码 commit 596f80d505f846c2caff0c783ddfd7bc3517d1a8，使用从该提交编译的 ascend910b 自定义包（without-group tiling key 1）。normType=2（SqrtSoftplus）、groupCount=1、k=4：计算直接用 sqrt(log(1+exp(x)))，有限负值（全 -20 或 -26..-18.25）时 exp 项被 1 吸收，softplus 归零，四个权重全 0；有限大正值（全 100）时 exp 溢出，权重变 NaN、normOut 变 Inf。递增分数用例中 32 个 softplus 分数互不相同，正确 topk 应为 [31,30,29,28]，实际输出 [0,1,2,3]，说明排序/比较方向也反了，直接改变 MoE 专家选择。三组输入均有限、shape/dtype 符合约束，算子正常返回。
   source: 2026-12-10 每日扫描。GitCode cann/ops-transformer issue https://gitcode.com/cann/ops-transformer/issues/9566 （open，2026-12-08，含三组最小复现与 golden 对照）
@@ -41,3 +42,23 @@ original:
 migration:
   method: scan
   scanned: '2026-12-10'
+  updates:
+  - date: '2026-12-11'
+    fields:
+    - pattern
+  audit:
+    round: daily-audit-2026-12-11
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    corrected:
+      visibility:
+        from: 数值异常
+        to: 静默错误
+    uncertain:
+    - behavior

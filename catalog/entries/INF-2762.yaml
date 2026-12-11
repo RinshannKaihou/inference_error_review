@@ -4,7 +4,7 @@ slug: conv2d_v2_nl0_tail_channels_unwritten
 aliases: []
 title: conv2d_v2 L0 关 pingpong 只写 16/96 通道
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 算子/内核
@@ -39,3 +39,10 @@ original:
 migration:
   method: scan
   scanned: '2026-12-10'
+  audit:
+    round: daily-audit-2026-12-11
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel: []

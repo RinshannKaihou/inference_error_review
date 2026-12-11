@@ -4,7 +4,7 @@ slug: ascendc_aotfx_cache_key_missing_precision_corelimit
 aliases: []
 title: AscendC 编译缓存键漏 matmul 精度与控核配置
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 编译器
@@ -41,3 +41,10 @@ original:
 migration:
   method: scan
   scanned: '2026-12-10'
+  audit:
+    round: daily-audit-2026-12-11
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel: []

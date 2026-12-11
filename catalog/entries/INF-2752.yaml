@@ -4,10 +4,10 @@ slug: triton_attn_kv_quant_null_block_vscale
 aliases: []
 title: TRITON_ATTN 滑窗误乘 null block V scale
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
-  - subsystem: KV缓存
+  - subsystem: 量化
     stack: vllm
     component: TRITON_ATTN 量化滑窗
   behavior: 滑窗外的整块被替换为 null block 时，kernel 只把 V 清零，却仍对窗口起点 tile 内该块的 slot 应用 per-token-head V scale；非有限 scale 直接进归约。
@@ -15,7 +15,7 @@ effect:
   objects:
   - 数值结果
   - 输出内容
-  detail: B200/vLLM main：int8/fp8/int4 per-token-head KV + sliding window 时，null block 的 V scale 被乘入输出；scale 非有限则整行 NaN；纯 BF16 或关闭滑窗正常，无告警。
+  detail: B200/vLLM main：TRITON_ATTN对int8/fp8/int4 per-token-head KV启用滑窗，窗口起点tile覆盖null block 0且block 0的V scale非有限时，输出整行或大片NaN；服务不报错；纯BF16或关闭滑窗正常。
   visibility: 数值异常
 mitigation:
   detect: 对 int8/fp8/int4 per-token-head KV + sliding window 的请求，构造窗口起点 tile 覆盖 null block 0 的上下文长度，与 fp32 参考比较；检查 null block 的 V scale 是否为非有限。
@@ -40,3 +40,19 @@ original:
 migration:
   method: scan
   scanned: '2026-12-10'
+  audit:
+    round: daily-audit-2026-12-11
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    corrected:
+      subsystem:
+        from: KV缓存
+        to: 量化
+    rewritten:
+    - detail
