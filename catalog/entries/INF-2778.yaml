@@ -4,7 +4,7 @@ slug: cann_bmm_weightnz_n65536_unwritten
 aliases: []
 title: BatchMatMulWeightNz n≥65536 输出整块未写
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 算子/内核
@@ -15,7 +15,7 @@ effect:
   objects:
   - 数值结果
   - 输出内容
-  detail: A3/A2 n=65536 两段 rc=0/0，out 整块保持预填金丝雀（0xAD 等 4 种图案全保留）；n=65535 与 ND 入口正确。推理中 n=词表大小 65536 的 lm_head/大投影会返回成功但 logits 未写
+  detail: A3/A2、mat2 FP16 NZ、n≥65536 时两段 rc=0/0，out 整块保持 0xAD/0xC0/0xDE/0x5A 预填图案；n=65535 与 ND 入口正确。推理中如 n=65536 的 lm_head/大投影返回成功但输出缓冲区整块未写
   visibility: 静默错误
 mitigation:
   detect: 输出预填金丝雀后调 aclnnBatchMatMulWeightNz，n=65535 对照、n=65536 实验；检查 out 是否仍为金丝雀，并对比 ND 入口 aclnnBatchMatMul
@@ -41,3 +41,15 @@ original:
 migration:
   method: scan
   scanned: '2026-12-11'
+  audit:
+    round: daily-audit-2026-12-12
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    rewritten:
+    - detail

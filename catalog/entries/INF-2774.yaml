@@ -4,7 +4,7 @@ slug: torch_npu_autotune_simt_template_sub1_wrong
 aliases: []
 title: NPU autotune 选中 SUB=1 模板静默错值
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 编译器
@@ -16,7 +16,7 @@ effect:
   - 数值结果
   - 输出内容
   detail: 950DT、default 后端、softmax/amax/exp/sum/gather 融合：30 次全新 autotune 重放 8 次错值（约 27%），126/128 行错误且逐位一致；过滤该家族后 0/30，default 路径默认可达
-  visibility: 静默错误
+  visibility: 不可复现
 mitigation:
   detect: 对同一 fusion 反复重建 autotune（30 样本），记录 winner config 与输出；出现 simd_simt_template + SUB=1 即关联，固定该 config 可复现 126/128 行错值
   fix: 修复 PR https://gitcode.com/Ascend/pytorch/merge_requests/51538 （open，2026-12-11，未发布）：tile 生成与 UB 溢出重试两处丢弃 SIMT_TEMPLATE sub block==1 候选
@@ -39,3 +39,17 @@ original:
 migration:
   method: scan
   scanned: '2026-12-11'
+  audit:
+    round: daily-audit-2026-12-12
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    corrected:
+      visibility:
+        from: 静默错误
+        to: 不可复现

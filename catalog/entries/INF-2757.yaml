@@ -4,13 +4,13 @@ slug: arch22_gate_ops_naive_softplus_numeric_instability
 aliases: []
 title: arch22 门控算子朴素 softplus 致状态清零/不衰减
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 算子/内核
     stack: cann
     component: KDA/GDN 门控 kernel
-  behavior: 两算子 arch22 分支直接算 log(1+exp(x))，大负 x 的 exp 项被 1 吸收，大正 x 溢出；aLog 缩放后门控/衰减系数被算成 0 或 1。
+  behavior: RecurrentKda useGateInKernel=true/safeGate=false、FusedGdnGating arch22 rowsPerIter_>1分支朴素softplus：大负exp加1舍入致Ln=0，大正x溢出。
 effect:
   objects:
   - 数值结果
@@ -55,7 +55,7 @@ migration:
     fields:
     - pattern
   audit:
-    round: daily-audit-2026-12-11
+    round: daily-audit-2026-12-12
     base:
     - glm-5.3-flash
     - deepseek-v4.1-flash
@@ -64,11 +64,5 @@ migration:
     - kimi-k3.1-pro
     - glm-5.3
     - qwen3.8-max
-    corrected:
-      effect:
-        from: KV状态
-        to: 数值结果
-    issue_unfixed:
+    rewritten:
     - behavior
-    held:
-    - issue_unfixed

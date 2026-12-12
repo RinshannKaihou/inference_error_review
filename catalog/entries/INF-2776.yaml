@@ -4,7 +4,7 @@ slug: cann_cross_device_stream_wait_success_stale
 aliases: []
 title: 跨卡 StreamWaitEvent 提前成功读到旧数据
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 运行时/执行
@@ -39,3 +39,10 @@ original:
 migration:
   method: scan
   scanned: '2026-12-11'
+  audit:
+    round: daily-audit-2026-12-12
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel: []

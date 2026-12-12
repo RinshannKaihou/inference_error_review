@@ -4,7 +4,7 @@ slug: vllm_ascend_disagg_encoder_proxy_utf8_split
 aliases: []
 title: PD encoder 代理跨读截断 UTF-8 字符
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 调度/服务
@@ -15,7 +15,7 @@ effect:
   objects:
   - 输出内容
   - 可用性/进度
-  detail: 跨 1024 字节 read 边界的多字节 UTF-8 字符在转发文本与 [DONE] 中消失；decoder 返回 400 时代理已提交 200/SSE，decoder 被调用 3 次而客户端无有效错误
+  detail: 跨 1024 字节 read 边界的多字节 UTF-8 字符在客户端收到的事件和 [DONE] 中消失；decoder 返回 400 时代理已提交 200/SSE，只能重试 decoder，复现中调用 3 次，客户端看到 200 而无有效错误。
   visibility: 静默错误
 mitigation:
   detect: 用 loopback decoder fixture 构造跨 1024 字节边界的多字节字符，比较公共 wire 与上游字节；让 decoder 返回 400，检查客户端是否先收到 200
@@ -39,3 +39,15 @@ original:
 migration:
   method: scan
   scanned: '2026-12-11'
+  audit:
+    round: daily-audit-2026-12-12
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    rewritten:
+    - detail
