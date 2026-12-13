@@ -4,7 +4,7 @@ slug: op_plugin_bn_inference_saved_stats_regression
 aliases: []
 title: BN 推理保存统计量未初始化回归
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 算子/内核
@@ -15,7 +15,7 @@ effect:
   objects:
   - 数值结果
   detail: training=False 的 native_batch_norm 家族 6 个 test_ops 用例失败：save_mean 为 NaN 或偏差 6.49/12.97；F.batch_norm 只读 output 故通过。
-  visibility: 数值异常
+  visibility: 静默错误
 mitigation:
   detect: eval 模式调用 native_batch_norm/native_batch_norm_legit，检查返回元组第 2、3 项是否等于 running_mean 与 rsqrt(running_var+eps)；对比 F.batch_norm（只消费 output）与 test_ops 的保存量比较
   fix: 待定（截至 issue 提交 op-plugin master 7c4d939f 与 torch_npu master 均无回补；需恢复 c5853e35 删除的推理保存量补写）
@@ -42,3 +42,17 @@ original:
 migration:
   method: scan
   scanned: '2026-12-12'
+  audit:
+    round: daily-audit-2026-12-13
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    corrected:
+      visibility:
+        from: 数值异常
+        to: 静默错误

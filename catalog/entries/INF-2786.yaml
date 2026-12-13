@@ -4,7 +4,7 @@ slug: arch35_vector_math_subnormal_ftz
 aliases: []
 title: arch35 向量数学算子次正规输入被冲零
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 算子/内核
@@ -14,7 +14,7 @@ cause:
 effect:
   objects:
   - 数值结果
-  detail: FP32 最小次正规 log 返回 -inf（应 -103.28）、rsqrt 返回 +Inf（应 2.67e22）、reciprocal 返回 ±Inf（应 ±8.5e37）；BF16 sqrt 129/65539 项为 0；Atan2(d,d) 返回 NaN（应 π/4）。
+  detail: FP32/BF16次正规输入：最小正次正规Log返回-inf、Rsqrt返回+Inf、Reciprocal返回±Inf；BF16 Sqrt对127种正次正规数全返回0（129/65539项失败，最小输入应9.58e-21）；Atan2对两项非零次正规输入(d,d)返回NaN（应π/4）。
   visibility: 数值异常
 mitigation:
   detect: 用 nextafter(0,1)、0x00000002、0x007fffff、0x00800000 等位模式构造 FP32/BF16 次正规输入，对 Log/Log2/Log10、Sqrt、Rsqrt、Reciprocal、Atan2、Xlog1py 与 float64 参考逐点对拍；正规数控制组必须同时通过
@@ -50,3 +50,15 @@ original:
 migration:
   method: scan
   scanned: '2026-12-12'
+  audit:
+    round: daily-audit-2026-12-13
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    rewritten:
+    - detail

@@ -4,7 +4,7 @@ slug: vllm_ascend_mxfp_tp_shard_last_scale_drop
 aliases: []
 title: MXFP 行并行 TP 切组丢最后一个 scale
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 量化
@@ -13,8 +13,8 @@ cause:
   behavior: 行并行 scale 只按本地宽度 ceil(K/32) 分配，未计首个不完整 group 的偏移；切组时最后一个真实 group 的 scale 落到容量外，配对用 padding 0 填充。
 effect:
   objects:
-  - 模型权重
   - 数值结果
+  - 模型权重
   detail: Qwen3.8-Flash-Next 640 列 down_proj（TP32 每 rank 20 列）：rank1 首行 scale 对 [111,0]（应 [111,111]），32 rank 16 错；单组 GMM 40950/40960 不符，最大误差 0.171875。
   visibility: 静默错误
 mitigation:
@@ -41,3 +41,14 @@ original:
 migration:
   method: scan
   scanned: '2026-12-12'
+  audit:
+    round: daily-audit-2026-12-13
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel: []
+    corrected:
+      effect:
+        from: 模型权重
+        to: 数值结果

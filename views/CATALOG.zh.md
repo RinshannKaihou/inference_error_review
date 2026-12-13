@@ -3,14 +3,14 @@
 > 本文件由 `python3 tools/catalog_tool.py build` 从 `catalog/entries/*.yaml` 生成，**不要手改**。
 > 字段说明见 `catalog/SCHEMA.md`，受控词表见 `catalog/vocab.yaml`。
 
-共 2799 条；状态：active 2710、merged 15、pending_audit 14、retired 60
+共 2799 条；状态：active 2724、merged 15、retired 60
 
 | 原因子系统 | 条数 |
 |---|---|
 | 硬件 | 23 |
 | 算子/内核 | 900 |
 | 编译器 | 211 |
-| 运行时/执行 | 148 |
+| 运行时/执行 | 147 |
 | 集合通信 | 49 |
 | 并行切分 | 34 |
 | KV缓存 | 418 |
@@ -18,7 +18,7 @@
 | 输出解析 | 71 |
 | 解码/采样 | 170 |
 | 量化 | 274 |
-| 位置编码 | 49 |
+| 位置编码 | 50 |
 | 分词/模板 | 34 |
 | 模型定义 | 55 |
 | 权重/检查点 | 55 |
@@ -10389,38 +10389,38 @@
 
 ### INF-2786 `arch35_vector_math_subnormal_ftz` arch35 向量数学算子次正规输入被冲零
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-12
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-12
 
 - **原因对象**：算子/内核 / cann / arch35 vector math FTZ
 - **原因行为**：Ascend 950 arch35 的 Log/Sqrt/Rsqrt/Reciprocal/Atan2/Xlog1py 等向量算子先把次正规操作数冲成 0 再计算，得到 -inf/+Inf/NaN/0。
 - **影响对象**：数值结果（数值异常）
-- **影响详情**：FP32 最小次正规 log 返回 -inf（应 -103.28）、rsqrt 返回 +Inf（应 2.67e22）、reciprocal 返回 ±Inf（应 ±8.5e37）；BF16 sqrt 129/65539 项为 0；Atan2(d,d) 返回 NaN（应 π/4）。
+- **影响详情**：FP32/BF16次正规输入：最小正次正规Log返回-inf、Rsqrt返回+Inf、Reciprocal返回±Inf；BF16 Sqrt对127种正次正规数全返回0（129/65539项失败，最小输入应9.58e-21）；Atan2对两项非零次正规输入(d,d)返回NaN（应π/4）。
 - **改进措施**：检测 用 nextafter(0,1)、0x00000002、0x007fffff、0x00800000 等位模式构造 FP32/BF16 次正规输入，对 Log/Log2/Log10、Sqrt、Rsqrt、Reciprocal、Atan2、Xlog1py 与 float64 参考逐点对拍；正规数控制组必须同时通过；修复 待定（各 issue 建议在 arch35 取对数/开方/倒数前保留次正规有效位并避免换底提前冲零；未见 PR）
 - **来源**：https://gitcode.com/cann/ops-math/issues/6075；https://gitcode.com/cann/ops-math/issues/6076；https://gitcode.com/cann/ops-math/issues/6078；https://gitcode.com/cann/ops-math/issues/6079；https://gitcode.com/cann/ops-math/issues/6080；https://gitcode.com/cann/ops-math/issues/6081；https://gitcode.com/cann/ops-math/issues/6084
 
+### INF-2788 `torch_npu_combine_tensors_zero_outside_slice` npu_combine_tensors 合并切片清零切片外元素
+
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-12
+
+- **原因对象**：算子/内核 / torch_npu / npu_combine_tensors 存储重定向
+- **原因行为**：接受连续切片后重定向整个底层存储，只把切片可见元素拷回；未传入的其余元素被当成待写区清零。
+- **影响对象**：数值结果（静默错误）
+- **影响详情**：x=arange(4)[npu]，npu_combine_tensors([x[:2]]) 后 x 变 [0,1,0,0]（应 [0,1,2,3]），后两个元素被清零且无报错。
+- **改进措施**：检测 对切片调用 npu_combine_tensors 前后打印原张量全部元素；检查返回值 data_ptr 与原 storage 的关系，并核对未传入元素的哨兵值；修复 待定（issue 建议合并前校验每个输入完整覆盖各自存储，对部分切片/同存储重复输入在改地址前报错，并让 npu_change_data_ptr 以元素校验偏移、以字节校验容量）
+- **来源**：https://gitcode.com/Ascend/pytorch/issues/6826
+- **关联**：cross:TRN-0920
+
 ### INF-2790 `op_plugin_bn_inference_saved_stats_regression` BN 推理保存统计量未初始化回归
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-12
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-12
 
 - **原因对象**：算子/内核 / torch_npu / batch_norm 推理保存量
 - **原因行为**：c5853e35 删除推理路径 save_mean/save_invstd 补写，gen_opapi 仍按 C 分配输出 buffer 但内核不再写入，eval 模式返回未初始化内存。
-- **影响对象**：数值结果（数值异常）
+- **影响对象**：数值结果（静默错误）
 - **影响详情**：training=False 的 native_batch_norm 家族 6 个 test_ops 用例失败：save_mean 为 NaN 或偏差 6.49/12.97；F.batch_norm 只读 output 故通过。
 - **改进措施**：检测 eval 模式调用 native_batch_norm/native_batch_norm_legit，检查返回元组第 2、3 项是否等于 running_mean 与 rsqrt(running_var+eps)；对比 F.batch_norm（只消费 output）与 test_ops 的保存量比较；修复 待定（截至 issue 提交 op-plugin master 7c4d939f 与 torch_npu master 均无回补；需恢复 c5853e35 删除的推理保存量补写）
 - **来源**：https://gitcode.com/Ascend/pytorch/issues/6816；https://gitcode.com/Ascend/op-plugin/commit/c5853e35fec78b5046d59a80f85da900be7d676c
 - **关联**：cross:TRN-0518
-
-### INF-2793 `rope_with_sin_cos_cache_arch22_mrope_oob` RopeWithSinCosCache Arch22 MRoPE 越界读错值
-
-`故障` · `pending_audit` · `documented` · `var` · 发现 2026-12-12
-
-- **原因对象**：算子/内核 / cann / RopeSinCosCache arch22
-- **原因行为**：Arch22 交错 MRoPE 循环按 i<rotary_dim/2 取 cos/sin，未校验 i*3+1/2<halfDim，越界读 cache 末尾及未初始化 UB；4 段式又误用 section1 长度覆盖第三段。
-- **影响对象**：数值结果；隐状态（静默错误）
-- **影响详情**：白名单 {16,24,24} 的 sin 通道越界读 6 个元素（最远 32B FP32），BF16 {8,12,12} 越界 3 个；4 段式非对称配置第三段被静默破坏，mssanitizer 报 16/10 条未初始化读。
-- **改进措施**：检测 按 mropeSupportList 组合跑 aclnnRopeWithSinCosCacheV2（cacheMode=1），用 mssanitizer --tool=initcheck 查 GM 尾部越界与 UB 未初始化 Cast，并与 torch 参考逐元素对拍；修复 待定（issue 给出修复：Arch22 循环边界改 (halfDim+1)/3 且校验 pos2Index<halfDim、Cast 长度改 rotary_dim/2、修正 mrope_section 笔误、补 MTE2ToS/VToMTE2 等同步；未见 PR）
-- **来源**：https://gitcode.com/cann/ops-transformer/issues/9823
-- **关联**：var:INF-1980
 
 ## 编译器
 
@@ -12788,7 +12788,7 @@
 
 ### INF-2796 `torch_npu_inductor_rsplit_inplace_binding_drop` Inductor rsplit combine 因 inplace 绑定未发射
 
-`故障` · `pending_audit` · `documented` · `var` · 发现 2026-12-12
+`故障` · `active` · `documented` · `var` · 发现 2026-12-12
 
 - **原因对象**：编译器 / torch_npu / _npu_rsplit_out_binding
 - **原因行为**：被拆分 kernel 除 target_out 外还有无关 inplace_buffers 时，绑定收集超过 1 项返回 None，combine kernel 被静默跳过。
@@ -14438,17 +14438,6 @@
 - **改进措施**：检测 卡 0 生产流在 gate 后写+Record，卡 1 Wait 后同流 P2P 拷回；释放 gate 前查询接收流并回读，比较旧值与本轮值；显式 IPC Notify 对照；修复 待定（issue open；报告者给出 event.cc 定位与本地修复，未见上游 PR）
 - **来源**：https://gitcode.com/cann/runtime/issues/2051
 
-### INF-2788 `torch_npu_combine_tensors_zero_outside_slice` npu_combine_tensors 合并切片清零切片外元素
-
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-12
-
-- **原因对象**：运行时/执行 / torch_npu / npu_combine_tensors 存储重定向
-- **原因行为**：接受连续切片后重定向整个底层存储，只把切片可见元素拷回；未传入的其余元素被当成待写区清零。
-- **影响对象**：数值结果（静默错误）
-- **影响详情**：x=arange(4)[npu]，npu_combine_tensors([x[:2]]) 后 x 变 [0,1,0,0]（应 [0,1,2,3]），后两个元素被清零且无报错。
-- **改进措施**：检测 对切片调用 npu_combine_tensors 前后打印原张量全部元素；检查返回值 data_ptr 与原 storage 的关系，并核对未传入元素的哨兵值；修复 待定（issue 建议合并前校验每个输入完整覆盖各自存储，对部分切片/同存储重复输入在改地址前报错，并让 npu_change_data_ptr 以元素校验偏移、以字节校验容量）
-- **来源**：https://gitcode.com/Ascend/pytorch/issues/6826
-
 ## 集合通信
 
 ### INF-0103 `ttmetal_all_broadcast_writer_accessor_cross_buffer_space` all_broadcast 输出 accessor 误用输入 buffer
@@ -14987,7 +14976,7 @@
 
 ### INF-2789 `moe_distribute_combine_v2_end_flag_oob` MoE CombineV2 结束标志越界写致归约缺失
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-12
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-12
 
 - **原因对象**：集合通信 / cann / CombineV2 结束标志
 - **原因行为**：A3 hierarchy 模板写 RDMA_TOKEN_END_FLAG 时未校验写入位置，特定 AIV 核数与 BS 下覆盖相邻 Server 的数据到达标志，通信核提前结束发送。
@@ -14995,6 +14984,7 @@
 - **影响详情**：A3 双机跨超 RoCE、BS=256、HS=7168、topK=8、BF16：正常 diff≈2.5e-6，异常达 0.230352（阈值 1e-5），算子仍正常返回；50 次循环概率性出现。
 - **改进措施**：检测 A3 双机跑 DeepEP low-latency（DEEP_USE_MODE=ops）DispatchV2+CombineV2 循环 50 次，固定每 token 选两 Server 各 4 专家使两边有效 token 均为 256，比较 Combine 输出与 token×权重和；人为延迟标志读取可提高复现率；修复 待定（issue 仅给源码分析与复现步骤，未见修复 PR）
 - **来源**：https://gitcode.com/cann/ops-transformer/issues/9822
+- **关联**：cross:TRN-0923
 
 ## 并行切分
 
@@ -20052,7 +20042,7 @@
 
 ### INF-2794 `sglang_dsv4_swa_cache_skip_fp8_g32` DSV4 SWA 缓存末 64 通道跳过 FP8 G32
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-12
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-12
 
 - **原因对象**：KV缓存 / sglang / DSV4 SWA cache writer
 - **原因行为**：SWA 窗口缓存写入时对最后 64 个 key 通道直接存 BF16，未按 checkpoint 参考对全部 512 通道做 G32 FP8 量化/反量化。
@@ -20063,7 +20053,7 @@
 
 ### INF-2795 `sglang_pd_eagle_mamba_extra_buffer_state` PD+EAGLE 下 GDN extra_buffer 状态被清零
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-12
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-12
 
 - **原因对象**：KV缓存 / sglang / mamba extra_buffer PD
 - **原因行为**：PD decode 每请求只传一个 mamba state slot，extra_buffer 却维护多个 ping-pong 槽；分配时置 mamba_needs_clear，延迟清零在异步 PD 传输之后执行，目标状态被清零。
@@ -26956,7 +26946,7 @@
 
 ### INF-2791 `qgmm_dequant_pertoken_fp16_intermediate_overflow` QGMMDequant pertoken FP16 中间溢出输出 inf
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-12
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-12
 
 - **原因对象**：量化 / cann / QGMMDequant VDEQ16
 - **原因行为**：动态 pertoken 路径先用 VDEQ16 把累加结果收窄到 FP16，超过 65504 的中间值溢出为 inf，之后才转回 FP32 乘行系数。
@@ -26967,7 +26957,7 @@
 
 ### INF-2792 `qgmm_dequant_smoothscale_small_rows_zero` QGMMDequant smoothScale 小值行量化为全零
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-12
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-12
 
 - **原因对象**：量化 / cann / QGMMDequant 行系数阈值
 - **原因行为**：行系数用 (pts > 1e-7) ? 1/pts : 0 计算，平滑后行最大值 2^-17 时 pts≈6e-8 低于阈值，整行乘数变成 0。
@@ -26978,22 +26968,22 @@
 
 ### INF-2797 `vllm_ascend_mxfp8_restore_padding_reload` MXFP8 RL 权重恢复残留 padding 致错重载
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-12
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-12
 
 - **原因对象**：量化 / vllm-ascend / MXFP8 restore 权重恢复
 - **原因行为**：restore 不撤销 process_weights_after_loading 的列 padding，496 列返回 512 列；528 列/17 scale 时又把 36 个元素 reshape 成 [2,17] 抛异常。
 - **影响对象**：模型权重；数值结果（静默错误）
-- **影响详情**：手动 RL 重载行并行层时权重宽 496→512（前 16 列 padding 未去除）；528 列场景 4/4、8/8 rank reshape 失败；普通推理不调用该路径。
+- **影响详情**：手动 RL 更新前调用行并行层 restore，且 TP 分片起点不在 group 边界时：496 列恢复后仍 512 列、前 16 列 padding 残留；528 列 17 scale 时 36 元素 reshape 成 [2,17] 抛异常；普通推理不触发。
 - **改进措施**：检测 对 restore_weights_for_rl_loading 的返回值校验宽度等于 checkpoint 分片宽度、scale 元素数等于 rows×ceil(K/32)，并检查 data_ptr/缓冲区地址在重处理后未变；覆盖 496/528 列与 TP 分片起点偏移；修复 PR #25762（issue 对照表标注修复，状态未核实）：4/4、8/8 rank 由 reshape 失败变为通过，权重与 scale 字节与 checkpoint 切片一致
 - **来源**：https://github.com/vllm-project/vllm-ascend/issues/25754；https://github.com/vllm-project/vllm-ascend/pull/25762
 
 ### INF-2798 `vllm_ascend_mxfp_tp_shard_last_scale_drop` MXFP 行并行 TP 切组丢最后一个 scale
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-12
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-12
 
 - **原因对象**：量化 / vllm-ascend / MXFP4/MXFP8 scale 装载
 - **原因行为**：行并行 scale 只按本地宽度 ceil(K/32) 分配，未计首个不完整 group 的偏移；切组时最后一个真实 group 的 scale 落到容量外，配对用 padding 0 填充。
-- **影响对象**：模型权重；数值结果（静默错误）
+- **影响对象**：数值结果；模型权重（静默错误）
 - **影响详情**：Qwen3.8-Flash-Next 640 列 down_proj（TP32 每 rank 20 列）：rank1 首行 scale 对 [111,0]（应 [111,111]），32 rank 16 错；单组 GMM 40950/40960 不符，最大误差 0.171875。
 - **改进措施**：检测 按 ceil((p+K)/32) 与 ceil(K/32) 比较每个 rank 的 scale 容量，加载 Qwen3.8-Flash-Next 的 down_proj 张量后逐 rank 回放 apply_single_group_gmm，与不分片 NPU 投影对拍；检查首行 scale 对是否为 [s,s]；修复 PR #25761（open，未合入）：分配 scale 时计入首个 group 内偏移，保留原分片宽度用于权重与 group 定位；作者在 950DT 上 32 rank 回放错 16→0、ARC-Challenge 1172 题 +0.60pp
 - **来源**：https://github.com/vllm-project/vllm-ascend/issues/25753；https://github.com/vllm-project/vllm-ascend/pull/25761
@@ -27541,13 +27531,25 @@
 - **改进措施**：检测 构造 QSAIndexer 与 RotaryEmbedding 的 CPU 级最小复现，比较 apply_rope 前后共享对象的 position_cos/sin；同时跑 decode graph 与 eager 逐步对比生成 token。；修复 待定（issue https://github.com/sgl-project/sglang/issues/55387 open，2026-12-04；根因含 rotary_emb 别名与 get_cos_sin_with_position 原地改写）
 - **来源**：https://github.com/sgl-project/sglang/issues/55387
 
+### INF-2793 `rope_with_sin_cos_cache_arch22_mrope_oob` RopeWithSinCosCache Arch22 MRoPE 越界读错值
+
+`故障` · `active` · `documented` · `var` · 发现 2026-12-12
+
+- **原因对象**：位置编码 / cann / RopeSinCosCache arch22
+- **原因行为**：Arch22 交错 MRoPE 循环按 i<rotary_dim/2 取 cos/sin，未校验 i*3+1/2<halfDim，越界读 cache 末尾及未初始化 UB；4 段式又误用 section1 长度覆盖第三段。
+- **影响对象**：数值结果；隐状态（静默错误）
+- **影响详情**：mssanitizer 对 FP16 下白名单 {16,24,24} 报 16 条错误（含缓存末尾 6 个元素未初始化读），对 BF16 {8,12,12} 报 10 条错误（含 3 个元素未初始化读）；非对称 4 段第三段被静默破坏。
+- **改进措施**：检测 按 mropeSupportList 组合跑 aclnnRopeWithSinCosCacheV2（cacheMode=1），用 mssanitizer --tool=initcheck 查 GM 尾部越界与 UB 未初始化 Cast，并与 torch 参考逐元素对拍；修复 待定（issue 给出修复：Arch22 循环边界改 (halfDim+1)/3 且校验 pos2Index<halfDim、Cast 长度改 rotary_dim/2、修正 mrope_section 笔误、补 MTE2ToS/VToMTE2 等同步；未见 PR）
+- **来源**：https://gitcode.com/cann/ops-transformer/issues/9823
+- **关联**：var:INF-1980；cross:TRN-0924
+
 ### INF-2799 `vllm_rope_fp32_inv_freq_cache_drift` vLLM FP32 RoPE cache 1M 位置漂移 3.9°
 
-`故障` · `pending_audit` · `documented` · `var` · 发现 2026-12-12
+`故障` · `active` · `documented` · `var` · 发现 2026-12-12
 
 - **原因对象**：位置编码 / vllm / RoPE inv_freq/cache
 - **原因行为**：inv_freq 与 freqs=einsum(t,inv_freq) 全用 float32，1M 位置的 inv_freq 舍入误差被 t 线性放大，cos/sin 参数归约再丢精度。
-- **影响对象**：隐状态；输出内容（质量退化）
+- **影响对象**：数值结果；隐状态；输出内容（质量退化）
 - **影响详情**：256K–1M 上下文 cos_sin_cache 与 float64 参考最大偏差 6.83e-2（约 3.91° 相位，base=1e6）；短上下文无感，长上下文检索与困惑度退化。
 - **改进措施**：检测 用 float64 计算 inv_freq 与 t*inv_freq、对 2π 归约后再 cos/sin，作为参考对比 vLLM 生成的 cos_sin_cache；在 65K/262K/524K/1M 位置取 max_abs_err，base 覆盖 1e4/1e6/1e7；修复 待定（issue 建议初始化时用 float64 计算 inv_freq/freqs、原位对 2π 归约后再转 float32 做 cos/sin，运行时零开销；无 PR）
 - **来源**：https://github.com/vllm-project/vllm/issues/73893
@@ -29161,7 +29163,7 @@
 
 ### INF-2787 `sglang_duplicate_tensor_shards_silent_pick` SGLang 重复张量跨分片静默择一
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-12
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-12
 
 - **原因对象**：权重/检查点 / sglang / model_loader 重复张量处理
 - **原因行为**：同一张量名出现在两个 shard 且值不同时，加载器不比较值、不告警，最终保留的副本与 weight_map 声明不一致。

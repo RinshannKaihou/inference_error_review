@@ -4,7 +4,7 @@ slug: vllm_ascend_mxfp8_restore_padding_reload
 aliases: []
 title: MXFP8 RL 权重恢复残留 padding 致错重载
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 量化
@@ -15,7 +15,7 @@ effect:
   objects:
   - 模型权重
   - 数值结果
-  detail: 手动 RL 重载行并行层时权重宽 496→512（前 16 列 padding 未去除）；528 列场景 4/4、8/8 rank reshape 失败；普通推理不调用该路径。
+  detail: 手动 RL 更新前调用行并行层 restore，且 TP 分片起点不在 group 边界时：496 列恢复后仍 512 列、前 16 列 padding 残留；528 列 17 scale 时 36 元素 reshape 成 [2,17] 抛异常；普通推理不触发。
   visibility: 静默错误
 mitigation:
   detect: 对 restore_weights_for_rl_loading 的返回值校验宽度等于 checkpoint 分片宽度、scale 元素数等于 rows×ceil(K/32)，并检查 data_ptr/缓冲区地址在重处理后未变；覆盖 496/528 列与 TP 分片起点偏移
@@ -41,3 +41,17 @@ original:
 migration:
   method: scan
   scanned: '2026-12-12'
+  audit:
+    round: daily-audit-2026-12-13
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    rewritten:
+    - detail
+    uncertain:
+    - behavior
