@@ -34,7 +34,7 @@
 | github sgl-project/sgl-kernel-npu | 0 | 9 | 9 | complete |
 | github triton-lang/triton-ascend | 3 | 12 | 15 | complete |
 
-22 源均按窗口过滤成功，未见分页缺失或 API 失败；`delta_candidates` 与 `scope_window` 直接取自前置脚本摘要。1,561 条增量中，站点/状态/时间戳更新占多数，按标题关键词筛出 387 条进入人工判定（其中心跳/版本同步/文档类不占编号）。
+22 源均按窗口过滤成功，未见分页缺失或 API 失败；`delta_candidates` 与 `scope_window` 直接取自前置脚本摘要。1,561 条为窗口内新建或更新的 issue/PR；按标题关键词命中 387 条并逐条过目，其中 20 余条进一步读正文（心跳/版本同步/文档类不占编号）。
 
 ## 3. 本日新写入条目（11 条，均 pending_audit）
 
