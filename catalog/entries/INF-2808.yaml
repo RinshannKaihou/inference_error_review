@@ -4,7 +4,7 @@ slug: cann_bmm_collapse_broadcast_batch_transposed_view
 aliases: []
 title: BMM 广播 batch 折叠忽略转置/slice 视图致精度错误
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 算子/内核
@@ -28,7 +28,9 @@ remarks: ''
 evidence:
 - url: https://gitcode.com/cann/ops-nn/merge_requests/20059
   kind: gitcode_pr
-relations: []
+relations:
+- kind: cross
+  target: TRN-0945
 original:
   mechanism: cann/ops-nn MR 20059。CollapseExpandBroadcastBatch 对 expand 广播（batch 维 stride=0）折叠 batch 维以减少 OOM 占用。当输入叠加了内 2 轴转置或 slice 视图时，折叠会破坏 stride 语义，导致后续读写按错误偏移进行、精度错误。修复在折叠前显式检查内两维（矩阵维）是否标准 ND 连续布局：strides[last] != 1 或 strides[last-1] != shape[last] 时不折叠。此处不用 IsContiguous，因为其实现跳过 shape==1 的维，当矩阵维 k/n 为 1 时内 2 轴转置视图会被误判为连续；显式判断不受影响。UT 修正 CollapseWhenOtherProvidesBatch 为纯 ND expand 用例，并新增 KeepWhenTransposedView。
   source: GitCode cann/ops-nn merge_request https://gitcode.com/cann/ops-nn/merge_requests/20059 （open，2026-12，含根因与 UT 改动）
@@ -38,3 +40,17 @@ original:
 migration:
   method: scan
   scanned: '2026-12-13'
+  updates:
+  - date: '2026-12-14'
+    fields:
+    - relations
+  audit:
+    round: daily-audit-2026-12-14
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max

@@ -4,7 +4,7 @@ slug: cann_single_layer_lstm_padded_channel_inf_nan
 aliases: []
 title: LSTM 填充隐藏通道把 Inf 扩散成跨时间步 NaN
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 算子/内核
@@ -13,8 +13,8 @@ cause:
   behavior: hidden_size 按 8 对齐产生的填充通道读全零权重列，输入含 Inf 时得到 Inf*0=NaN；公共输出裁掉该通道，但 h_t 未裁，NaN 进入下一时间步的循环 matmul
 effect:
   objects:
-  - 隐状态
   - 数值结果
+  - 隐状态
   detail: seqLen>=2、hidden_size 非 8 的整数倍且 x 含 Inf 时，t=0 输出正确，t>=1 所有真实 gate 变为 NaN，整段序列输出不可用
   visibility: 数值异常
 mitigation:
@@ -41,3 +41,14 @@ original:
 migration:
   method: scan
   scanned: '2026-12-13'
+  audit:
+    round: daily-audit-2026-12-14
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel: []
+    corrected:
+      effect:
+        from: 隐状态
+        to: 数值结果

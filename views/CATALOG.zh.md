@@ -3,7 +3,7 @@
 > 本文件由 `python3 tools/catalog_tool.py build` 从 `catalog/entries/*.yaml` 生成，**不要手改**。
 > 字段说明见 `catalog/SCHEMA.md`，受控词表见 `catalog/vocab.yaml`。
 
-共 2810 条；状态：active 2724、merged 15、pending_audit 11、retired 60
+共 2810 条；状态：active 2735、merged 15、retired 60
 
 | 原因子系统 | 条数 |
 |---|---|
@@ -10424,7 +10424,7 @@
 
 ### INF-2800 `cann_moe_token_permute_meta_eager_platform_mismatch` MoeTokenPermute Meta 与 eager 回退不一致致静默错值
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-13
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-13
 
 - **原因对象**：算子/内核 / cann / moe_token_permute Meta
 - **原因行为**：C++ eager 在非 DAV_3510 平台把 quant_mode 强制回退为 -1 返回 FP16，Python Meta 仍按 2/9 推导 MXFP8/MXFP4 的 dtype、shape 与 scale
@@ -10435,18 +10435,18 @@
 
 ### INF-2801 `cann_bernoulli_tensor_prob_broadcast_unimplemented` Bernoulli prob 广播未实现只算前 N 个元素
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-13
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-13
 
 - **原因对象**：算子/内核 / cann / aclnnBernoulliTensor
 - **原因行为**：op_api 未按文档把 prob 广播到 self 形状，kernel 只按 prob.numel() 个元素生成采样，其余输出未定义
-- **影响对象**：输出分布；数值结果（静默错误）
-- **影响详情**：selfRef=[4,64]、prob=[4,1]、p=0.5 时前 4 个元素正常采样，后 252 个恒 0（二项检验 z=-15.75）；放大到 [4,600] 同步阶段报 507018，部分尾部仍是未写 -1
+- **影响对象**：数值结果；输出分布（静默错误）
+- **影响详情**：prob 可广播且 prob.numel() 小于 selfRef.numel() 时，selfRef 预填 -1、prob=[4,1]、p=0.5：前 4 个正常，后 252 个被写成 0 而非保留 -1；放大到 [4,600] 同步阶段返回 507018；N=2048 档尾部仍可见未写 -1。
 - **改进措施**：检测 待定；修复 未核实（issue open，2026-12-08，含 C++ 探针与正/负对照）
 - **来源**：https://gitcode.com/cann/ops-math/issues/5873
 
 ### INF-2802 `cann_is_inf_fp32_16bit_mask_nan_as_inf` is_inf fp32 沿用 16 位掩码把 NaN 误判为 inf
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-13
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-13
 
 - **原因对象**：算子/内核 / cann / is_inf kernel
 - **原因行为**：fp32 分支沿用 fp16/bf16 的 SIGN_MASK=0x7fff，按两个半字分别清符号位，连带清掉尾数 bit15
@@ -10457,30 +10457,30 @@
 
 ### INF-2805 `cann_embedding_empty_weight_early_return_unwritten` Embedding 空 weight 早退不写非空 out
 
-`故障` · `pending_audit` · `documented` · `var` · 发现 2026-12-13
+`故障` · `active` · `documented` · `var` · 发现 2026-12-13
 
 - **原因对象**：算子/内核 / cann / aclnnEmbedding
-- **原因行为**：op_api 在 weight 为空时走 IsEmpty 早退，workspaceSize=0 直接返回 ACLNN_SUCCESS，不生成写 out 的算子
+- **原因行为**：weight 某一维为 0 且 indices 非空时，op_api 走 IsEmpty 早退，置 workspaceSize=0 返回 ACLNN_SUCCESS，不生成写 out 算子。
 - **影响对象**：数值结果（静默错误）
-- **影响详情**：weight=fp32[0,8]、indices=int32[2]、out=fp32[2,8] 时两段 rc=0、ws=0，out 32/32 字节保持预填 0x7b 未写，调用方拿到未初始化显存
+- **影响详情**：weight 某一维为 0 且 indices 非空时触发，两者均空或 weight 非空不触发；rc=(0,0)、ws=0，out=fp32[2,8] 的 32/32 字节保持预填 0x7b 未写，调用方拿到旧显存内容。
 - **改进措施**：检测 待定；修复 未核实（issue open，2026-12-12）；同族 EmbeddingBag 已由 #8239/#8241 修复
 - **来源**：https://gitcode.com/cann/ops-nn/issues/12598
 - **关联**：var:INF-1794
 
 ### INF-2806 `cann_single_layer_lstm_padded_channel_inf_nan` LSTM 填充隐藏通道把 Inf 扩散成跨时间步 NaN
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-13
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-13
 
 - **原因对象**：算子/内核 / cann / single_layer_lstm arch35
 - **原因行为**：hidden_size 按 8 对齐产生的填充通道读全零权重列，输入含 Inf 时得到 Inf*0=NaN；公共输出裁掉该通道，但 h_t 未裁，NaN 进入下一时间步的循环 matmul
-- **影响对象**：隐状态；数值结果（数值异常）
+- **影响对象**：数值结果；隐状态（数值异常）
 - **影响详情**：seqLen>=2、hidden_size 非 8 的整数倍且 x 含 Inf 时，t=0 输出正确，t>=1 所有真实 gate 变为 NaN，整段序列输出不可用
 - **改进措施**：检测 待定；修复 PR https://gitcode.com/cann/ops-nn/pull/20083 （issue 标 closed，是否随版本发布未核实）：用 Duplicate+Compares+Select 把四个 gate 平面填充列的前激活值置零
 - **来源**：https://gitcode.com/cann/ops-nn/issues/12654；https://gitcode.com/cann/ops-nn/pull/20083
 
-### INF-2807 `ttmetal_sfpu_sigmoid_nan_sign_bit_asymmetry` SFPU sigmoid 对符号位不同的 NaN 返回 1.0
+### INF-2807 `ttmetal_sfpu_sigmoid_nan_sign_bit_asymmetry` sigmoid符号0 NaN或32位Dest datacopy下NaN返约1.0
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-13
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-13
 
 - **原因对象**：算子/内核 / tt-metal / SFPU sigmoid (Quasar)
 - **原因行为**：kernel 先对输入取负再喂 exp；符号位为 0 的 NaN 取负后符号位为 1，走 exp 的饱和路径得到有限值；32 位 Dest datacopy（ELWADD）还会清掉负 NaN 的符号位
@@ -10491,7 +10491,7 @@
 
 ### INF-2808 `cann_bmm_collapse_broadcast_batch_transposed_view` BMM 广播 batch 折叠忽略转置/slice 视图致精度错误
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-13
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-13
 
 - **原因对象**：算子/内核 / cann / bmm CollapseExpandBatch
 - **原因行为**：折叠 expand 广播的 batch 维做 OOM 优化前未校验内两矩阵维的 ND 连续布局，IsContiguous 又跳过 shape==1 的维而误判
@@ -10499,6 +10499,7 @@
 - **影响详情**：输入叠加内 2 轴转置或 slice 视图时，折叠破坏 stride 语义，读写错位、输出精度错误；纯 ND expand 与连续输入不受影响
 - **改进措施**：检测 待定；修复 MR https://gitcode.com/cann/ops-nn/merge_requests/20059 （open）：折叠前显式要求 strides[last]==1 且 strides[last-1]==shape[last]，并新增转置视图 UT
 - **来源**：https://gitcode.com/cann/ops-nn/merge_requests/20059
+- **关联**：cross:TRN-0945
 
 ## 编译器
 
@@ -20142,7 +20143,7 @@
 
 ### INF-2809 `sglang_hicache_d2h_backup_row_reuse_tear` HiCache D2H 备份与行复用竞态致备份内容撕裂
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-13
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-13
 
 - **原因对象**：KV缓存 / sglang / HiCache start_writing
 - **原因行为**：写栅栏只排序同批 forward，不覆盖驱逐后的行复用：新请求的 forward 写在 forward stream，早先未加栅栏的 D2H 备份仍在 device_to_host_stream 读同一行
@@ -21282,7 +21283,7 @@
 
 ### INF-2810 `sglang_multimodal_ipc_cpu_ack_race` 多模态特征池 CPU 确认早于设备拷贝致跨请求污染
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-13
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-13
 
 - **原因对象**：调度/服务 / sglang / MmItemMemoryPool
 - **原因行为**：消费者在 CUDA stream 上仅入队拷贝后就递增 CPU 确认标志，回收线程把“标志到达”当成“切片已消费”，把 chunk 交给下一张图
@@ -27090,7 +27091,7 @@
 
 ### INF-2803 `cann_kv_compress_epilog_int8_rne_bias` KvCompressEpilog INT8 半整数舍入偏离 RNE
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-13
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-13
 
 - **原因对象**：量化 / cann / kv_compress_epilog arch22
 - **原因行为**：arch22 的 INT8 动态量化对可精确表示的半整数商未按文档 RNE 平局取偶，1.5/-1.5/3.5/-3.5 一律向下截断
@@ -27101,7 +27102,7 @@
 
 ### INF-2804 `cann_ascend_quant_v2_310p_column_tail_oob` AscendQuantV2 310P 列切分尾块越界读写
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-13
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-13
 
 - **原因对象**：量化 / cann / ascend_quant_v2（DAV_M200）
 - **原因行为**：310P 的 MoveOutY 以 32B DataBlock 粒度搬出，列切分且尾块列数不足 32 时，逐行 staging 以负偏移读 UB，尾部打包循环向仅 32B 的 outTempQueue_ 写入整行数据

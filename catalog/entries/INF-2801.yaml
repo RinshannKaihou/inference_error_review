@@ -4,7 +4,7 @@ slug: cann_bernoulli_tensor_prob_broadcast_unimplemented
 aliases: []
 title: Bernoulli prob 广播未实现只算前 N 个元素
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 算子/内核
@@ -13,9 +13,9 @@ cause:
   behavior: op_api 未按文档把 prob 广播到 self 形状，kernel 只按 prob.numel() 个元素生成采样，其余输出未定义
 effect:
   objects:
-  - 输出分布
   - 数值结果
-  detail: selfRef=[4,64]、prob=[4,1]、p=0.5 时前 4 个元素正常采样，后 252 个恒 0（二项检验 z=-15.75）；放大到 [4,600] 同步阶段报 507018，部分尾部仍是未写 -1
+  - 输出分布
+  detail: prob 可广播且 prob.numel() 小于 selfRef.numel() 时，selfRef 预填 -1、prob=[4,1]、p=0.5：前 4 个正常，后 252 个被写成 0 而非保留 -1；放大到 [4,600] 同步阶段返回 507018；N=2048 档尾部仍可见未写 -1。
   visibility: 静默错误
 mitigation:
   detect: 待定
@@ -39,3 +39,19 @@ original:
 migration:
   method: scan
   scanned: '2026-12-13'
+  audit:
+    round: daily-audit-2026-12-14
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    corrected:
+      effect:
+        from: 输出分布
+        to: 数值结果
+    rewritten:
+    - detail
