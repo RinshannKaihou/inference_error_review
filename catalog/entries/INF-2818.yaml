@@ -4,17 +4,17 @@ slug: triton_ascend_fp16_sub_exp_vexpdif_garbage
 aliases: []
 title: triton-ascend fp16 exp(x-y) 融合出垃圾值
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 编译器
     stack: triton-ascend
     component: fp16 sub+exp 融合 vexpdif
-  behavior: 'AscendNPU-IR #882：f16 sub 与 exp 融合为同类型 vexpdif，混合精度行为与 fp16 语义不符，exp/sinh/cosh/expm1(x-y) 全部元素错；x+m 与 fp32 正常。'
+  behavior: 'AscendNPU-IR #882：f16 sub+exp 被融合为同类型 vexpdif，混合精度行为不匹配；sinh/cosh/expm1 内部计算 exp 连带受影响。'
 effect:
   objects:
   - 数值结果
-  detail: 950PR fp16 N=128：exp(x-m) 128/128 错（75 负、2 NaN，dev -7308/-13000 对参考 0.107/0.365）；sinh/cosh/expm1 同错，cosh 出现负值；tanh(x-m) 正常，fp32 正常。
+  detail: 950PR triton-ascend fp16 SIMD等：(x-m)作tl.exp/sinh/cosh/expm1实参返回垃圾，见负值/NaN；exp(-2.1)15056/-111、sinh(-4.6)14000、cosh约14600、expm1约-13000；126–128/128错。
   visibility: 数值异常
 mitigation:
   detect: 在 Ascend 950PR 上用 triton-ascend 对 fp16 内核测试 exp/sinh/cosh/expm1 的内联 (x-y) 形态并与 torch 逐元素比对；改 x+m 或转 fp32 作对照
@@ -28,7 +28,9 @@ remarks: ''
 evidence:
 - url: https://github.com/triton-lang/triton-ascend/issues/3864
   kind: github_issue
-relations: []
+relations:
+- kind: cross
+  target: TRN-0964
 original:
   mechanism: 'triton-lang/triton-ascend issue 3864，Ascend 950PR，triton-ascend。fp16 下对标量/向量表达式 (x - m) 调用 tl.exp、libdevice.sinh、libdevice.cosh、libdevice.expm1 会返回垃圾：tl.exp(x-m) 出现负值与 NaN（真实 -2.1 的 exp 输出 15056/-111），sinh(x-m) 对真值 -4.6 输出 14000，cosh(x-m) 出现负值且约 14600（真值 4.7），expm1(x-m) 出现负值与 -13000 量级；每个元素都错（126–128/128）。同一张量改用 libdevice.tanh、asinh、log1p、tl.exp(x+m)、tl.exp(x-rowmax) 或任何 fp32 路径都正确。定位为 AscendNPU-IR #882：f16 sub + exp 被融合为同类型 vexpdif，其混合精度行为不匹配；sinh/cosh/expm1 内部也计算 exp 因而连带受影响。最小复现 N=128、随机 fp16 x/m，k_sub 用 compile_mode=''simd'', enable_mixed_cv=True 等配置写出 exp(x-m)。'
   source: GitHub triton-lang/triton-ascend issue https://github.com/triton-lang/triton-ascend/issues/3864 （open，2026-12-14，含最小复现与逐元素计数）
@@ -38,3 +40,20 @@ original:
 migration:
   method: scan
   scanned: '2026-12-14'
+  updates:
+  - date: '2026-12-15'
+    fields:
+    - relations
+  audit:
+    round: daily-audit-2026-12-15
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    rewritten:
+    - behavior
+    - detail

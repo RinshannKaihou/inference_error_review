@@ -2,19 +2,19 @@ id: INF-2822
 legacy_ids: []
 slug: npu_inductor_scalar_reduction_layout_wrong_value
 aliases: []
-title: Inductor 标量归约布局态发射错值并退化崩溃
+title: triton_experimental标量累加布局态发射错值并崩溃
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 编译器
     stack: torch_npu
     component: triton_experimental 标量累加
-  behavior: 标量累加器 layout 态发射按 2D 行仿射寻址渲染 deferred init；1-row unmasked 形态类型检查失败崩溃，宽秩/转置外部 load 按错地址渲染静默错值，退化 split 还多层展开。
+  behavior: 标量累加layout态发射假设外部load为2D行仿射；宽秩/转置load错址渲染deferred init；1-row unmasked类型检查失败；split_reductions开启、输出单元素且归约轴全静态时退化split多层展开
 effect:
   objects:
   - 数值结果
-  detail: '3D strided/permute 输入融合进 softmax 时标量累加路径 0.2% 元素错误、abs diff 56；1-row unmasked 形态编译崩溃，split_reductions 退化 split 展开数千层触发调度器断言；PR #51649 修复。'
+  detail: 3D strided/permute输入融合进softmax时编译运行不报错，约0.2%元素越界、abs diff 56、输出超1.0；1-row unmasked形态编译崩溃；config.split_reductions开启、输出单元素且归约轴全静态时退化split展开数千层触发调度器断言
   visibility: 静默错误
 mitigation:
   detect: 用 triton_experimental 编译带 3D permute 外部 load 的 softmax 与 1-row unmasked 归约，与 eager 逐元素比对并检查标量累加器开关前后差异
@@ -42,3 +42,17 @@ original:
 migration:
   method: scan
   scanned: '2026-12-14'
+  audit:
+    round: daily-audit-2026-12-15
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    rewritten:
+    - behavior
+    - detail
+    - title

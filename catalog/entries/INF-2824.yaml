@@ -10,7 +10,7 @@ cause:
   - subsystem: 编译器
     stack: triton-ascend
     component: ttadapter/bcmlir 合并
-  behavior: 两条 stride-2 masked store 合并成 [BLOCK][2] insert_slice，合并宽度 2*BLOCK 而一行仅 cols；BLOCK>cols/2 时偶数半边有效写丢失，BLOCK==cols/2 才正确。
+  behavior: 两条 stride-2 masked store 合并成 [BLOCK][2] insert_slice，合并宽度 2*BLOCK 而一行仅 cols；BLOCK>cols/2 时偶数下标间歇性未写。
 effect:
   objects:
   - 数值结果
@@ -38,3 +38,16 @@ original:
 migration:
   method: scan
   scanned: '2026-12-14'
+  audit:
+    round: daily-audit-2026-12-15
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel: []
+    rewritten:
+    - behavior
+    issue_unfixed:
+    - detail
+    held:
+    - issue_unfixed

@@ -4,7 +4,7 @@ slug: vllm_sharded_state_loader_tp_mismatch_uninit
 aliases: []
 title: ShardedStateLoader 加载不同 TP 分片静默留未初始化权重
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 权重/检查点
@@ -39,3 +39,15 @@ original:
 migration:
   method: scan
   scanned: '2026-12-14'
+  audit:
+    round: daily-audit-2026-12-15
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    uncertain:
+    - visibility

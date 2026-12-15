@@ -4,13 +4,13 @@ slug: trtllm_qwen3_tool_parser_bare_json_false_call
 aliases: []
 title: Qwen3 tool parser 把普通 JSON 按 name 误判工具调用
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 输出解析
     stack: tensorrt-llm
     component: Qwen3ToolParser
-  behavior: detect_and_parse 把无 <tool_call> 的 JSON 交 parse_base_json 当工具调用；后者接受任意带 name 键对象且不校验声明，普通 JSON 被拆成不存在的 call 且 content 丢失。
+  behavior: 请求携带 tools 时，detect_and_parse 将无 <tool_call> 的答案按可能的裸 JSON 工具调用交 parse_base_json；其接受任意含 name 键对象，不校验 name 是否已声明。
 effect:
   objects:
   - 输出内容
@@ -40,3 +40,15 @@ original:
 migration:
   method: scan
   scanned: '2026-12-14'
+  audit:
+    round: daily-audit-2026-12-15
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    rewritten:
+    - behavior

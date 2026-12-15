@@ -4,7 +4,7 @@ slug: sgl_kernel_npu_chunk_delta_h_batched_gate_stride
 aliases: []
 title: chunk_delta_h 等长批 gate 索引漏乘 H 读错 batch
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 算子/内核
@@ -32,6 +32,7 @@ evidence:
 relations:
 - kind: var
   target: INF-1613
+pattern: PAT-INF-0244
 original:
   mechanism: sgl-project/sgl-kernel-npu PR 1200（2026-12-14）。chunk_gated_delta_rule_fwd_kernel_h_blockdim64_npu_kernel 中，等长批（B>1、cu_seqlens=None）路径下 chunk_gated_delta_rule_fwd_h_npu 把 g 从 [B,T,H] transpose 为连续 [B,H,T]（strides=(H*T,T,1)），而 k 仍是 [B,T,Hg,K]、w/v 仍是 [B,T,H,K/V]。kernel 内 bos=i_n*T，但计算 g 指针时用 g + bos + i_h*T_max = g + (i_n+i_h)*T_max，正确应为 g + (i_n*H+i_h)*T_max；因此每个 batch i_n≥1 都读到了 batch0 的 head 切片并越过 batch 边界，导致 silent data corruption。PR 同时修复 save_new_value=False（v_new=None）时的编译崩溃、把 cu_seqlens 与 GM 基址偏移提升到 int64（含 h0/ht/h_base/g_ptr/k_base/w_base/v_base/v_new 等指针乘法），并显式给 boundary_check load 传 padding_option='zero'；在 tests/python/operators/attention/gdn/test_chunk_delta_h.py 新增 8 个用例覆盖 B=3 等长 gate（T=64/129、K=V=64/128、fp16/bf16）及 save_new_value=False 两路径。与 INF-1613（recompute_w_u 等长分支漏乘 H）共享等长批 gate/beta 偏移少乘 H 的机制。
   source: GitHub sgl-project/sgl-kernel-npu PR https://github.com/sgl-project/sgl-kernel-npu/pull/1200 （open，2026-12-14，含根因与新增用例）
@@ -41,3 +42,20 @@ original:
 migration:
   method: scan
   scanned: '2026-12-14'
+  updates:
+  - date: '2026-12-15'
+    fields:
+    - pattern
+  audit:
+    round: daily-audit-2026-12-15
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    uncertain:
+    - effect
+    - detail

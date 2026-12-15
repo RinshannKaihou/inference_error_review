@@ -4,13 +4,13 @@ slug: vllm_indexer_k_quant_cache_fp16_scale_bitpattern
 aliases: []
 title: vLLM indexer_k_quant_cache fp16 scale 错
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 量化
     stack: vllm
     component: indexer_k_quant_cache
-  behavior: kernel 对 fp16 k 把 scalar_t=uint16_t 用 fabsf(float(...)) 按整数转 float；scale 取决于位模式（randn 得 128 而非 0.0078），量化/解码自洽但小值精度丢失。
+  behavior: fp16 k 的 scalar_t 被实例化为 uint16_t，计算每个 block 绝对最大值时 fabsf(float(...)) 将 fp16 原始位模式当整数转 float，使 scale 取决于位模式而非数值。
 effect:
   objects:
   - KV状态
@@ -39,3 +39,17 @@ original:
 migration:
   method: scan
   scanned: '2026-12-14'
+  audit:
+    round: daily-audit-2026-12-15
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    rewritten:
+    - behavior
+    uncertain:
+    - detail

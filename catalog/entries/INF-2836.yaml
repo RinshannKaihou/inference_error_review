@@ -4,7 +4,7 @@ slug: sglang_extend_attention_unified_zero_deno_xai_temp
 aliases: []
 title: extend_attention 零分母 NaN 与 xai 温度公式错
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 算子/内核
@@ -14,7 +14,7 @@ cause:
 effect:
   objects:
   - 数值结果
-  detail: H100 验证：零 KV 掩码 query 行输出由 NaN 修成精确 0（LSE=-inf）；xai_temperature_len>0 时对 FP64 参考最大绝对误差 2.096623 降到 0.004937，与 _fwd_kernel 容差一致；修复前两处都不报错。
+  detail: H100 上，零 KV 掩码 query 行输出 NaN；xai_temperature_len>0 且 offs_qidx 超过阈值时对 FP64 参考最大绝对误差 2.096623，全程无报错；修复后 NaN 消除、误差降到 0.004937。
   visibility: 数值异常
 mitigation:
   detect: 构造完全被 mask 的 query 行检查输出是否 NaN；在 xai_temperature_len>0 且 query 位置超过阈值时与 FP64 参考比对注意力输出
@@ -38,3 +38,15 @@ original:
 migration:
   method: scan
   scanned: '2026-12-14'
+  audit:
+    round: daily-audit-2026-12-15
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    rewritten:
+    - detail

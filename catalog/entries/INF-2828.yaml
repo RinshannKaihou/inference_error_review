@@ -4,7 +4,7 @@ slug: sgl_kernel_npu_sgemmv_shrink_multislice_blockdim
 aliases: []
 title: sgemmv_shrink 多切片 blockDim 少算漏写尾行
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 算子/内核
@@ -14,7 +14,7 @@ cause:
 effect:
   objects:
   - 数值结果
-  detail: batch=97、sliceCount=3、aivNum∈{40,48}、hidden_in=1024、rank16/32：blockDim 旧 97 新 99，旧版 y[96,32:96] 64 个元素未写，maxErr 9999.265625；修复后覆盖完整。
+  detail: batch=97、sliceCount=3、aivNum∈{40,48}：blockDim 旧 97 新 99，旧版 y[96,32:96] 64 个元素未写，maxErr=9999.265625；修复后通过。
   visibility: 静默错误
 mitigation:
   detect: 构造 batchSize 不整除 numTokensPerCore 且 sliceCount>1 的 ragged-tail 用例（如 batch=97,slice=3,aiv=40/48），逐元素检查每个 (token,slice) 是否都被写入
@@ -38,3 +38,15 @@ original:
 migration:
   method: scan
   scanned: '2026-12-14'
+  audit:
+    round: daily-audit-2026-12-15
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    rewritten:
+    - detail

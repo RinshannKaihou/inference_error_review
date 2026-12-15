@@ -4,13 +4,13 @@ slug: cann_matmul_slice_m_k_precision_error
 aliases: []
 title: Matmul 非连续 slice 同时切 M/K 精度错误
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 算子/内核
     stack: cann
     component: aclnnMatmul 3510 slice 路径
-  behavior: 3510 系列 ValidateSliceParams 未拒绝同时切 M 轴与 K 轴的视图，combined 场景落入 K 分支只校验 K'*dtype>=64B，跳过 M 轴 16 对齐约束，tiling 下发偏移后读写不可靠。
+  behavior: 3510系列ValidateSliceParams未拒绝M/K同时切片视图，combined场景落入K分支，仅校验K'*dtype>=64B，跳过M轴16对齐约束，tiling下发后，M、K同时非平凡时kernel读取偏移不可靠。
 effect:
   objects:
   - 数值结果
@@ -40,3 +40,15 @@ original:
 migration:
   method: scan
   scanned: '2026-12-14'
+  audit:
+    round: daily-audit-2026-12-15
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    rewritten:
+    - behavior

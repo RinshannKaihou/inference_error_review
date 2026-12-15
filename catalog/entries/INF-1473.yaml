@@ -30,7 +30,9 @@ evidence:
   kind: gitcode_issue
 - url: https://gitcode.com/Ascend/op-plugin/issues/892
   kind: gitcode_issue
-relations: []
+relations:
+- kind: cross
+  target: TRN-0963
 original:
   mechanism: 'op-plugin issue #596（c2026-10-18T23:17，Atlas A3 Ascend910_9362 ×2，CANN 9.1.0，torch 2.7.1 + torch_npu 2.7.1.post4）：fp16 torch.cumsum 的累加精度沿扫描维增长性劣化，误差最大 2.3e-2；对照 bf16 路径与 CPU 逐位一致——说明内核存在可对齐的正确实现路径，fp16 路径未走或实现降级。含负 dtype 上溢路径（flip 组合、非连续、空张量）均已测。建议 fp16 cumsum 对齐 bf16 路径的累加策略（或高精度累加中间量）。复现脚本：/mnt/workspace/a3hunt/round4/。'
   source: 2026-10-18 GitCode Ascend/op-plugin issue https://gitcode.com/Ascend/op-plugin/issues/596 （open）
@@ -54,3 +56,6 @@ migration:
     fields:
     - evidence
     - original.notes
+  - date: '2026-12-15'
+    fields:
+    - relations

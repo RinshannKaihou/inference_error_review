@@ -4,7 +4,7 @@ slug: cann_add_rms_norm_bf16_residual_rounding_mismatch
 aliases: []
 title: AddRmsNorm 返回残差先舍入致归一化结果不一致
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 算子/内核
@@ -31,6 +31,7 @@ evidence:
 relations:
 - kind: var
   target: INF-1485
+pattern: PAT-INF-0159
 original:
   mechanism: cann/ops-nn issue 12808，Ascend910B2 实机、CANN 9.2.0、torch 2.15.0/torch_npu 2.15.0、ops-nn 基线 f0572f59。AddRmsNorm/InplaceAddRmsNorm 在 A2 的部分分块路径中，返回的残差已舍入到 BF16，但归一化继续使用舍入前的 FP32 和计算均方根倒数；当输入落在 BF16 半间隔边界时，归一化主输出与按仓库 golden.py 参考（用已保存的 BF16 残差计算 rstd 与主输出）重算的结果不同。复现 x=ones(49,4096) bf16、skip 交替 1/256 与 -1/512、gamma 全 1、epsilon=1e-6：普通与原地入口各有 49,152 个主输出元素和 49 个 rstd 不一致，残差无差异；扩展到 13 种形状×2 入口，26 组中 22 组主输出不一致。A3 尚无实机数据；本报告由 AI 辅助整理。
   source: GitCode cann/ops-nn issue https://gitcode.com/cann/ops-nn/issues/12808 （open，2026-12-14，含最小复现、环境与计数）
@@ -40,3 +41,14 @@ original:
 migration:
   method: scan
   scanned: '2026-12-14'
+  updates:
+  - date: '2026-12-15'
+    fields:
+    - pattern
+  audit:
+    round: daily-audit-2026-12-15
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel: []
