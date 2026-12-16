@@ -4,7 +4,7 @@ slug: vllm_beam_search_stop_token_ids_ignored
 aliases: []
 title: vLLM beam search 忽略 stop_token_ids
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 解码/采样
@@ -38,3 +38,10 @@ original:
 migration:
   method: scan
   scanned: '2026-12-15'
+  audit:
+    round: daily-audit-2026-12-16
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel: []

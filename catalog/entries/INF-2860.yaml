@@ -4,7 +4,7 @@ slug: transformers_minicpmv_mrope_newline_span
 aliases: []
 title: MiniCPM-V M-RoPE 吞掉换行致位置偏移
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 位置编码
@@ -16,7 +16,7 @@ effect:
   - 输入编码
   - 输出内容
   detail: 单图后跟换行文本：T 由 [..1,1,1,1,1,4,5] 变 [..1,4,5,6]；帧间换行还让下一帧 <image> halo 3 与前帧 </image> 冲突，后续位置整体错位，无报错。
-  visibility: 静默错误
+  visibility: 质量退化
 mitigation:
   detect: 在 transformers 上对 MiniCPM-V 4.7 构造 [BOS,<image>,visual tokens,</image>,换行,文本] 与帧间换行布局，检查生成的三维 T/H 位置序列是否把换行留在 1-D 文本并保留帧间 +1 buffer。
   fix: PR https://github.com/huggingface/transformers/pull/52100 （closed，拆分 structural markers 与 gap markers；发布版本未核实）
@@ -39,3 +39,19 @@ original:
 migration:
   method: scan
   scanned: '2026-12-15'
+  audit:
+    round: daily-audit-2026-12-16
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    corrected:
+      visibility:
+        from: 静默错误
+        to: 质量退化
+    uncertain:
+    - effect

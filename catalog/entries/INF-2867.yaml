@@ -4,7 +4,7 @@ slug: ttmetal_bh_silu_negative_range_zero
 aliases: []
 title: tt-metal BH silu 负值区间被冲零
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 算子/内核
@@ -38,3 +38,10 @@ original:
 migration:
   method: scan
   scanned: '2026-12-15'
+  audit:
+    round: daily-audit-2026-12-16
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel: []

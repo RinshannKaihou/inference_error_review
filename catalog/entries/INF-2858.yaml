@@ -4,17 +4,17 @@ slug: sglang_torch_native_bidirectional_decoder_causal
 aliases: []
 title: SGLang torch_native 把双向 decoder 当 causal
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
-  - subsystem: 模型定义
+  - subsystem: 算子/内核
     stack: sglang
     component: TorchNative 双向 prefill
   behavior: forward_extend 只豁免 cross-attention 和 ENCODER_ONLY，对 DECODER_BIDIRECTIONAL 仍按因果掩码屏蔽未来 key。
 effect:
   objects:
-  - 数值结果
   - 输出内容
+  - 数值结果
   detail: EmbeddingGemma 双向层：修复前 embedding 12/14 超 2e-5，最大绝对误差 0.258、余弦最低 0.409；修复后 0/14、6.2e-7、0.99999994。
   visibility: 静默错误
 mitigation:
@@ -32,6 +32,7 @@ evidence:
 relations:
 - kind: var
   target: INF-0869
+pattern: PAT-INF-0064
 original:
   mechanism: sgl-project/sglang PR 58435（open，2026-12-15）：TorchNativeAttnBackend.forward_extend 只对 cross-attention 和 ENCODER_ONLY 免除因果 mask，没有识别 DECODER_BIDIRECTIONAL（EmbeddingGemma 全注意力与滑窗层都使用）；结果双向 decoder 也按因果注意力算，第一 query 看不到后续 token。修复把窗口可见性与因果性分开：双向 decoder 可看到窗口半径内的未来 key，上下界用每 query 一个位置计算；decode/cross-attention/encoder-only 分派不变。PR 报告 zero-query 探针第一 query 应看均值 3 实际是 0、radius1 第二 query 应看 1 实际 0；Gemma3TextModel CPU/Transformers 同权重下修复前 embedding 12/14 超 2e-5、最大误差 0.258、最低余弦 0.409，修复后 0/14、6.2e-7、0.99999994；非双向路径逐位不变。
   source: GitHub sgl-project/sglang PR https://github.com/sgl-project/sglang/pull/58435 （open，2026-12-15，含 48 个 CPU 用例与 Transformers 对照）
@@ -41,3 +42,24 @@ original:
 migration:
   method: scan
   scanned: '2026-12-15'
+  updates:
+  - date: '2026-12-16'
+    fields:
+    - pattern
+  audit:
+    round: daily-audit-2026-12-16
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    corrected:
+      subsystem:
+        from: 模型定义
+        to: 算子/内核
+      effect:
+        from: 数值结果
+        to: 输出内容

@@ -4,7 +4,7 @@ slug: ttmetal_bf16_to_f32_copy_special_values
 aliases: []
 title: tt-metal bf16→fp32 复制破坏特殊值
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 算子/内核
@@ -15,7 +15,7 @@ effect:
   objects:
   - 数值结果
   detail: 65536 个 bf16 位型中 3325 个 typecast 到 float32 后不保真：[-0.0, NaN, 2^-130]→[+0, inf, 0]；divide(1,x,dtype=fp32) 在 -0.0 得 +inf（应 -inf）；所有 bf16→fp32 路径受影响。
-  visibility: 数值异常
+  visibility: 静默错误
 mitigation:
   detect: 在 Wormhole/Blackhole 上对全部 65536 个 bf16 位型做 ttnn.typecast(x, float32)，与 numpy/torch 逐位比对；再测 divide(1, bf16(-0.0), dtype=float32) 的符号。
   fix: 'PR https://github.com/tenstorrent/tt-metal/pull/69727 （open，Fixes #68179；WH/BH 65536 位型测试，未发布）'
@@ -38,3 +38,14 @@ original:
 migration:
   method: scan
   scanned: '2026-12-15'
+  audit:
+    round: daily-audit-2026-12-16
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel: []
+    corrected:
+      visibility:
+        from: 数值异常
+        to: 静默错误

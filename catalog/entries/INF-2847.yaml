@@ -4,13 +4,13 @@ slug: triton_ascend_precise_div_sqrt_a5_dropped
 aliases: []
 title: triton-ascend A5 丢弃 div_rn/sqrt_rn 精度
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 编译器
     stack: triton-ascend
     component: TritonToLinalg precise
-  behavior: tt.precise_divf 与 tt.precise_sqrt 在 A5 lowering 成普通 arith.divf/math.sqrt，丢失 IEEE round-to-nearest 请求，1 ULP 误差经相消放大。
+  behavior: TritonToLinalg 将 tt.precise_divf 与 tt.precise_sqrt 降为普通 arith.divf/math.sqrt，A5 编译器无法选择高精度实现。
 effect:
   objects:
   - 数值结果
@@ -40,3 +40,12 @@ original:
 migration:
   method: scan
   scanned: '2026-12-15'
+  audit:
+    round: daily-audit-2026-12-16
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel: []
+    rewritten:
+    - behavior

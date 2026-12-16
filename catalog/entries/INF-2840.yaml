@@ -4,18 +4,18 @@ slug: hcomm_roce_batchput_device_src_zero
 aliases: []
 title: HcclBatchPut device 源单边写目标全零
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 集合通信
     stack: cann
     component: RoCE 单边写 device 源
-  behavior: RoCE 单边写 HcclBatchPut 在源内存位于 device 时返回 success，但目标端收到全零；源在 host 时数据正确，异步成功未上报实际未搬运。
+  behavior: RoCE 单边写 HcclBatchPut 源内存在 device 时返回 success，但对端目标数据全零；源在 host 时数据正确。
 effect:
   objects:
   - KV状态
   - 输出内容
-  detail: PD pull_cache 拉取 device 侧 cache（fill 34）时目标 cache 全零而接口 success；D2D 与 D2H 均中招，H2D host 源正常（A3 910_93 双卡 RoCE）。
+  detail: PD 分离部署用 hixl pull_cache 从 P 侧 device cache 向 D 侧 device/host 做 RoCE 单边写，接口返回成功且日志显示下发成功，但 D 侧目标 cache 全零；host 源 H2D 正常（A3 910_93 双卡 CANN 9.3.0 RoCE）。
   visibility: 静默错误
 mitigation:
   detect: 在 1P1D RoCE 场景对 device→device 与 device→host 单边写回读目标 buffer 是否全零并与源逐元素比对，同时用 host 源做对照。
@@ -41,3 +41,13 @@ original:
 migration:
   method: scan
   scanned: '2026-12-15'
+  audit:
+    round: daily-audit-2026-12-16
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel: []
+    rewritten:
+    - behavior
+    - detail

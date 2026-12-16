@@ -4,7 +4,7 @@ slug: aclnn_sum_split16_fp32_overflow_zero
 aliases: []
 title: aclnnSum fp32 输入≥17 路溢出或归零
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 算子/内核
@@ -14,7 +14,7 @@ cause:
 effect:
   objects:
   - 数值结果
-  detail: 950PR 实机：N=17 的 +2.5e37*16 与 -3e38 仅重排顺序就得 +inf（应 1e38）；±1e8 相消输出全 0（应约 2.26）；N<=16 全对，N>=17 检出 21 例。
+  detail: 950PR/CANN9.3.0 上 aclnnSum float32，N>=17 时接口两段均返回0不报错；有限和变±Inf（如+2.5e37*16与-3e38），Inf与有限数相加变NaN，1e8与-1e8加小量输出0、相对误差100%；N<=16全对，N>=17检出21例。
   visibility: 数值异常
 mitigation:
   detect: 在 Ascend 950PR 上用 aclnnSum 传 float32 张量列表，覆盖 N=16 vs 17、同多重集重排、±Inf 混合与 dB 级大数相消，与 CPU golden/GPU 对拍。
@@ -38,3 +38,17 @@ original:
 migration:
   method: scan
   scanned: '2026-12-15'
+  audit:
+    round: daily-audit-2026-12-16
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    rewritten:
+    - detail
+    uncertain:
+    - behavior

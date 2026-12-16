@@ -4,7 +4,7 @@ slug: trtllm_lora_alpha_pattern_ignored
 aliases: []
 title: TRT-LLM LoRA 忽略 alpha_pattern 缩放
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 权重/检查点
@@ -13,6 +13,7 @@ cause:
   behavior: LoraManager 不读 adapter_config.json 的 alpha_pattern，所有模块按全局 lora_alpha 缩放，单模块 alpha 被忽略。
 effect:
   objects:
+  - 模型权重
   - 数值结果
   - 输出内容
   detail: PEFT 小 Llama adapter（r8, lora_alpha16, q_proj alpha_pattern8）：TRT-LLM 对 q_proj 也按 16 缩放得到 2 倍错误 scale；无报错、无缺失权重警告。
@@ -32,6 +33,7 @@ evidence:
 relations:
 - kind: var
   target: INF-1163
+pattern: PAT-INF-0070
 original:
   mechanism: 'NVIDIA/TensorRT-LLM issue 24075（open，2026-12-15；wheel 1.4.0rc8.dev202612150008，main a7812de81f，PyTorch 2.15+cu132，peft 0.18.1）：PEFT adapter 可在 adapter_config.json 用 alpha_pattern 为不同模块指定不同 lora_alpha，但 tensorrt_llm/_torch/peft/lora/manager.py 的 LoraManager 只读全局 lora_alpha，不读 alpha_pattern，所有模块统一按全局 alpha 缩放。报告用 LlamaConfig 小模型 + LoraConfig(r=8,lora_alpha=16,target_modules=[q_proj,k_proj,v_proj],alpha_pattern={''q_proj'':8}) 保存 adapter，经 LoraManager.load_from_hf 加载后与 PEFT 对比：q_proj 在 TRT-LLM 得到 16/r 的 scale 而非 8/r，差 2 倍；无报错、无权重缺失警告。属 vLLM #59799（INF-1163）同机制在 TensorRT-LLM 的变体。'
   source: GitHub NVIDIA/TensorRT-LLM issue https://github.com/NVIDIA/TensorRT-LLM/issues/24075 （open，2026-12-15，含 PEFT CPU 最小复现）
@@ -41,3 +43,23 @@ original:
 migration:
   method: scan
   scanned: '2026-12-15'
+  updates:
+  - date: '2026-12-16'
+    fields:
+    - pattern
+  audit:
+    round: daily-audit-2026-12-16
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    corrected:
+      effect:
+        from: 数值结果
+        to: 模型权重
+    uncertain:
+    - visibility

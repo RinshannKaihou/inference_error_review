@@ -4,7 +4,7 @@ slug: vllm_ascend_310p_encoder_mask_block_causal
 aliases: []
 title: 310P encoder attention 被按 64-token 因果
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 算子/内核
@@ -13,9 +13,9 @@ cause:
   behavior: encoder-only 双向注意力把全零压缩 mask 传给 _npu_flash_attention_v3，ATB 把该 mask 类型按 causal 处理，64-token tile 只可见当前及更早 tile。
 effect:
   objects:
-  - 数值结果
   - 输出内容
-  detail: Atlas 300I Duo 310P 256 token：前四 query 块可见 key 数 64/128/192/256；随机输入 vs fp32 双向最大误差 [0-63]1.0152、[192-255]0.0008；换 unpad 误差 0.001。
+  - 数值结果
+  detail: 310P encoder-only/双向 pooling 走 _310p/_flash_attention 传全零压缩 mask 时：256 token query0-63只看64 key；随机输入最大误差1.0152，改用 _npu_flash_attention_unpad 误差约0.001
   visibility: 静默错误
 mitigation:
   detect: 在 Atlas 300I Duo 310P 上用 q=k=0 加 one-hot value 探针检查各 query 行实际注意力覆盖范围，并与 fp32 双向 attention 对拍各 64-token 块误差。
@@ -39,3 +39,21 @@ original:
 migration:
   method: scan
   scanned: '2026-12-15'
+  audit:
+    round: daily-audit-2026-12-16
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    corrected:
+      effect:
+        from: 数值结果
+        to: 输出内容
+    rewritten:
+    - detail
+    uncertain:
+    - visibility

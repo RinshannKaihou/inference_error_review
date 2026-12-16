@@ -4,17 +4,17 @@ slug: rmsnorm_hif4quant_splitd_missing_square
 aliases: []
 title: RmsNormHiF4Quant SplitD 主块漏平方致 NaN
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 量化
     stack: cann
     component: RmsNormHiF4Quant SplitD
-  behavior: SplitD 主块调用只做 Cast 的 CalculateCopyInToFP32 而非平方，fold 块才平方，公共归约只求和；主块累加 Σx 而非 Σx²，rstd 错或 NaN。
+  behavior: ComputeOneLineXSquareSum 主块误调仅类型转换的 CalculateCopyInToFP32，折叠块平方累加，公共归约只求和不平方，前 powerSplit_*baseN_ 列累加 Σx 而非 Σx²。
 effect:
   objects:
   - 数值结果
-  detail: A6 arch92（960DT/960PR）bf16/fp16、numCol>16384（16448/32768/65536）：rstd 误差 0.73~27.19 或 NaN，y/scale 精度全失败；修复后 rstd 误差≤1.19e-7。
+  detail: Ascend 960DT/960PR arch92，RmsNormHiF4Quant SplitD tilingKey=201、bf16/fp16、numCol>16384：rstd 计算错误甚至 NaN，y 与 scale 精度全部失败，无报错；列数不超过主块/未走 key201 时正常。
   visibility: 数值异常
 mitigation:
   detect: 在 A6（Ascend 960DT/960PR）上用 1x16448、8x16448、8x32768、4x65536 的 bf16/fp16 输入跑 RmsNormHiF4Quant beta key201，与 FP64/FP32 参考比对 rstd、y 与 scale。
@@ -38,3 +38,18 @@ original:
 migration:
   method: scan
   scanned: '2026-12-15'
+  audit:
+    round: daily-audit-2026-12-16
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    rewritten:
+    - behavior
+    - detail
+    uncertain:
+    - subsystem

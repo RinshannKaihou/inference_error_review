@@ -4,7 +4,7 @@ slug: vllm_ascend_310p_chunk_gdn_tail_nondet
 aliases: []
 title: 310P chunk GDN 末行错误且每次不同
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 算子/内核
@@ -13,9 +13,9 @@ cause:
   behavior: chunk_gated_delta_rule_310 预填充在 64-token chunk 的最后若干行算出错值；多 chunk 或批量 TND 调用时同一输入多次结果不同。
 effect:
   objects:
-  - 隐状态
   - 数值结果
-  detail: 310P3：4 chunk 单序列 vs fp32 参考 maxdiff 0.0505（184-188 token），重跑仍不同；批量 [64,64,64] 单 chunk 序列也出 0.0267；单序列≤2 chunk 精确。
+  - 隐状态
+  detail: 310P3：4 chunk单序列较fp32参考最大误差0.0505（token 184-188），重跑仍同位置同误差但数值不同；批量[124,124,124] seq0误差0.0409/0.0449；单序列≤2 chunk精确且逐位可复现。
   visibility: 不可复现
 mitigation:
   detect: 在 310P 上对 Qwen3.5 GDN 形状（16 q/k head x128、32 v head x128、chunk64）分别单序列与 TND 批量调用 chunk_gated_delta_rule_310，重复三次与 fp32 torch 参考逐 token 比较最后 64-token chunk 尾部行。
@@ -39,3 +39,16 @@ original:
 migration:
   method: scan
   scanned: '2026-12-15'
+  audit:
+    round: daily-audit-2026-12-16
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel: []
+    corrected:
+      effect:
+        from: 隐状态
+        to: 数值结果
+    rewritten:
+    - detail

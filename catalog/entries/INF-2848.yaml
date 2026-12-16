@@ -4,18 +4,18 @@ slug: triton_ascend_libdevice_remainder_large
 aliases: []
 title: libdevice.remainder 大输入越界错值
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
-  - subsystem: 编译器
+  - subsystem: 算子/内核
     stack: triton-ascend
     component: libdevice __hmf remainder
   behavior: A5 上 libdevice.remainder FP32 走 __hmf_* 参数归约失效，大输入余数越界/错号/NaN，且小输入实现为 floor-modulo 与文档 IEEE nearest 语义不符。
 effect:
   objects:
   - 数值结果
-  detail: 950PR FP32：remainder(1e9,3)=-29（应1）、(1e20,3)=2^41（应2/-1）、(1e38,1)=nan（应0）；(5,3)=2（文档 IEEE 为 -1）；|x|≈5e8 起错。
-  visibility: 数值异常
+  detail: 950PR/A5 FP32：|x|约5e8起错；remainder(1e9,3)=-29（应1），1e20返回2199023255552，1e38返回NaN；小输入(5,3)=2，而文档 nearest 语义为-1。
+  visibility: 静默错误
 mitigation:
   detect: 在 Ascend950PR 上对 libdevice.remainder（默认与 simd）跑小值、|x|=1e8/5e8/1e9/1e20/1e38 与 y=3/1，分别与 torch.remainder 和 math.remainder(IEEE) 对照。
   fix: '待定（#3919 open，2026-12-15；PR #3923 仅将文档示例改为 floor-division，未修复大输入错误）'
@@ -42,3 +42,19 @@ original:
 migration:
   method: scan
   scanned: '2026-12-15'
+  audit:
+    round: daily-audit-2026-12-16
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel: []
+    corrected:
+      subsystem:
+        from: 编译器
+        to: 算子/内核
+      visibility:
+        from: 数值异常
+        to: 静默错误
+    rewritten:
+    - detail

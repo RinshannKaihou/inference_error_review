@@ -4,7 +4,7 @@ slug: rmsnorm_arch35_subnormal_eps_nan_rstd
 aliases: []
 title: RmsNorm arch35 极小 eps 输出 NaN 与 rstd 超差
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 算子/内核
@@ -14,7 +14,7 @@ cause:
 effect:
   objects:
   - 数值结果
-  detail: 950PR 全零输入 eps=2^-149 的 5/5 用例输出 NaN（A100/CPU 为 0）；215 条新精度专项基线 rstd 超差，修复后 215/215、530 条泛化矩阵 0 误差。
+  detail: 950PR 全零输入且 eps=2^-149 时输出 NaN（A100/CPU 为 0）；非 2 次幂 D 的 rstd 按新精度标准 2.1 超差；常规 epsilon 与非极端输入正常。
   visibility: 数值异常
 mitigation:
   detect: 在 Ascend 950PR 上对全零输入 + eps=2^-149/+极小 eps、非 2 次幂 D（如 16448）跑 RmsNorm，与 A100/CPU FP64 对拍 rstd 与 y，检查 NaN 与 ULP 超差。
@@ -30,7 +30,9 @@ evidence:
   kind: gitcode_issue
 - url: https://gitcode.com/cann/ops-nn/pull/20446
   kind: gitcode_pr
-relations: []
+relations:
+- kind: cross
+  target: TRN-0986
 original:
   mechanism: cann/ops-nn issue 12894 与 PR 20446（2026-12-15，Ascend 950DT/950PR arch35）：RmsNorm 原实现先在 host 算 avgFactor=1.0f/D，再在 kernel 里 sum*avgFactor，1/D 额外 0.5ULP 舍入使 rstd 相对 A100 的 sum/float(D) 在新精度标准 2.1 下超差；同时 ComputeRstdNewtonRaphsonReg 用 Div(r,1,var) 与 Muls(t,var,-0.5) 求 rsqrt，当 0<var<2^-124（全零输入+eps=2^-149 等）时 1/var 溢出 +Inf，后续 (-0.5*var)*(+Inf) 产生 NaN，而 PyTorch CUDA 在 |var|<FLT_MIN 时先乘 2^N 预缩放。修复改为精确向量除法 sum/D，并在牛顿迭代前后对极小方差做 2^32/2^16 精确缩放；PR 报告 950PR 上 919 条仓内 ST 全过、5 条全零+eps=2^-149 0/5→5/5、215 条专项 100% 通过。RmsNormGrad 的 dx/dgamma 精度问题另见 PR 20447，属训练反向域。
   source: GitCode cann/ops-nn issue https://gitcode.com/cann/ops-nn/issues/12894 与修复 PR https://gitcode.com/cann/ops-nn/pull/20446 （closed，2026-12-15，含 A100/CPU 对照数据）
@@ -40,3 +42,16 @@ original:
 migration:
   method: scan
   scanned: '2026-12-15'
+  updates:
+  - date: '2026-12-16'
+    fields:
+    - relations
+  audit:
+    round: daily-audit-2026-12-16
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel: []
+    rewritten:
+    - detail
