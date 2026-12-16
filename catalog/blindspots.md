@@ -94,3 +94,11 @@
 - [cann/ops-transformer #9905](https://gitcode.com/cann/ops-transformer/issues/9905)：SparseFlashAttention 普通 CPU 参考在 BF16 极值时用更高精度重算整行 QK，会覆盖同一行其他 KV 已算好的有限分数并改变 softmax 权重（Prefill 000171/000034）；TTK 用例种子未传给 pytest 备数用的 torch RNG，同进程/换进程同种子备数会变。属参考实现/备数缺陷而非算子已损坏；修复 !19335（master）/ !19784（9.3.0）。
 - [cann/ops-transformer #9936](https://gitcode.com/cann/ops-transformer/issues/9936)：QSFAV2 在 Ascend 960 对无可见 KV 的有效 Q 行跳过计算，设备保留初始值（attention 0、softmax_max -Inf、softmax_sum 0），原 CPU 参考在跳过前写入 sink 和 1，造成统计输出 false red（TND_TND 20 空 KV batch×48 头、Prefill 000000 前 96 行×128 头）；同套 TTK 种子未传给备数 RNG。修复 !19827；属参考/测试口径问题，不代表 960 算子统计存错值。
 - [tenstorrent/tt-metal #69761](https://github.com/tenstorrent/tt-metal/issues/69761)：`test_log_sigmoid` 在不同区间分别按各自宽松容差比较，把 `logsigmoid_kernel` 三段近似的 4e5 ULP / 3.6% 误差当作预期写进测试，导致测试通过长期掩盖 fp32/bf16 精度缺陷（已收 `INF-0101` 并补证据）；测试绿灯不能证明 log_sigmoid 达到 float32 精度。
+
+## IB.14 2026-12-16 批次的测试/参考/校验盲区
+
+- [cann/ops-nn #12963](https://gitcode.com/cann/ops-nn/issues/12963)：experimental/matmul 的 `verify_result.py` 直接用 `np.isclose` 比较单元素/残缺二进制文件，广播与 `np.fromfile` 忽略尾部不足一元素字节会让截断结果或多余 1 字节的文件判 PASS，`run.sh` 返回 0；样例测试通过不能证明输出长度完整。
+- [cann/ops-nn #12970](https://gitcode.com/cann/ops-nn/issues/12970)：`scripts/ci/ops_test_util.py` 默认宽松 CSV 解析，未闭合引号把后续 `FAIL` 行吞进上一字段，`check_precision`/`summarize` 仍返回 0，失败用例静默消失；精度 CSV 绿灯需先确认解析未丢行。
+- [cann/ops-nn #12919](https://gitcode.com/cann/ops-nn/issues/12919)：ScatterList 内核 UT 用 NumPy int8 标量相减/取绝对比较，0 与 128 相差 128 时溢出成负数，错误输出被误判一致；主机侧结果验收存在假绿。
+- [cann/ops-nn #12975](https://gitcode.com/cann/ops-nn/issues/12975)：QBMMIA Golden 以 `x2_scale.dtype` 是否含 e8m0 判断 MX，ACLNN 将 E8M0 升 FP32 后三维 MX scale 会被误判成 HiFloat8 单元素 scale；公共比对工具用 `1 - precision` 计算超差比例，1000 元素恰好 1 个超差且 ptol=0.001 时浮点减法可致误报。属 Golden/比较器口径问题。
+- [cann/ops-math #6260](https://gitcode.com/cann/ops-math/issues/6260)：`experimental/math/is_close` 的 `GetAttrs` 只用 `rtol < 0 || atol < 0` 校验非负，IEEE NaN 使比较恒 false，`rtol/atol=NaN` 时返回 GRAPH_SUCCESS 把非法容差传入核内；参数校验被绕过，不能据此判断 is_close 语义正确。
