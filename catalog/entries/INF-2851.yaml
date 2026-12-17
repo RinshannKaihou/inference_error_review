@@ -38,6 +38,8 @@ original:
   behavior: PD 分离部署用 Mooncake AscendStore 做整块 KV 缓存读取时，如果远端对象实际字节数少于请求的 block（对象损坏/只写了一部分或 0 字节），加载接口仍把它当命中成功，调度器不会重算或丢弃该块，decode 直接基于不完整或未初始化的 KV 继续生成。用户侧 HTTP 请求正常返回，没有报错或异常值，只有输出内容莫名偏离、且固定前缀命中率虚高；CPU mock 即可复现 7/0 字节读被报成功。
   trigger_surface: vllm-ascend Mooncake whole-block KV 读取（默认路径）+ 远端对象大小小于目标 span（不完整/空对象）；MemFabric 后端不受影响
   discovery: 2026-12-15 每日扫描
+  notes:
+  - 2026-12-17 回访：来源 issue https://github.com/vllm-project/vllm-ascend/issues/26207 与 PR https://github.com/vllm-project/vllm-ascend/pull/26212 均已 closed（2026-12-17T13:32Z；PR 未合并），修复/发布未核实。
 migration:
   method: scan
   scanned: '2026-12-15'
@@ -51,3 +53,7 @@ migration:
     - kimi-k3.1-pro
     - glm-5.3
     - qwen3.8-max
+  updates:
+  - date: '2026-12-17'
+    fields:
+    - original.notes

@@ -102,3 +102,10 @@
 - [cann/ops-nn #12919](https://gitcode.com/cann/ops-nn/issues/12919)：ScatterList 内核 UT 用 NumPy int8 标量相减/取绝对比较，0 与 128 相差 128 时溢出成负数，错误输出被误判一致；主机侧结果验收存在假绿。
 - [cann/ops-nn #12975](https://gitcode.com/cann/ops-nn/issues/12975)：QBMMIA Golden 以 `x2_scale.dtype` 是否含 e8m0 判断 MX，ACLNN 将 E8M0 升 FP32 后三维 MX scale 会被误判成 HiFloat8 单元素 scale；公共比对工具用 `1 - precision` 计算超差比例，1000 元素恰好 1 个超差且 ptol=0.001 时浮点减法可致误报。属 Golden/比较器口径问题。
 - [cann/ops-math #6260](https://gitcode.com/cann/ops-math/issues/6260)：`experimental/math/is_close` 的 `GetAttrs` 只用 `rtol < 0 || atol < 0` 校验非负，IEEE NaN 使比较恒 false，`rtol/atol=NaN` 时返回 GRAPH_SUCCESS 把非法容差传入核内；参数校验被绕过，不能据此判断 is_close 语义正确。
+
+## IB.15 2026-12-17 批次的监控/诊断工具盲区
+
+- [Ascend/msprobe #766](https://gitcode.com/Ascend/msprobe/issues/766)：eager statistics 默认只自动注册 `_C_ascend` 命名空间的自定义算子，vllm-ascend 的 `vllm_ascend::` / `vllm::` 算子（A5 attention/indexer 等）全部漏采；dump.json 中自定义算子只有 `_C_ascend` 5 类，不能据此判断这些算子未执行或计算正确。属采集覆盖缺口。
+- [Ascend/msprobe #768](https://gitcode.com/Ascend/msprobe/issues/768)：eager L1 statistics `list=[]` 对 uint16/uint64 张量执行 `torch.max` 触发 aclnnMax EZ1001（161002），Tensor API hook 无兜底，未捕获异常使 vllm worker 退出、服务 504；属监控采集自身的致命失败，不能当成模型计算错误。
+- [cann/ge #1124](https://gitcode.com/cann/ge/issues/1124)：多流偏差诊断只要初始化/预热记录带 Stream ID 就把整份文件视为有流号，稳态窗口无一条可用流号仍输出 `parallel_status: NO_STREAM_SPLIT` 而不是 `UNKNOWN_NO_STREAM_ID`；诊断结论不可信。
+- [cann/ge #1125](https://gitcode.com/cann/ge/issues/1125)：重复验证同一份报告时 advisor 复用固定采集目录中的旧 `op_summary.csv`，本轮未导出新 CSV 仍生成 mismatch_diagnoses，解释的是上一轮性能数据；诊断结果与本次验证无对应关系。
