@@ -16,7 +16,7 @@ effect:
   - 输出内容
   - 输出分布
   detail: Falcon-H1-0.5B BF16、SGLang1.0 默认：greedy/temp0/disable_radix_cache 下 prefill step0 0/12 精确匹配、整批 0/21，出现 NaN logprobs；仅关闭 prefill graph 即恢复 100%。
-  visibility: 静默错误
+  visibility: 数值异常
 mitigation:
   detect: 在 CUDA GPU 上以 SGLang 1.0 默认配置加载 Falcon-H1-0.5B（greedy、disable_radix_cache）对比默认 prefill BREAKABLE graph 与 disable_prefill_cuda_graph=True 的逐 token 输出和 logprobs；检查 FalconH1 Mamba2/kernel 的 @eager_on_graph 标记。
   fix: 待定（#58646 open，2026-12-16；建议对 FalconH1 的 Mamba2 层标 @eager_on_graph 或豁免 prefill 图捕获，未见 PR）
@@ -39,3 +39,21 @@ original:
 migration:
   method: scan
   scanned: '2026-12-16'
+  audit:
+    round: daily-audit-2026-12-17
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    corrected:
+      visibility:
+        from: 静默错误
+        to: 数值异常
+    issue_unfixed:
+    - behavior
+    held:
+    - issue_unfixed

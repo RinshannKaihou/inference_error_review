@@ -4,18 +4,18 @@ slug: vllm_ascend_mx_scale_loader_copy_corrupt
 aliases: []
 title: MX scale 权重加载绕过 copy_weight_ 损坏 E8M0
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 量化
     stack: vllm-ascend
     component: MX scale weight_loader
-  behavior: 四处 MX scale loader 仍用 Tensor.copy_/fill_(item)，把 float8_e8m0fnu/float4_e2m1fn_x2 载入 uint8 参数时做数值转换而非保留原始字节，255/256 编码被改。
+  behavior: 四处权重loader绕过copy_weight_，直接用Tensor.copy_/fill_(item)将float8_e8m0fnu/float4_e2m1fn_x2拷入同宽uint8参数，做数值转换而非保留原始位模式。
 effect:
   objects:
   - 模型权重
   - 数值结果
-  detail: 把 float8_e8m0fnu/float4_e2m1fn_x2 checkpoint 拷入同宽 uint8 参数时，CPU/H2D 的 Tensor.copy_ 静默改坏 255/256 个 E8M0 scale 编码，Ascend 上报 561103；影响 4 个 loader。
+  detail: 加载含float8_e8m0fnu/float4_e2m1fn_x2 MX scale的checkpoint，经4个loader拷入同宽uint8参数：CPU/H2D上直接copy_静默损坏256个E8M0编码中255个；Ascend上可能报aclnnInplaceCopy 561103失败。
   visibility: 静默错误
 mitigation:
   detect: 对 float8_e8m0fnu/float4_e2m1fn_x2 的 scale 张量用 4 条 loader 分别加载到 uint8 参数，保存后逐字节比对原始 checkpoint 位模式；CPU/H2D 与 Ascend 路径都要测，确认不触发 aclnnInplaceCopy 561103。
@@ -39,3 +39,16 @@ original:
 migration:
   method: scan
   scanned: '2026-12-16'
+  audit:
+    round: daily-audit-2026-12-17
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    rewritten:
+    - behavior
+    - detail

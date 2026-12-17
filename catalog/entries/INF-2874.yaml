@@ -4,13 +4,13 @@ slug: ascend_dvm_column_assign_dropped
 aliases: []
 title: DVM 选列赋值丢失且归约读旧值
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 编译器
     stack: pytorch
     component: DVM 选列写/别名分析
-  behavior: DVM 编译对 result[:,2]=-1、result[:,0]=x[:,1] 的选列赋值保留初始值或只记录视图修改，后续 result.sum 被提前到写入前，返回旧值。
+  behavior: DVM 编译对临时张量选列赋值保留初始值；即使保留列写，若只记录视图修改，后续归约仍可能被提前到写入之前。
 effect:
   objects:
   - 数值结果
@@ -30,7 +30,9 @@ evidence:
   kind: gitcode_issue
 - url: https://gitcode.com/Ascend/pytorch/merge_requests/51870
   kind: gitcode_pr
-relations: []
+relations:
+- kind: cross
+  target: TRN-1013
 original:
   mechanism: Ascend/pytorch issue 6912（open，2026-12-16；Ascend950DT，CANN 9.2.0，openEuler 24.03，PyTorch 2.13.0，torch_npu 2.13.0，master ff6db44656 Inductor 代码）：对临时张量选列赋值后，DVM 编译结果保留初始值；即使保留列写，如果只记录视图修改，后续归约仍可能被提前到写入之前。最小复现：result=torch.zeros_like(x); result[:,2]=-1.0; result[:,0]=x[:,1]; return result, result.sum(dim=1)，x=arange(96).reshape(32,3)。torch.compile(model, backend=inductor, dynamic=False) 返回全零张量，96 个元素中 64 个错误（期望第 0 列为 x 的第 1 列、第 2 列为 -1、行和反映更新后的值）。配套修复 PR !51870 open（修复选列赋值丢失及归约读取旧值）。
   source: GitCode Ascend/pytorch issue https://gitcode.com/Ascend/pytorch/issues/6912 （open，2026-12-16，含最小复现）；修复 PR https://gitcode.com/Ascend/pytorch/merge_requests/51870 （open）
@@ -40,3 +42,21 @@ original:
 migration:
   method: scan
   scanned: '2026-12-16'
+  updates:
+  - date: '2026-12-17'
+    fields:
+    - relations
+  audit:
+    round: daily-audit-2026-12-17
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    rewritten:
+    - behavior
+    uncertain:
+    - detail

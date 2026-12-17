@@ -4,7 +4,7 @@ slug: alltoallv_grouped_matmul_33_experts_missing_rows
 aliases: []
 title: AlltoAllvGroupedMatMul 33专家漏写gmmY尾4行
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 算子/内核
@@ -28,7 +28,9 @@ remarks: ''
 evidence:
 - url: https://gitcode.com/cann/ops-transformer/issues/9969
   kind: gitcode_issue
-relations: []
+relations:
+- kind: cross
+  target: TRN-1010
 original:
   mechanism: cann/ops-transformer issue 9969（open，2026-12-16；Ascend950DT A5，CANN 9.3.0.P257，2 卡与 4 卡，master 314cf8eb6/8ca6b9f23 及 3cd8302a2 仍相同）：非量化 aclnnAlltoAllvGroupedMatMulV2 在两卡、每卡 33 个专家、permuteOutFlag=true 时，工作区查询、执行和流同步均返回 0，但两张卡的 gmmY 各有最后 4 行（第 128~131 行，对应专家 32）未写入，合计 1024 个元素保留预填值 0x7fc0；额外输出 permuteOut 33,792 个元素全部正确。相同输入仅把 permuteOutFlag 关闭后 gmmY 完全正确；V1 接口同样复现，FP16/BF16、ai_cpu/ccu 通信模式均复现。定位线索：host 专家数校验允许每卡最多 48 个，而设备侧公共常量 MAX_EXPERT_PER_RANK=32，开启重排输出时走通用计算路径，导致专家 32 的 4 行缺失。
   source: GitCode cann/ops-transformer issue https://gitcode.com/cann/ops-transformer/issues/9969 （open，2026-12-16，含双卡复现与日志）
@@ -38,3 +40,17 @@ original:
 migration:
   method: scan
   scanned: '2026-12-16'
+  updates:
+  - date: '2026-12-17'
+    fields:
+    - relations
+  audit:
+    round: daily-audit-2026-12-17
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max

@@ -4,7 +4,7 @@ slug: quant_matmul_v5_a8w4_inplace_x1
 aliases: []
 title: QuantMatmulV5 A8W4-INT 原地改写 x1 输入
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 量化
@@ -39,3 +39,13 @@ original:
 migration:
   method: scan
   scanned: '2026-12-16'
+  audit:
+    round: daily-audit-2026-12-17
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max

@@ -4,7 +4,7 @@ slug: triton_ascend_simd_fma_not_fused
 aliases: []
 title: triton-ascend SIMD 未融合 FMA 两次舍入
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 编译器
@@ -31,6 +31,7 @@ evidence:
 relations:
 - kind: var
   target: INF-0173
+pattern: PAT-INF-0247
 original:
   mechanism: triton-lang/triton-ascend issue 3944（open，2026-12-16）：在 compile_mode=simd（默认 SIMD 路径）下，tl.fma(x,y,z) 与 libdevice.fma/fma_rn/fma_rd/fma_ru/fma_rz 都被算成 round(round(x*y)+z)，先乘后加两次 FP32 舍入，而不是单次舍入的融合乘加；compile_mode=simt_only 返回正确的融合结果。具体输入 x=1+2^-23、y=1-2^-23、z=-1（精确乘积 1-2^-46，精确和 -2^-46=-1.4210854715202004e-14）：simd 下 tl.fma 与 libdevice.fma 均输出 0.0，simt_only 输出 -1.4210854715202004e-14；四个定向舍入变体在 simd 下也全为 0.0。FP16 的 tl.fma 同样受影响（a=1+2^-10、b=1-2^-10、c=-1：simd 0.0，simt -9.5367431640625e-07）；报告者注明 BF16 不受影响。
   source: GitHub triton-lang/triton-ascend issue https://github.com/triton-lang/triton-ascend/issues/3944 （open，2026-12-16，含最小复现与 simd/simt 对照）
@@ -40,3 +41,14 @@ original:
 migration:
   method: scan
   scanned: '2026-12-16'
+  updates:
+  - date: '2026-12-17'
+    fields:
+    - pattern
+  audit:
+    round: daily-audit-2026-12-17
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel: []

@@ -4,7 +4,7 @@ slug: triton_ascend_transpose_index_permutation_dropped
 aliases: []
 title: triton-ascend load/store 转置索引置换丢失
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 编译器
@@ -28,7 +28,9 @@ remarks: ''
 evidence:
 - url: https://github.com/triton-lang/triton-ascend/issues/3951
   kind: github_issue
-relations: []
+relations:
+- kind: cross
+  target: TRN-1016
 original:
   mechanism: triton-lang/triton-ascend issue 3951（closed，2026-12-16）：内存访问的 offset 张量若是 tile 自身布局的置换，triton-to-linalg（TTIR→linalg）把置换当成恒等，导致静默错值。最小复现：B=4，kernel 内 i=arange(B)、j=arange(B)、v=load(x + i[:,None]*B + j[None,:])，随后 tl.store(o_ptr + j[:,None]*B + i[None,:], v) 应得到 x.T；实际输出等于原 x（got == x 为 True），expected 为 [0,4,8,12,1,5,9,13,2,6,10,14,3,7,11,15]。TTIR 中 store 偏移正确（%8 = j*B+i），转换后只余 memref.reinterpret_cast 行主序视图加普通 copy，转置仿射映射消失；3D 置换和多 program 网格同样，transposed tl.load 也受影响，全程无诊断。
   source: GitHub triton-lang/triton-ascend issue https://github.com/triton-lang/triton-ascend/issues/3951 （closed，2026-12-16，含最小复现与 IR 对照）
@@ -38,3 +40,14 @@ original:
 migration:
   method: scan
   scanned: '2026-12-16'
+  updates:
+  - date: '2026-12-17'
+    fields:
+    - relations
+  audit:
+    round: daily-audit-2026-12-17
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel: []

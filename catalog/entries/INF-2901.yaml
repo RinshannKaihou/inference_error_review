@@ -4,13 +4,13 @@ slug: gmm_950_view_stride_padding_affects_result
 aliases: []
 title: GMM 非连续 scale/打包权重读取受填充值影响
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 算子/内核
     stack: cann
     component: GroupedMatmul 系 view
-  behavior: GMM 系 ACLNN 在重建转置视图或解包 INT32 权重时丢失步长/偏移，填充区字节被当成有效数据；Host groupList 读值与转置一致性校验也错，两段常返回 0。
+  behavior: GroupedMatmul 系 ACLNN 在重建转置视图或解包 INT32 权重时可能丢失原始 stride/offset，视图/填充区字节被当成有效数据；Host groupList 合法性校验错报或漏报，转置一致性检查失败却返回 0。
 effect:
   objects:
   - 数值结果
@@ -28,7 +28,9 @@ remarks: ''
 evidence:
 - url: https://gitcode.com/cann/ops-transformer/issues/9983
   kind: gitcode_issue
-relations: []
+relations:
+- kind: cross
+  target: TRN-1011
 original:
   mechanism: cann/ops-transformer issue 9983（open，2026-12-16；Ascend950PR_9589，CANN 9.3.0，ops-transformer master bc1de1b0）：在 950 上，GroupedMatmul 系 ACLNN 接口在重建转置视图或解包 INT32 权重时可能丢失原始 stride/offset，导致相同逻辑输入只因视图外填充值不同就输出变化，且两段接口和流同步返回 0。涉及 GroupedMatmul V4/V5/WeightNz、ActivationWeightNz、ActivationQuantWeightNz、SwiGLU Quant V2/WeightNzV2/WeightNzV3、FinalizeRouting V3/WeightNzV2、QuantGroupedMatmulInplaceAdd。实测：1) GroupedMatmulV5 MX Split-M（E2,M16,K=N128,groupList=[8,16]）只改 weightScale 视图 stride/storage 与首尾块填充（E8M0 127/126/128 等），第二专家应输出 4 实测 0.5/1；2) FinalizeRoutingV3 改 scale 步长/填充后全应 128 实测 96/192；3) Split-K 改 perTokenScale 视图后应 32 却有 1024/2048 元素变 64/128；4) V5 S8S4 改 INT32 weight 填充字（0x2222/0x3333）与步长，行间填充应 4 实测 6/8；5) ActivationQuantWeightNz 的 Host groupList [8,16] 合法视图误报 161002（日志 -1），非法 [8,40] 却返回 0；6) FinalizeRouting 等轴形状转置一致性检查失败却最终返回 0；7) GroupedMatmulAdd 两版 yRef 偏移 32/33 返回 0，合法切片却报 ViewShape overlap。
   source: GitCode cann/ops-transformer issue https://gitcode.com/cann/ops-transformer/issues/9983 （open，2026-12-16，含 7 组视图/填充对照实测）
@@ -38,3 +40,19 @@ original:
 migration:
   method: scan
   scanned: '2026-12-16'
+  updates:
+  - date: '2026-12-17'
+    fields:
+    - relations
+  audit:
+    round: daily-audit-2026-12-17
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    rewritten:
+    - behavior

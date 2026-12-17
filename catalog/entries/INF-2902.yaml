@@ -4,13 +4,13 @@ slug: ring_attention_update_softmax_sum_overflow
 aliases: []
 title: RingAttentionUpdate softmaxSum 溢出致输出归零
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 算子/内核
     stack: cann
     component: aclnnRingAttentionUpdate
-  behavior: 两侧 softmaxSum 同为有限正数 3e38 时和溢成 +Inf，权重冲 0，out_attn 变 0 而非 3；零和/负 inf 边界全 NaN，Host CheckDtypeValid 逻辑或绕过混合 dtype。
+  behavior: 两侧softmaxSum为有限正数3e38时和溢出为+Inf，out_attn输出0.0而非应为3.0（相对误差100%）；sum=0、全掩码或负inf max边界全NaN；Host CheckDtypeValid放过混合dtype。
 effect:
   objects:
   - 数值结果
@@ -28,7 +28,9 @@ remarks: ''
 evidence:
 - url: https://gitcode.com/cann/ops-transformer/issues/9965
   kind: gitcode_issue
-relations: []
+relations:
+- kind: cross
+  target: TRN-1009
 original:
   mechanism: cann/ops-transformer issue 9965（open，2026-12-16；Ascend910B4 arch22，CANN 9.3.0 分支 e4f02e4c，libopapi 直调）：aclnnRingAttentionUpdate 在 910B4 上出现三组问题。(1) 严格正数合法输入：两侧 softmaxMax 相同、prevAttnOut=2、curAttnOut=4、两侧 softmaxSum 同为 2 时输出 3；把两侧 sum 同时换成有限正数 3.0e38（权重仍应为 1:1）后，SBH 与 TND 布局下 out_sum 变为 +Inf、out_attn 由应 3.0 变成 0.0（相对误差 100%），两段接口与流同步返回码 0。(2) 两侧 sum=0 或全掩码/负 inf max 边界：4096/4096 输出全 NaN、out_sum=0 或 NaN（属文档正数前提外的健壮性请求）。(3) 非法混合 dtype：仅 curSoftmaxSum 为 FP16（其余 FP32）时 GetWorkspaceSize 返回 0，第二阶段才报 561000，Host CheckDtypeValid 的逻辑或组合放过。
   source: GitCode cann/ops-transformer issue https://gitcode.com/cann/ops-transformer/issues/9965 （open，2026-12-16，含三组原生复现与输出日志）
@@ -38,3 +40,19 @@ original:
 migration:
   method: scan
   scanned: '2026-12-16'
+  updates:
+  - date: '2026-12-17'
+    fields:
+    - relations
+  audit:
+    round: daily-audit-2026-12-17
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    rewritten:
+    - behavior

@@ -4,7 +4,7 @@ slug: sparse_segment_mean_idx_mul_u32_wrap
 aliases: []
 title: sparse_segment_mean 大索引乘法 uint32 回绕
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 算子/内核
@@ -28,7 +28,9 @@ remarks: ''
 evidence:
 - url: https://gitcode.com/cann/ops-nn/issues/12928
   kind: gitcode_issue
-relations: []
+relations:
+- kind: cross
+  target: TRN-1006
 original:
   mechanism: cann/ops-nn issue 12928（open，2026-12-16；Ascend950DT_9582 dav_3510/arch35，CANN 9.3.0，TTK 3.0.0）：sparse_segment_mean 的 arch35 SIMT 路径在把一维索引换算为 x 线性偏移时先做 32 位乘法：op_kernel/arch35/sparse_segment_mean_simt_base.h:68 的 `int64_t inputIdx = idx * innerSize + threadIdx.x`（同文件 :95/:145 与 sparse_segment_mean_full_load.h:52 同写法），idx 为 int32/uint32、innerSize 为 uint32，乘积按 uint32 求值后再赋给 int64。x=(2097153,2048) fp16、idx=2097152（合法，<dim0）时 2097152*2048=2^32 回绕为 0，实际读 x[0] 而非 x[2097152]；indices 全指向最后一行、segment_ids 全 0，期望 y[0]=x[2097152]≈1.2，实际≈9.99（读到另一行）。kernel 与 geir 通路 precision_status=FAIL（matched_ratio 0.0024，dyn_precision 0.195%/0.244%），无越界、无崩溃。对照 x=(1048577,2048)、idx=1048576 乘积 2^31 时 PASS，证明是 uint32 回绕而非 int32 溢出。
   source: GitCode cann/ops-nn issue https://gitcode.com/cann/ops-nn/issues/12928 （open，2026-12-16，含 CSV 与 kernel/geir 实测）
@@ -38,3 +40,19 @@ original:
 migration:
   method: scan
   scanned: '2026-12-16'
+  updates:
+  - date: '2026-12-17'
+    fields:
+    - relations
+  audit:
+    round: daily-audit-2026-12-17
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    uncertain:
+    - behavior

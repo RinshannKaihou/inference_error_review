@@ -4,7 +4,7 @@ slug: vllm_ascend_wo_a_direct_reload_stale_storage
 aliases: []
 title: DeepSeek-V4 wo_a 直接重载后 ACL 图读旧权重
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 权重/检查点
@@ -15,7 +15,7 @@ effect:
   objects:
   - 模型权重
   - 输出内容
-  detail: 'DeepSeek-V4 BF16 direct reload 下 wo_a 重载后参数存储地址变化，已捕获 FULL_DECODE_ONLY ACL graph 读旧权重；PR #26410 用 replace_parameter 写回原存储，CPU 回归与 5/5 NPU 手动验证通过。'
+  detail: DeepSeek-V4 BF16、VLLM_RELOAD_MODE=direct 热重载且已捕获 FULL_DECODE_ONLY ACL graph、wo_a 2D→3D grouped weight 时，请求正常返回无报错，输出不再反映新 checkpoint，与重启服务结果不同。
   visibility: 静默错误
 mitigation:
   detect: 在 DeepSeek-V4 BF16、FULL_DECODE_ONLY 捕获后以 VLLM_RELOAD_MODE=direct 重载 checkpoint A→B→A，检查 wo_a 参数 storage 地址与通过原三维视图读到的值；对比捕获图解码输出与 eager。
@@ -39,3 +39,15 @@ original:
 migration:
   method: scan
   scanned: '2026-12-16'
+  audit:
+    round: daily-audit-2026-12-17
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    rewritten:
+    - detail

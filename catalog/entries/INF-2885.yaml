@@ -4,13 +4,13 @@ slug: vllm_ascend_pcp_dcp_block_idx_swap
 aliases: []
 title: PCP/DCP 跨节点 KV block_idx 回绕错块
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: KV缓存
     stack: vllm-ascend
     component: block port mapping
-  behavior: 用 pcp_rank*pcp_size 而非 dcp_size 反推 block_idx；pcp_size≠dcp_size 时 block_idx 变负或偏移，下游 remote_block_ids[负数] 静默交换远端 KV 块。
+  behavior: Decode 侧 pcp_size≠dcp_size（常见 d_pcp=2,d_dcp=1）时，反推 block_idx 的 pcp_rank 乘数误用 pcp_size 而非 dcp_size，致 block_idx 负或错位。
 effect:
   objects:
   - KV状态
@@ -41,3 +41,15 @@ original:
 migration:
   method: scan
   scanned: '2026-12-16'
+  audit:
+    round: daily-audit-2026-12-17
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    rewritten:
+    - behavior

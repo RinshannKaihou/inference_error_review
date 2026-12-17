@@ -4,7 +4,7 @@ slug: triton_ascend_gather_rank3_axis2_simd
 aliases: []
 title: triton-ascend tl.gather 高秩轴 2+ SIMD 错值
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 编译器
@@ -14,7 +14,7 @@ cause:
 effect:
   objects:
   - 数值结果
-  detail: 950PR/triton-ascend3.6.0+dev：B=2,M=2,N=8,K=8 identity gather axis2 返回所有 4 行都是 0-7，24/32 错；rank3 轴2/3、rank4 轴2-4、rank5 轴3 失败，simt_only 或降 2D 正常。
+  detail: 显式SIMD选项下，(2,2,8)axis2 identity gather四行均成首行0-7，24/32错；(2,4,8)axis2、(2,2,4,8)axis2/3、(2,2,2,2,4)axis2/3/4失败；rank5随机索引axis0/3随编译顺序有时返回axis0参考值而非axis3。
   visibility: 静默错误
 mitigation:
   detect: 在 Ascend950PR 上用 identity 索引对 rank 2-5 块沿各 axis 做 tl.gather，与 torch.gather 逐元素对照；分别跑默认选项与 compile_mode=simd 显式 tile_mix 选项，并测 simt_only 对照。
@@ -28,7 +28,9 @@ remarks: ''
 evidence:
 - url: https://github.com/triton-lang/triton-ascend/issues/3931
   kind: github_issue
-relations: []
+relations:
+- kind: cross
+  target: TRN-1015
 original:
   mechanism: triton-lang/triton-ascend issue 3931（open，2026-12-16；Ascend950PR_9579，CANN 9.1.0，triton-ascend 3.6.0+dev20261215，torch_npu 2.10.0.post7）：在显式 launch 选项 compile_mode=simd、enable_mixed_cv=True、multibuffer=False、num_stages=1、num_warps=4、tile_mix_cube_loop=2、tile_mix_vector_loop=2 下，rank 3-5 块沿 axis>=2 的 identity tl.gather 静默算错。(2,2,8) 输入沿 axis2 gather 时输出四行全部变成第一行 0-7，24/32 元素错。额外测试：block (2,4,8) axis2、 (2,2,4,8) axis2/3、 (2,2,2,2,4) axis2/3/4 失败；rank5 随机索引且 axis0/3 时甚至随编译顺序有时返回 axis0 参考值而非 axis3。默认 launch 和只设 compile_mode=simd 的部分组合正常；simt_only 或将源与索引 reshape 成 2D 后 axis1 gather 可规避。报告者未定位根因。
   source: GitHub triton-lang/triton-ascend issue https://github.com/triton-lang/triton-ascend/issues/3931 （open，2026-12-16，含最小复现与秩/轴对照表）
@@ -38,3 +40,21 @@ original:
 migration:
   method: scan
   scanned: '2026-12-16'
+  updates:
+  - date: '2026-12-17'
+    fields:
+    - relations
+  audit:
+    round: daily-audit-2026-12-17
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    rewritten:
+    - detail
+    uncertain:
+    - component

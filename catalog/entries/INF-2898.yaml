@@ -4,13 +4,13 @@ slug: ffn_v2_glu_outoffset_u32_wrap
 aliases: []
 title: FFNV2 GLU 大尺寸 outOffset 截断漏写尾行
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 算子/内核
     stack: cann
     component: aclnnFFNV2 GLU
-  behavior: GLU 模式 M*N2>2^32 且按 M 轴多核切分时 ffn_glu.cpp:308 的 uint32_t outOffset 截断回绕，尾行漏写、低行被静默覆盖。
+  behavior: FP16 GLU 路径 M*N2>2^32 且按 M 轴多核切分时，ffn_glu.cpp:308 的 uint32_t outOffset 在乘法/传递中截断回绕。
 effect:
   objects:
   - 数值结果
@@ -38,3 +38,15 @@ original:
 migration:
   method: scan
   scanned: '2026-12-16'
+  audit:
+    round: daily-audit-2026-12-17
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    rewritten:
+    - behavior
