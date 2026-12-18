@@ -4,13 +4,13 @@ slug: cann_foreach_log_subnormal_neg_inf
 aliases: []
 title: aclnnForeachLog 对 FP32/BF16 正次正规数输出 -inf
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 算子/内核
     stack: cann
     component: foreach_log arch35
-  behavior: arch35 ForeachLog/ForeachLogInplace 直接调用未做次正规预归一化的 Reg::Ln<float>（BF16 先 Cast），正次正规输入被清零后取对数得 -inf。
+  behavior: arch35 ForeachLog/ForeachLogInplace 直接调用 Reg::Ln<T>，未对 FP32/BF16 正次正规数做位级预归一化保护。
 effect:
   objects:
   - 数值结果
@@ -33,6 +33,9 @@ evidence:
 relations:
 - kind: var
   target: INF-2786
+- kind: cross
+  target: TRN-1019
+pattern: PAT-INF-0250
 original:
   mechanism: cann/ops-nn 基线 c6b0ce2d（CANN 9.3.0，Ascend950PR_957b，arch35）的 aclnnForeachLog / aclnnForeachLogInplace：op_host 将 ascend950 路由至 arch35，kernel 中 LogOperation::Apply 直接调用 Reg::Ln<T>（FP32 走 UnaryNativeVF，BF16 走 UnaryPromoteVF->Cast<float>->Reg::Ln<float>->CAST_RINT），全链路没有像其他 arch35 算子那样对正次正规数做位级预归一化保护。两个独立 issue 报告：6 个 FP32/BF16 次正规用例全部在输出槽 0 触发 NaN/Inf mismatch；跨 6 份 dump 12557/12557 个正次正规输入输出 -inf（0xFF800000/0xFF80），而 98293/98293 个正规正数输出有限且仅 0~1 ULP；FP16 次正规用例与单核/多核/非对齐尾块路径一致。
   source: https://gitcode.com/cann/ops-nn/issues/13045 https://gitcode.com/cann/ops-nn/issues/13046
@@ -42,3 +45,19 @@ original:
 migration:
   method: scan
   scanned: '2026-12-17'
+  updates:
+  - date: '2026-12-18'
+    fields:
+    - relations
+  - date: '2026-12-18'
+    fields:
+    - pattern
+  audit:
+    round: daily-audit-2026-12-18
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel: []
+    rewritten:
+    - behavior

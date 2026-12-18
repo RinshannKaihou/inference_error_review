@@ -4,13 +4,13 @@ slug: vllm_ascend_worker_pool_pp_rank_stale_tokens
 aliases: []
 title: 非末级 PP rank 跳过 pool 后处理致 embedding 错
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 运行时/执行
     stack: vllm-ascend
     component: NPUWorker.execute_model
-  behavior: 非末级 PP rank 在 isend 后直接返回，未调 pool()，不清理执行态、不推进 num_computed_tokens；chunked prefill 的 pooling 请求沿用旧计数，embedding 静默错。
+  behavior: 非末级PP rank在isend后未调pool()，跳过清理与num_computed_tokens推进；当pooling请求跨多个调度步（chunked prefill）时，其num_computed_tokens保留旧值。
 effect:
   objects:
   - 输出内容
@@ -40,7 +40,7 @@ migration:
   method: scan
   scanned: '2026-12-16'
   audit:
-    round: daily-audit-2026-12-17
+    round: daily-audit-2026-12-18
     base:
     - glm-5.3-flash
     - deepseek-v4.1-flash
@@ -49,11 +49,5 @@ migration:
     - kimi-k3.1-pro
     - glm-5.3
     - qwen3.8-max
-    corrected:
-      subsystem:
-        from: 并行切分
-        to: 运行时/执行
-    issue_unfixed:
+    rewritten:
     - behavior
-    held:
-    - issue_unfixed

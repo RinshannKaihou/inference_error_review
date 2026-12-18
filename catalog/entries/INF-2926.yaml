@@ -4,7 +4,7 @@ slug: cann_tensor_scatter_update_duplicate_race
 aliases: []
 title: TensorScatterUpdate 重复索引并发写竞态且空更新未拷贝
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 算子/内核
@@ -14,7 +14,7 @@ cause:
 effect:
   objects:
   - 数值结果
-  detail: Ascend950PR_957c+CANN9.3.0，x={70000}、indices 全 0、updates={70000} 连续 3 次 y[0]=56939/51464/34674；x={4}、indices=(0,1) 空更新时 y 保持哨兵 -1 而非 [1,2,3,4]，均返回成功。
+  detail: Ascend950PR_957c+CANN9.3.0，x={70000}、indices全0、updates={70000}时连续3次y[0]=56939/51464/34674；x={4}、indices=(0,1)、updates=(0)时跳过x→y拷贝，y保持预置-1，均返回成功。
   visibility: 不可复现
 mitigation:
   detect: 待定
@@ -38,3 +38,15 @@ original:
 migration:
   method: scan
   scanned: '2026-12-17'
+  audit:
+    round: daily-audit-2026-12-18
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    rewritten:
+    - detail

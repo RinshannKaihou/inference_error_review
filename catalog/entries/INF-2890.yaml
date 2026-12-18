@@ -4,13 +4,13 @@ slug: sglang_falconh1_breakable_prefill_graph_corrupt
 aliases: []
 title: FalconH1 Mamba2 被 BREAKABLE 预填充图捕获致全错
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 运行时/执行
     stack: sglang
     component: breakable prefill graph
-  behavior: SGLang 1.0 默认 PREFILL 用 BREAKABLE graph；FalconH1 Mamba2 未标 @eager_on_graph 被捕获，图内状态与 eager 不一致，输出全坏并出 NaN logprob。
+  behavior: FalconH1 Mamba2 层未正确标记 @eager_on_graph，被默认 BREAKABLE prefill 图捕获，图内状态更新与 eager 不一致。
 effect:
   objects:
   - 输出内容
@@ -40,7 +40,7 @@ migration:
   method: scan
   scanned: '2026-12-16'
   audit:
-    round: daily-audit-2026-12-17
+    round: daily-audit-2026-12-18
     base:
     - glm-5.3-flash
     - deepseek-v4.1-flash
@@ -49,11 +49,8 @@ migration:
     - kimi-k3.1-pro
     - glm-5.3
     - qwen3.8-max
-    corrected:
-      visibility:
-        from: 静默错误
-        to: 数值异常
-    issue_unfixed:
+    rewritten:
     - behavior
-    held:
-    - issue_unfixed
+    uncertain:
+    - subsystem
+    - effect

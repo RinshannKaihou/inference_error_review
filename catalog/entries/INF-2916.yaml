@@ -4,13 +4,13 @@ slug: vllm_fp8_reciprocal_scale_subnormal_overflow
 aliases: []
 title: FP8 倒数缩放对次正规 scale 溢出致 NaN/+448
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 量化
     stack: vllm
     component: fp8 common.cuh
-  behavior: fp8_reciprocal_scale 只判断 scale==0；0<|scale|<FLT_MIN 时 1/scale 溢出 ±inf，0 乘 inf 得 NaN（向量路径），标量路径经 fmin/fmax 饱和成 ±448。
+  behavior: fp8_reciprocal_scale 只判断 scale==0；0<|scale|<FLT_MIN 时 1.0f/scale 溢出 ±inf，0*inf=NaN，标量路径经 fminf/fmaxf 静默饱和成 +448.0f。
 effect:
   objects:
   - 数值结果
@@ -40,3 +40,12 @@ original:
 migration:
   method: scan
   scanned: '2026-12-17'
+  audit:
+    round: daily-audit-2026-12-18
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel: []
+    rewritten:
+    - behavior

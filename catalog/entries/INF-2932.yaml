@@ -4,13 +4,13 @@ slug: cann_qkv_rms_norm_rope_cache_corenumk_zero
 aliases: []
 title: QkvRmsNormRopeCache coreNumK=0 漏写 kCache
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
-  - subsystem: KV缓存
+  - subsystem: 算子/内核
     stack: cann
     component: qkv_rms_norm_rope_cache
-  behavior: CalUbTiling 在 coreNumKv_=1 时算得 coreNumK_=0、blockFactorK_/blockDimK_=0；aarch64 上除零返回 0 不抛异常，核函数只启动 Q/V 核，kCache 目标槽位未写入。
+  behavior: CalUbTiling 在 coreNumKv_==NUM_TWO? 分支不成立后算得 coreNumK_=0，致 blockFactorK_/blockDimK_=0；aarch64 sdiv by 0 返回0不抛异常，0核处理K。
 effect:
   objects:
   - KV状态
@@ -38,3 +38,16 @@ original:
 migration:
   method: scan
   scanned: '2026-12-17'
+  audit:
+    round: daily-audit-2026-12-18
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel: []
+    corrected:
+      subsystem:
+        from: KV缓存
+        to: 算子/内核
+    rewritten:
+    - behavior

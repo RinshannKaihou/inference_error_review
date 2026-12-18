@@ -4,7 +4,7 @@ slug: sglang_gigachat3_parser_drop_calls_leak_markup
 aliases: []
 title: GigaChat3 工具解析流式丢调用并泄漏原始标记
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 输出解析
@@ -40,3 +40,15 @@ original:
 migration:
   method: scan
   scanned: '2026-12-17'
+  audit:
+    round: daily-audit-2026-12-18
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    uncertain:
+    - behavior

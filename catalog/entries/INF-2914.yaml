@@ -4,7 +4,7 @@ slug: vllm_flashinfer_ts_qscale_unquantized
 aliases: []
 title: FLASHINFER_TS 非量化 KV 仍乘入 q_scale
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 算子/内核
@@ -13,6 +13,7 @@ cause:
   behavior: FLASHINFER_TS 在 KV cache 非 FP8 且 query 未量化时，仍把层 _q_scale_float 乘进 softmax_scale；query 保持模型 dtype，attention 输出被错误缩放。
 effect:
   objects:
+  - 数值结果
   - 隐状态
   - 输出内容
   detail: MiniMax-M3 DSpark drafter 使用 FLASHINFER_TS 且 kv_cache_dtype=auto、层 q_scale=0.05 时，kernel 收到 0.05 倍的 softmax_scale，而 q 未同步缩放；注意力输出与 logits 静默偏离，接口无警告。
@@ -41,3 +42,14 @@ original:
 migration:
   method: scan
   scanned: '2026-12-17'
+  audit:
+    round: daily-audit-2026-12-18
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel: []
+    corrected:
+      effect:
+        from: 隐状态
+        to: 数值结果

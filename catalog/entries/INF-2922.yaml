@@ -4,13 +4,13 @@ slug: cann_quant_matmul_v5_a8w4_msd_half_overflow
 aliases: []
 title: QuantMatmulV5 A8W4 MSD 大 K half 上溢全 Inf
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 量化
     stack: cann
     component: quant_matmul_v4_msd
-  behavior: A8W4-INT MSD 把 Cube→Vector 中间点积以 half(最大 65504)缓存，K=2048+ 时 7×7×K 超限上溢为 Inf，叠 xScale 与反向尺度后整张量输出 Inf 或大量非有限值。
+  behavior: A8W4-INT MSD 把 Cube→Vector workspace 缓存绑定为 half，K=8192 时中间点积远超 65504 被 half 钳/溢成 Inf，后续乘 xScale/反向尺度放大。
 effect:
   objects:
   - 数值结果
@@ -38,3 +38,12 @@ original:
 migration:
   method: scan
   scanned: '2026-12-17'
+  audit:
+    round: daily-audit-2026-12-18
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel: []
+    rewritten:
+    - behavior

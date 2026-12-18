@@ -4,13 +4,13 @@ slug: flashinfer_cute_dsl_per_token_group_quant_nan_zero
 aliases: []
 title: FlashInfer per_token_group_quant 静默错量化
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 量化
     stack: flashinfer
     component: per_token_group_quant
-  behavior: SM90 CuTe-DSL 内核用非 NaN 传播 max 指令，NaN/Inf 被改写；全零且 eps=0 组因 reciprocal(0)*0 得 NaN 后钳成 -448，组 scale 与量化值静默错误。
+  behavior: SM90 CuTe-DSL 内核组最大归约用非 NaN 传播 max.bf16x2；+Inf 组、全零且 eps=0 组经倒数与乘法产生 NaN，输出钳位 max.f32 将其钳成 -448。
 effect:
   objects:
   - 数值结果
@@ -38,3 +38,12 @@ original:
 migration:
   method: scan
   scanned: '2026-12-17'
+  audit:
+    round: daily-audit-2026-12-18
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel: []
+    rewritten:
+    - behavior

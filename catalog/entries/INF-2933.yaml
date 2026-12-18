@@ -4,7 +4,7 @@ slug: cann_moe_fused_topk_neg_fltmax_sentinel
 aliases: []
 title: MoeFusedTopk 用 -FLT_MAX 作哨兵致错组与越界索引
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: MoE路由
@@ -14,7 +14,7 @@ cause:
 effect:
   objects:
   - 数值结果
-  detail: 910B4+CANN9.3.0，expertNum=8/groupNum=2：有限大负 addNum 返回 indices=[[0,1]]、y=0.2689（应 [[4,5]]、0.8808）；全 -inf 返回越界 [[8,9]]。
+  detail: 910B4+CANN9.3.0，expertNum=8/groupNum=2：较大有限负addNum且组求和溢出为-inf时返回indices=[[0,1]]、weights=[[0.268941,0.268941]]（应[[4,5]]、0.880797）；全-inf时返回越界[[8,9]]。
   visibility: 静默错误
 mitigation:
   detect: 待定
@@ -28,7 +28,9 @@ remarks: ''
 evidence:
 - url: https://gitcode.com/cann/ops-transformer/issues/10074
   kind: gitcode_issue
-relations: []
+relations:
+- kind: cross
+  target: TRN-1038
 original:
   mechanism: cann/ops-transformer 的 aclnnMoeFusedTopk（expertNum=8, groupNum=2, groupTopk=2, topK=2, activateType=0）在 Ascend 910B4、CANN 9.3.0-20261202 上的 910B 核函数 moe_fused_topk_kernel.h 用 NEGATIVE_MIN_VAULE_FP32=0xFF7FFFFF（-FLT_MAX）而非 IEEE -inf 填充 32 元素排序对齐尾槽，而 -FLT_MAX > -inf。故障 A：纯有限 FP32 输入 addNum=[-2e38,-2e38,-2.1e38,-2.1e38,-1.8e38,-1.8e38,-2.2e38,-2.2e38]，GroupReduceSum 对 topN=2 项累加溢出为 -inf < -FLT_MAX，排序时无效填充组索引 2/3 排在有效组 0/1 前，即使 groupTopk==groupNum==2 也把 1.0 写到 topkGroupValue[2..3] 使有效组掩码归零，返回 indices=[[0,1]]、weights=[[0.268941,0.268941]]（应 [[4,5]]、0.880797）；故障 B：addNum=[-inf]*8、topN=1 时填充专家槽 8/9 击败全部有效专家 0..7，返回越界 indices=[[8,9]]（>=expertNum=8），再 Gather 越界读 UB 尾部输出 y=[-inf,-inf]，enableExpertMapping 时还会越界读 mapping 表。对照组小幅有限输入精确正确；arch35 已局部修复但 910B 仍受影响。
   source: https://gitcode.com/cann/ops-transformer/issues/10074
@@ -38,3 +40,19 @@ original:
 migration:
   method: scan
   scanned: '2026-12-17'
+  updates:
+  - date: '2026-12-18'
+    fields:
+    - relations
+  audit:
+    round: daily-audit-2026-12-18
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    rewritten:
+    - detail

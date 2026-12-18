@@ -4,13 +4,13 @@ slug: trtllm_v1_kvcache_manager_preempt_no_reset
 aliases: []
 title: V1 KV管理器抢占重算未重置连接器请求状态
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: KV缓存
     stack: tensorrt-llm
     component: KVCacheManager
-  behavior: V1 free_resources 释放抢占/重算请求时不 reset_request_state/request_finished；连接器残留已释放页 block 增量与 cached_requests，重放跳过加载或用旧偏移。
+  behavior: V1 释放抢占/重算请求资源时未调用 reset_request_state；抢占路径因请求将重放不调用 request_finished。
 effect:
   objects:
   - KV状态
@@ -41,3 +41,15 @@ original:
 migration:
   method: scan
   scanned: '2026-12-17'
+  audit:
+    round: daily-audit-2026-12-18
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    rewritten:
+    - behavior

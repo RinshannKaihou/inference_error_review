@@ -4,13 +4,13 @@ slug: sgl_kernel_npu_update_oe_token_table_ub_overflow_race
 aliases: []
 title: update_oe_token_table 双缓冲越界与竞态致词表静默损坏
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 算子/内核
     stack: sgl-kernel-npu
     component: update_oe_token_table
-  behavior: Host tiling 按 32B/4 对齐得 ubFactor，kernel 按 64/32 元素（字节当元素）对齐，越界读相邻入口槽并覆写 32–96B 相邻输出槽；TQue 只按槽同步，多 tile prefill 静默污染词表。
+  behavior: Host按32B/4对齐得ubFactor，kernel按64/32元素对齐越界读写相邻槽32–96B；TQue仅同槽同步，>=4 tile双缓冲跨槽未同步。
 effect:
   objects:
   - 数值结果
@@ -39,3 +39,12 @@ original:
 migration:
   method: scan
   scanned: '2026-12-17'
+  audit:
+    round: daily-audit-2026-12-18
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel: []
+    rewritten:
+    - behavior

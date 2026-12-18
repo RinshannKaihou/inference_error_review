@@ -4,17 +4,17 @@ slug: vllm_mooncake_pd_different_checkpoint_kv
 aliases: []
 title: Mooncake P/D 静默复用不同检查点 KV
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: KV缓存
     stack: vllm
     component: MooncakeConnector
-  behavior: Mooncake 传输元数据只校验块长度、层与并行布局，不携带模型名、revision、dtype 或兼容性哈希；P/D 服务不同检查点或不同 dtype 时布局检查通过，D 把 P 的 KV 当自己的缓存使用且双方无报错。
+  behavior: Mooncake 元数据仅含布局字段，无模型名、revision、dtype 或兼容性哈希；P/D 加载同架构但不同 checkpoint/revision，或同 checkpoint 不同 dtype 时仍通过校验。
 effect:
   objects:
-  - KV状态
   - 输出内容
+  - KV状态
   detail: Qwen2-0.5B(P) 与 Qwen2.5-0.5B-Instruct(D) 同架构时，D 的 1212/1212 prompt token 来自 external_kv_transfer，回答从正确 'Priya Sharma' 变成乱码；FP16→BF16 输出全 'lock'，日志无错误。
   visibility: 静默错误
 mitigation:
@@ -39,3 +39,19 @@ original:
 migration:
   method: scan
   scanned: '2026-12-17'
+  audit:
+    round: daily-audit-2026-12-18
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    corrected:
+      effect:
+        from: KV状态
+        to: 输出内容
+    rewritten:
+    - behavior

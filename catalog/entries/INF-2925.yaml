@@ -4,7 +4,7 @@ slug: cann_quant_matmul_v4_batch_offset_2_32_wrap
 aliases: []
 title: QuantMatmulV4 3D 批量 K×M=2^32 时错读 Batch0
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 量化
@@ -14,7 +14,7 @@ cause:
 effect:
   objects:
   - 数值结果
-  detail: Ascend 910B4+CANN9.3.0，x1=(2,1048576,4096) INT8（Batch0 全1、Batch1 全2）、x2 全1，返回 0 但 Batch1 首/中/尾采样均为 1.0（预期 2.0，-50%）；M=1024 对照正确。
+  detail: Ascend 910B4+CANN9.3.0，x1=(2,1048576,4096)、x2=(2,4096,16)，单batch K×M=2^32；接口正常返回无告警，Batch1 首/中/尾采样均为1.0（输入Batch1全2，误差-50%）；小尺寸对照完全正确。
   visibility: 静默错误
 mitigation:
   detect: 待定
@@ -38,3 +38,12 @@ original:
 migration:
   method: scan
   scanned: '2026-12-17'
+  audit:
+    round: daily-audit-2026-12-18
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel: []
+    rewritten:
+    - detail
