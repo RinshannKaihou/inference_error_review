@@ -116,3 +116,15 @@
 - [Ascend/mssanitizer !561](https://gitcode.com/Ascend/mssanitizer/merge_requests/561)：310P（M200）上 COUNT 模式 repeat 解析窄化 32 位、M200 未读物理核编号致寄存器槽冲突，造成接近 1 TiB 访问范围/回绕尾地址与大量 32B 异常 record 的工具侧误报；不能据此判断算子真实越界。
 - [cann/ops-nn #13236](https://gitcode.com/cann/ops-nn/issues/13236)：atk 参考实现 `process_cube_math_type` 条件在全 fp32 输入时恒真，把 cubeMathType 重置为 0 并按普通 fp32 matmul 算基准，而 NPU 按用例透传 cubeMathType=1 走 HF32，0.56% 相对误差被判为 NPU 精度缺陷；属精度测试参考配置问题。
 - [vllm-ascend #27087](https://github.com/vllm-project/vllm-ascend/pull/27087)：投机解码接受率指标分母使用总轮次而非各位置 draft 数，不同长度的 draft 会让未触达位置影响汇总（如 2/2 与 2/8 错算）；该 PR 只改 benchmark/nightly 报表，推理路径不变。
+
+
+## IB.17 2026-12-19 批次的监控/参考/测试与构建盲区
+
+- [cann/ops-math #6368](https://gitcode.com/cann/ops-math/issues/6368) 与 [PR !9700](https://gitcode.com/cann/ops-math/merge_requests/9700)：`aclnn_silent_check_v2` 的 `CheckAttrParams` 对 `cThreshL1/cThreshL2/beta1` 用顺序浮点比较（`<=`/`<`/`>`），IEEE NaN 使比较恒 false：NaN 阈值/beta1 与 `+Inf/-Inf` 阈值被静默放行返回 `ACLNN_SUCCESS` 并下发 `l0op::SilentCheckV3`，静默检测可能失效或输出全 NaN。属监控/检测工具自身的参数校验盲区，不能据此判断模型计算正常。
+- [cann/ops-nn #13301](https://gitcode.com/cann/ops-nn/issues/13301) 与 [#13302](https://gitcode.com/cann/ops-nn/issues/13302)：TTK 默认 mix_tolerance/cross_check 触发 Promote 把 FP32 输入升 FP64 后，`add_rms_golden_v2` 等 golden 全程 FP64，绕过算子文档要求的 FP32 溢出/下溢边界语义（残差/分母 Inf→应输出 rstd=0/y=0 或 NaN，golden 给有限值；分母下溢→应输出 Inf，golden 给有限值），造成合法用例误判 FAIL；`rms_norm`/`inplace_add_rms_norm`/`add_rms_norm_cast` golden 还有 XpuRef 参数绑定缺陷。属参考实现口径问题，非算子错值。
+- [cann/ops-transformer !20223](https://gitcode.com/cann/ops-transformer/merge_requests/20223)：`flash_attention_score` 空输入 tiling 函数声明返回 bool 却在 `attention_out/softmax_sum` 判空或 null 时 `return ge::GRAPH_FAILED(0xFFFFFFFF)`，隐式转 true 被当成命中空输入分支、在未设置 tilingKey/tilingData/workspace 时返回 `GRAPH_SUCCESS`；arch35 csv 中 23 条原本缺输出 shape 的用例因此被误标 SUCCESS。属测试资产/校验路径假绿。
+- [Ascend/pytorch #7035](https://gitcode.com/Ascend/pytorch/issues/7035)：版本装饰器按整文件过滤，含未装饰用例的文件被整体跳过仍未执行，测试漏跑；CI 绿灯不能证明所有用例已跑。
+- [cann/runtime #2127](https://gitcode.com/cann/runtime/issues/2127)：compile.sh/ut.sh 优先切 gcc-16，但 lib_cache 选择只认 15./14.，gcc 16 静默链接 ubuntu20 旧缓存，构建产物来源不可信。
+- [cann/runtime #2120](https://gitcode.com/cann/runtime/issues/2120)：msprof op 输出目录权限校验失败时打印 ERROR 但进程退出码 0 且不生成 profile 数据，采集失败被脚本当成成功。
+- [cann/hcomm #1747](https://gitcode.com/cann/hcomm/issues/1747) / [!7931](https://gitcode.com/cann/hcomm/merge_requests/7931) 与 [#1755](https://gitcode.com/cann/hcomm/issues/1755) / [!7943](https://gitcode.com/cann/hcomm/merge_requests/7943)：build.sh `--cb_test_verify` 实际构建调用被注释只 grep 日志、ver_check.sh 在 version.info 缺失时返回 0，两处验证脚本 fail-open 假绿。
+- [vllm-ascend #27087](https://github.com/vllm-project/vllm-ascend/pull/27087) 沿用 R.20/IB.16（接受率分母口径）；[vllm-ascend !27215](https://github.com/vllm-project/vllm-ascend/pull/27215) 注意到 CPU 测试需通过计数 kernel 索引写入来检测行重叠，因同值覆盖会被数值对比隐藏——测试设计参考。
