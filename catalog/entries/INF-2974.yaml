@@ -2,9 +2,9 @@ id: INF-2974
 legacy_ids: []
 slug: vllm_silu_mul_token_quant_fp16_overflow_nan
 aliases: []
-title: silu_mul_token_quant FP16 溢出致整行 NaN
+title: silu_mul_token_quant FP16 溢出致整行损坏
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 量化
@@ -15,7 +15,7 @@ effect:
   objects:
   - 数值结果
   detail: 'FP16 MoE token 行任一 channel |silu(gate)*up|>=65520 时整行量化被毁：amax=+inf，scale=+inf，正常通道除 inf 变 0；无报错；PR #75549 在 cast 前 clamp。'
-  visibility: 静默错误
+  visibility: 数值异常
 mitigation:
   detect: 构造 FP16 gate/up 使 silu(gate)*up>=65520 的单 outlier token 行，检查 per-row FP8 量化 scale 是否 inf、正常通道是否归 0。
   fix: PR https://github.com/vllm-project/vllm/pull/75549 （open，未核实合入/发布；cast 前对激活 clamp 到 FP16 范围）
@@ -38,3 +38,21 @@ original:
 migration:
   method: scan
   scanned: '2026-12-19'
+  audit:
+    round: daily-audit-2026-12-19
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    corrected:
+      visibility:
+        from: 静默错误
+        to: 数值异常
+    rewritten:
+    - title
+    uncertain:
+    - behavior

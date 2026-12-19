@@ -4,7 +4,7 @@ slug: triton_ascend_simd_masked_gather_negated_mask
 aliases: []
 title: SIMD 取反掩码 masked gather 错选页
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 编译器
@@ -28,7 +28,9 @@ remarks: ''
 evidence:
 - url: https://github.com/triton-lang/triton-ascend/issues/3963
   kind: github_issue
-relations: []
+relations:
+- kind: cross
+  target: TRN-1060
 original:
   mechanism: 'triton-lang/triton-ascend issue #3963（Ascend910_9362/A3，compile_mode="simd"）：kernel 中 valid=pos>=0、current=pos>=start，history_a=valid & ~current 与 history_b=valid & (pos < start) 数学等价；第一次 tl.load 从页表读页号用于第二次 tl.load 地址计算时，取反版本会把部分有效位置的页号从 1 选成 0。最小复现 table=[1]、start=[3]、state 两页（页0=-1.0、页1=+1.0），A3 上 history_a 版本 32/512 元素错误（out[1,2,:] 的 32 个 +1.0 全变 -1.0），history_b 0/512；A5 两者 0/512。kernel 编译运行无报错，issue 附 wrong adapterir，定位在 SIMD masked gather 的取反布尔 mask 处理。'
   source: https://github.com/triton-lang/triton-ascend/issues/3963 （open，2026-12-18，含最小 Triton 复现）
@@ -38,3 +40,17 @@ original:
 migration:
   method: scan
   scanned: '2026-12-18'
+  updates:
+  - date: '2026-12-19'
+    fields:
+    - relations
+  audit:
+    round: daily-audit-2026-12-19
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max

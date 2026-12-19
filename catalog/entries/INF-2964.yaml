@@ -7,14 +7,14 @@ kind: 故障
 status: pending_audit
 cause:
   objects:
-  - subsystem: 运行时/执行
+  - subsystem: 算子/内核
     stack: vllm-ascend
     component: attention backend 输出缓冲
   behavior: FlashComm1/SP 把 query padding 到 TP 对齐时，Step5 DSA/FIA/FA/FA3 只写 output[:num_tokens]，new_empty 尾行保留 HBM 旧值（大数/NaN）。
 effect:
   objects:
-  - 隐状态
   - 数值结果
+  - 隐状态
   detail: 'Ascend 950PR vLLM 0.34.0/main：nt=5138→5140 TP4，尾行未初始化并流入 gated_scale→o_proj→sp_reduce_scatter→LayerNorm→MoE；PR #27067 在 5 后端清零 tail，UT 已加，NPU CI 待跑。'
   visibility: 数值异常
 mitigation:
@@ -41,3 +41,21 @@ original:
 migration:
   method: scan
   scanned: '2026-12-18'
+  audit:
+    round: daily-audit-2026-12-19
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel: []
+    corrected:
+      subsystem:
+        from: 运行时/执行
+        to: 算子/内核
+      effect:
+        from: 隐状态
+        to: 数值结果
+    issue_unfixed:
+    - detail
+    held:
+    - issue_unfixed

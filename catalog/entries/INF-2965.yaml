@@ -4,7 +4,7 @@ slug: vllm_ascend_token_combine_inactive_rows_uninitialized
 aliases: []
 title: MC2 token_combine 非活跃行未初始化 NaN
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: MoE路由
@@ -13,8 +13,8 @@ cause:
   behavior: global_bs==0 且传 x_active_mask 时 CANN npu_moe_distribute_combine_v2 跳过 mask=0 行不写，token_combine 直接返回未清零缓冲，非活跃行残留旧 HBM 位型。
 effect:
   objects:
-  - 隐状态
   - 数值结果
+  - 隐状态
   detail: Ascend 950PR DP2×TP2 EP4 MC2 global_bs=0：空闲 DP rank mc2_mask=False 时 routed_out 读出 1.7e38/3.2e38/NaN，流入 shared expert/finalize/后续层；两种 multistream 均复现。
   visibility: 数值异常
 mitigation:
@@ -41,3 +41,14 @@ original:
 migration:
   method: scan
   scanned: '2026-12-18'
+  audit:
+    round: daily-audit-2026-12-19
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel: []
+    corrected:
+      effect:
+        from: 隐状态
+        to: 数值结果

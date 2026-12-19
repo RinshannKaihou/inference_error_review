@@ -4,7 +4,7 @@ slug: sglang_aiter_mla_stale_fp8_kv_scale
 aliases: []
 title: AITER MLA 缓存旧 FP8 KV scale 重载后错值
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 量化
@@ -13,9 +13,9 @@ cause:
   behavior: AITER MLA 把首次 host FP8 KV scale 缓存住；在线 RL 权重重载后 layer.k_scale_float 更新但推理仍读旧缓存值，KV 反量化与注意力放缩使用陈旧 scale。
 effect:
   objects:
-  - KV状态
   - 数值结果
-  detail: Gluon MLA decode/verify（含 DCP/CPRR）：calibrated FP8 KV scales 更新后 stock 保留最初缓存值，输出偏差；图捕获重解析 scale 需 D2H，修复改为直接读 k_scale_float 并在无法解析时报错。
+  - KV状态
+  detail: Gluon MLA decode/verify（含 DCP/CPRR）：FP8 KV scale 在线更新且不重启 worker，仍用旧缓存 scale，输出与新 scale 参考不一致；重启恢复。CUDA Graph 捕获期间若解析 scale 需 device-to-host 读取则报错。
   visibility: 静默错误
 mitigation:
   detect: 在线重载带校准 FP8 KV scale 的权重后，检查 AITER MLA decode/verify 是否使用新 k_scale_float；对比重载前后对同一输入的输出。
@@ -39,3 +39,19 @@ original:
 migration:
   method: scan
   scanned: '2026-12-18'
+  audit:
+    round: daily-audit-2026-12-19
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    corrected:
+      effect:
+        from: KV状态
+        to: 数值结果
+    rewritten:
+    - detail

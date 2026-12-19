@@ -4,7 +4,7 @@ slug: ops_nn_inplace_index_copy_uint8_storage_offset
 aliases: []
 title: InplaceIndexCopy 非零 storage_offset 静默写坏
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 算子/内核
@@ -28,7 +28,9 @@ remarks: ''
 evidence:
 - url: https://gitcode.com/cann/ops-nn/issues/13217
   kind: gitcode_issue
-relations: []
+relations:
+- kind: cross
+  target: TRN-1058
 original:
   mechanism: cann/ops-nn index/index_copy 的 aclnnInplaceIndexCopy 在 Ascend 910B2、CANN 9.3.0.P253、master e63e8f4 实测：CASE_A selfRef=uint8[8] ND_OFFSET（storage_shape=[12], storage_offset=4）、dim=0、index=int64[3]={0,3,6}、source=uint8[3] ND_OFFSET（storage_offset=1）时 rc_gws=0 rc_exec=0 sync=0，但输出 storage 与 view_logical 中未覆盖位置 1/2/4/5/7 为不稳定垃圾值（如 213/252/255），mismatches=5；仅把 storage_offset 改为 0 的 CASE_B 除其余描述符逐字相同，storage_bytes=[200,11,12,201,14,15,202,17,0,0,0,0]，view 与期望完全一致、mismatches=0。说明原地拷贝的偏移换算漏掉了视图 storage_offset。
   source: https://gitcode.com/cann/ops-nn/issues/13217 （open，2026-12-18）
@@ -38,3 +40,14 @@ original:
 migration:
   method: scan
   scanned: '2026-12-18'
+  updates:
+  - date: '2026-12-19'
+    fields:
+    - relations
+  audit:
+    round: daily-audit-2026-12-19
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel: []

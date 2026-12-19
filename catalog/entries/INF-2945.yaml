@@ -4,7 +4,7 @@ slug: ops_math_pow_tensor_scalar_subnormal_base_inf
 aliases: []
 title: PowTensorScalar 次正规底数取负指数溢出
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 算子/内核
@@ -31,6 +31,7 @@ evidence:
 relations:
 - kind: var
   target: INF-2786
+pattern: PAT-INF-0250
 original:
   mechanism: cann/ops-math ops-math/9.3.0 regress_930 精度批（CANN 9.3.0 / Ascend 950 / atk 26.9.8）：aclnnPowTensorScalar 的 case_5/8/9 中 fp32 次正规底数 1e-38 取 exponent=-1，参考/GPU 侧 1e-38^-1 = 1e38 有限（gold min=max=1e38），NPU 报 normal/normal/positive_inf；统计 total=9 success=9 final_pass=6 final_no_pass=3。归因判断为次正规底数被按 0 处理，0^-1 得 +inf，与参考有限值唯一吻合。
   source: https://gitcode.com/cann/ops-math/issues/6357 （open，2026-12-18，ops-math/9.3.0 归档）
@@ -40,3 +41,14 @@ original:
 migration:
   method: scan
   scanned: '2026-12-18'
+  updates:
+  - date: '2026-12-19'
+    fields:
+    - pattern
+  audit:
+    round: daily-audit-2026-12-19
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel: []

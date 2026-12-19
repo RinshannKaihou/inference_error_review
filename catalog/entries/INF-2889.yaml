@@ -39,7 +39,7 @@ migration:
   method: scan
   scanned: '2026-12-16'
   audit:
-    round: daily-audit-2026-12-18
+    round: daily-audit-2026-12-19
     base:
     - glm-5.3-flash
     - deepseek-v4.1-flash

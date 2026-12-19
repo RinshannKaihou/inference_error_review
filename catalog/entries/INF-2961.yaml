@@ -4,7 +4,7 @@ slug: ops_transformer_npu_fusion_attention_sink_ignored
 aliases: []
 title: npu_fusion_attention 训练接口静默忽略 sink
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 算子/内核
@@ -15,7 +15,7 @@ effect:
   objects:
   - 数值结果
   - 输出内容
-  detail: Ascend950PR/CANN9.3.0-beta.2：BNSD/BSND/TND 下 sink=zeros/ones/[1..4] 与 None 的 max_abs_diff=0；FP32 参考 sink=ones mean 0.148486，实际 0.152412，cosine 0.9895。
+  detail: Ascend950PR/CANN9.3.0-beta.2：BNSD/BSND/TND下sink=zeros/ones/[1,2,3,4]与None输出差为0；与FP32参考cosine：ones=0.999987、[1,2,3,4]=0.989489。
   visibility: 静默错误
 mitigation:
   detect: 同输入比较 sink=None 与 sink=ones 的输出最大绝对差；若完全为 0 且参考随 sink 变化即为签名。
@@ -32,6 +32,9 @@ evidence:
 relations:
 - kind: var
   target: INF-0823
+- kind: cross
+  target: TRN-1053
+pattern: PAT-INF-0253
 original:
   mechanism: torch_npu.npu_fusion_attention（训练接口）在 CANN 9.3.0-beta.2 / Ascend 950PR（torch 2.13.0+cpu、torch_npu 2.13.0.post1+dev20261216）上接收合法的 sink 参数后完全不应用：BNSD/BSND/TND 三种 input_layout 下，sink=None、zeros(N)、ones(N)、arange(1,N+1) 四种调用的输出逐元素完全相同，max_abs_out_diff=0，mean_abs_out().mean() 恒为 0.1524115353822708。按文档 sink 应作为每头 softmax 分母的额外 logit（追加 value=0 虚拟 token），FP32 参考输出会随 sink 改变（none≈0.152404、ones≈0.148486、[1,2,3,4]≈0.129371），算子输出与参考的 cosine 在 sink=ones 时 0.999987、sink=[1,2,3,4] 时降到 0.989489。文档称 sink dtype 仅支持 float32，实测传 bf16/fp16 也不报错且输出同样与 None 相同。
   source: https://gitcode.com/cann/ops-transformer/issues/10093 （open，2026-12-18，含最小 Python 复现与 FP32 参考）
@@ -41,3 +44,22 @@ original:
 migration:
   method: scan
   scanned: '2026-12-18'
+  updates:
+  - date: '2026-12-19'
+    fields:
+    - relations
+  - date: '2026-12-19'
+    fields:
+    - pattern
+  audit:
+    round: daily-audit-2026-12-19
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    rewritten:
+    - detail

@@ -4,18 +4,19 @@ slug: vllm_muse_spark_sm90_router_tile_greedy_change
 aliases: []
 title: Muse Spark SM90 router tile 改加法顺序翻贪心
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
-  - subsystem: 算子/内核
+  - subsystem: MoE路由
     stack: vllm
     component: Muse Spark SM90 router
   behavior: SM90 BF16x3 router 每 K tile 提升 FP32 累加；selector 对 160 行选 64-wide、余 32 行选 128-wide K tile，同 8 splits 加法顺序不同，同行 logits 不同。
 effect:
   objects:
+  - 数值结果
   - 输出内容
   detail: 'H200 Muse Spark：复用 128/160 prompt token 时 greedy 答案从 42 变重复 1024 token；6381/8192 router logits 不同，首步已差、step63 选 token 不同；PR #75681 固定 64-wide tile。'
-  visibility: 静默错误
+  visibility: 不可复现
 mitigation:
   detect: H200 上 Muse Spark 跑同一请求分别在冷/前缀缓存命中下比较首步 router logits 与 greedy 输出；构造 160 token 中复用 128 token 即可复现。
   fix: PR https://github.com/vllm-project/vllm/pull/75681 （open，未核实合入/发布；8192 特征/256 专家、8 splits 时保持 K tile 64-wide 并三阶段 pipeline）
@@ -38,3 +39,23 @@ original:
 migration:
   method: scan
   scanned: '2026-12-19'
+  audit:
+    round: daily-audit-2026-12-19
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    corrected:
+      subsystem:
+        from: 算子/内核
+        to: MoE路由
+      effect:
+        from: 输出内容
+        to: 数值结果
+      visibility:
+        from: 静默错误
+        to: 不可复现

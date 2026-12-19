@@ -4,10 +4,10 @@ slug: ops_nn_topk_top_p_sample_v2_a5_missing_sync
 aliases: []
 title: TopKTopPSampleV2 A5 缺同步采样 padding 槽位
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
-  - subsystem: 算子/内核
+  - subsystem: 解码/采样
     stack: cann
     component: TopKTopPSampleV2
   behavior: top_k_top_p_sample_v2.h 的 GetRowMax 末尾缺 MTE3→V 同步，循环边界缺跨迭代同步；A5 不插 loop-carried 同步致 WAR 竞争。
@@ -15,8 +15,8 @@ effect:
   objects:
   - 输出内容
   - 数值结果
-  detail: Ascend950DT/CANN9.3.0-beta.2：B=32,V=151552(有效148907),k=V,p=1.0，16 轮 113/122 个 token_id≥148907 落 padding 槽，logits_top_kp_select 写坏；三 dtype 均现。
-  visibility: 静默错误
+  detail: A5/CANN9.3.0-beta.2：input_is_logits=true、top_k不生效(k>ks_max)、top_p=1.0、V=151552(有效148907)，16轮113/122个token落padding，logits_top_kp_select尾部写坏；三dtype均现。
+  visibility: 不可复现
 mitigation:
   detect: 大词表（V=151552，有效 148907）top_k 不生效/p=1.0 时重复采样，统计 token_id>=有效词表与 logits_top_kp_select padding 是否保持原值。
   fix: PR https://gitcode.com/cann/ops-nn/merge_requests/20761 （未核实合入/发布；issue 称修复后 bad_hits=0、三 dtype 通过）
@@ -41,3 +41,22 @@ original:
 migration:
   method: scan
   scanned: '2026-12-18'
+  audit:
+    round: daily-audit-2026-12-19
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    corrected:
+      subsystem:
+        from: 算子/内核
+        to: 解码/采样
+      visibility:
+        from: 静默错误
+        to: 不可复现
+    rewritten:
+    - detail

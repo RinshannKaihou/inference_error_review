@@ -4,7 +4,7 @@ slug: vllm_ascend_eplb_glm_mtp_redundant_expert_weights
 aliases: []
 title: GLM MTP EPLB 漏载冗余 draft 专家权重
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 权重/检查点
@@ -16,7 +16,7 @@ effect:
   - 模型权重
   - 输出内容
   detail: GLM-5.3 W8A8 INT8 KV TP16 EP EPLB 16 冗余 expert、deepseek_mtp 3 draft：GSM8K 97.35%→97.65%，平均 draft acceptance 64.7%→79.1%，吞吐 +3.2~12.7%。
-  visibility: 质量退化
+  visibility: 性能退化
 mitigation:
   detect: 开 EPLB + redundant draft experts + deepseek_mtp，检查各 rank draft 权重映射是否覆盖本地 replica/远端 primary，并对比 draft acceptance。
   fix: PR https://github.com/vllm-project/vllm-ascend/pull/26918 （open，未核实合入/发布；Ascend worker 传入 draft 自身冗余计数）
@@ -39,3 +39,19 @@ original:
 migration:
   method: scan
   scanned: '2026-12-18'
+  audit:
+    round: daily-audit-2026-12-19
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    corrected:
+      visibility:
+        from: 质量退化
+        to: 性能退化
+    uncertain:
+    - behavior

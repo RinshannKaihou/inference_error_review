@@ -4,7 +4,7 @@ slug: trtllm_connector_manager_reinvoke_meta_corrupt_peer
 aliases: []
 title: KV连接器清理前缀时重复构建元数据覆盖peer请求状态
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: KV缓存
@@ -15,7 +15,7 @@ effect:
   objects:
   - KV状态
   - 输出内容
-  detail: 绑定批次含 peer 请求 A（待加载块 10/待保存块 11）与 B（未启动前缀预留）时，取消 B 后重调 build_connector_meta 会改写 A 的 load/save 状态，A 的 KV 加载或保存丢失/错位，输出静默偏离参考。
+  detail: 绑定批次内请求B接受未启动async前缀预留后，在前缀加载尚未派发时被取消；同批peer请求A的待加载/待保存块元数据被再次构建的连接器元数据改写，worker侧loads/saves与调度器不一致，可能漏前缀加载或重复保存KV块，无异常日志，下游生成输出静默偏离。
   visibility: 静默错误
 mitigation:
   detect: 待定
@@ -40,13 +40,14 @@ migration:
   method: scan
   scanned: '2026-12-17'
   audit:
-    round: daily-audit-2026-12-18
+    round: daily-audit-2026-12-19
     base:
     - glm-5.3-flash
     - deepseek-v4.1-flash
     - qwen3.8-flash
-    panel: []
-    issue_unfixed:
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    rewritten:
     - detail
-    held:
-    - issue_unfixed

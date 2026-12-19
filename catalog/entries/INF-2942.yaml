@@ -4,7 +4,7 @@ slug: op_plugin_mul_scalar_overlap_silent
 aliases: []
 title: mul_.Scalar 内部重叠未校验静默写两次
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 算子/内核
@@ -30,7 +30,9 @@ evidence:
   kind: gitcode_issue
 - url: https://gitcode.com/Ascend/op-plugin/merge_requests/6636
   kind: gitcode_pr
-relations: []
+relations:
+- kind: cross
+  target: TRN-1059
 original:
   mechanism: 'Ascend/op-plugin 问题 #920（A2 910B2，PyTorch 2.14.0+cpu、torch_npu 2.14.0，CANN 9.2.1）：_foreach_mul_.Scalar 传入 base 及其 expanded 视图时，foreach 快路径因 expanded 张量不满足 non_overlapping_and_dense 退回 slow path，逐项调用 t.mul_(scalar)。torch_npu op_api::mul_(Tensor&, const Scalar&)（MulKernelNpuOpApi.cpp）直接调用 DO_COMPATIBILITY(aclnnInplaceMuls) 与 EXEC_NPU_CMD(aclnnInplaceMuls)，未执行内部重叠检查；同文件 mul_.Tensor 重载会调用 check_memory，CPU/CUDA 的 mul_out 也经 TensorIterator compute_mem_overlaps 拒绝 stride-0 写目标。因此 base.expand(2,7,19).mul_(2.0) 在 NPU 返回成功且共享底层数据被乘两次，base[0,0]=1 变 4.0。修复 PR !6636 在 op_api::mul_ 标量重载补 at::assert_no_internal_overlap。'
   source: https://gitcode.com/Ascend/op-plugin/issues/920 （closed，2026-12-18）；修复 PR https://gitcode.com/Ascend/op-plugin/merge_requests/6636 （merged，2026-12-18，发布未核实）
@@ -40,3 +42,14 @@ original:
 migration:
   method: scan
   scanned: '2026-12-18'
+  updates:
+  - date: '2026-12-19'
+    fields:
+    - relations
+  audit:
+    round: daily-audit-2026-12-19
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel: []

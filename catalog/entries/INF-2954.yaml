@@ -4,7 +4,7 @@ slug: ops_transformer_apply_rotary_pos_emb_tail_uninit
 aliases: []
 title: ApplyRotaryPosEmb 5162A interleave 尾块随机错
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 算子/内核
@@ -15,7 +15,7 @@ effect:
   objects:
   - 数值结果
   detail: Ascend 5162A：interleave 模式下尾块长度不足一个向量寄存器的 shape 输出随机错误，TTK 精度 Pass Ratio 84%；修复 PR !20147 在 5162 清零 vregLatterIn，其它 arch 不变。
-  visibility: 静默错误
+  visibility: 不可复现
 mitigation:
   detect: 在 Ascend 5162A 上用 interleave 模式跑尾块长度小于 1 个向量寄存器的 shape，对照参考值并重复执行检查随机性。
   fix: PR https://gitcode.com/cann/ops-transformer/merge_requests/20147 （merged，2026-12-18；5162A 精度验证待补充，发布未核实）
@@ -30,7 +30,9 @@ evidence:
   kind: gitcode_issue
 - url: https://gitcode.com/cann/ops-transformer/merge_requests/20147
   kind: gitcode_pr
-relations: []
+relations:
+- kind: cross
+  target: TRN-1054
 original:
   mechanism: cann/ops-transformer posembedding/apply_rotary_pos_emb/op_kernel/arch35/apply_rotary_pos_emb_common.h 的 InterleaveModeVF 路径在 Ascend 5162A 上处理尾块长度小于一个向量寄存器（tailOneVL 分支）时，仅对 vregFormerIn 做带 pregTail 掩码的加载，vregLatterIn 没有任何加载操作、内容为未初始化随机值；随后 Reg::DeInterleave<float>/Reg::Interleave<float> 是整寄存器操作、不接收 mask，未初始化 lane 经交织重排混入有效位置，导致尾块输出随机错误。5162A TTK 精度测试 Pass Ratio 84%。修复 PR !20147 在 Reg::DeInterleave 前对 __NPU_ARCH__==5162 执行 Reg::Duplicate(vregLatterIn, 0.0f)，其它 arch 不变。
   source: https://gitcode.com/cann/ops-transformer/issues/10089 （closed，2026-12-18）；修复 PR https://gitcode.com/cann/ops-transformer/merge_requests/20147 （merged，2026-12-18）
@@ -40,3 +42,23 @@ original:
 migration:
   method: scan
   scanned: '2026-12-18'
+  updates:
+  - date: '2026-12-19'
+    fields:
+    - relations
+  audit:
+    round: daily-audit-2026-12-19
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    corrected:
+      visibility:
+        from: 静默错误
+        to: 不可复现
+    uncertain:
+    - subsystem

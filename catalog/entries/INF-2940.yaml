@@ -4,13 +4,13 @@ slug: vllm_ascend_kernel_32bit_offset_overflow_large_prefill
 aliases: []
 title: vllm-ascend 多内核 32 位偏移在 20 万+ token 静默回绕
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 算子/内核
     stack: vllm-ascend
     component: Ascend kernel offsets
-  behavior: 多个 Ascend Triton/AscendC kernel 用 int32/uint32 算 program_id×stride 或元素偏移，批量 token 超 ~209K 或状态偏移超 2^32 即回绕，读写错页，输出静默损坏。
+  behavior: 多个 Ascend Triton/AscendC kernel 用 32 位整型计算元素/状态偏移，批量 token 超约 209K 或 uint32 偏移超 2^32 时回绕。
 effect:
   objects:
   - 数值结果
@@ -40,7 +40,7 @@ migration:
   method: scan
   scanned: '2026-12-17'
   audit:
-    round: daily-audit-2026-12-18
+    round: daily-audit-2026-12-19
     base:
     - glm-5.3-flash
     - deepseek-v4.1-flash
@@ -49,7 +49,8 @@ migration:
     - kimi-k3.1-pro
     - glm-5.3
     - qwen3.8-max
-    issue_unfixed:
+    rewritten:
     - behavior
-    held:
-    - issue_unfixed
+    uncertain:
+    - effect
+    - visibility

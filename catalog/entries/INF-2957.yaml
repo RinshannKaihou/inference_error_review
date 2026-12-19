@@ -4,7 +4,7 @@ slug: vllm_ascend_a3_alltoallv_unpermute_bf16_routing_weights
 aliases: []
 title: A3 AllToAllV 路由权重被舍入 BF16
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: MoE路由
@@ -16,7 +16,7 @@ effect:
   - 数值结果
   - 输出内容
   detail: A3 Qwen4-35B-A3B W4A8 TP2 EP MTP3 探针：BF16 权重 83,656/262,144 元素偏离 FP64 参考、RMS 7.64e-5；FP32 权重 11/262,144、RMS 4.92e-7；与 MC2 对比 63,802/196,608 不同→0。
-  visibility: 静默错误
+  visibility: 不可复现
 mitigation:
   detect: 固定 expert 输出，对比 npu_moe_token_unpermute 使用原始 FP32 权重与 BF16 舍入权重的输出差异；再对比 batch 切换通信方式时 greedy token 是否漂移。
   fix: PR https://github.com/vllm-project/vllm-ascend/pull/26969 （open，未核实合入/发布；A3 边界保留 FP32 routing weights，expert 输出/返回/最终输出仍 BF16）
@@ -39,3 +39,19 @@ original:
 migration:
   method: scan
   scanned: '2026-12-18'
+  audit:
+    round: daily-audit-2026-12-19
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    corrected:
+      visibility:
+        from: 静默错误
+        to: 不可复现
+    uncertain:
+    - subsystem
