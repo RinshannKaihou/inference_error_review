@@ -48,6 +48,7 @@ original:
   discovery: 2026-07-29 每日扫描（daily_scan_2026-07-29.md），标注为新签名候选。
   notes:
   - '2026-12-16 回访：github.com/triton-lang/triton/issues/11047 当前 closed/completed（updated 2026-07-28，4 评论）；评论指向修复尝试但 PR #9497 实为 Revert（merged 2026-02-18，称集成后性能回归），修复未证实落地或发布。'
+  - '2026-12-18 回访：来源 triton #11047 closed（2026-07-28），无新根因/修复证据，维持。'
 migration:
   extractor: opus v1.1
   method: extract
@@ -61,4 +62,7 @@ migration:
     fields:
     - evidence
     - mitigation.fix
+    - original.notes
+  - date: '2026-12-18'
+    fields:
     - original.notes

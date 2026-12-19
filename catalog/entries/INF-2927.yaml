@@ -31,6 +31,8 @@ evidence:
   kind: gitcode_issue
 - url: https://gitcode.com/cann/ops-nn/merge_requests/20738
   kind: gitcode_pr
+- url: https://gitcode.com/cann/ops-nn/merge_requests/20813
+  kind: gitcode_pr
 relations:
 - kind: cross
   target: TRN-1027
@@ -40,6 +42,8 @@ original:
   behavior: 在 Ascend 950 上用 CANN 9.3.0 运行 BatchNorm/BatchNormV3/GroupNormV2/AddLayerNorm/InplaceAddLayerNorm：当最后一维长度落在特定尾块对齐边界（例如 BatchNormV3 FP16 [1,64,1,38592]，或 GroupNormV2 [1,32,46688]、AddLayerNorm FP32 [8,17728]）时，算子返回成功、无 NaN 报错，但归一化后的输出与参考大幅偏离（输出相对 RMS 0.86~0.94，rstd 也偏差 0.92）；把末维加/减 1 后同一套参数又恢复正常。下游网络整体质量静默劣化。
   trigger_surface: Ascend950PR_9589/arch35，CANN 9.3.0，BatchNorm/BatchNormV3/GroupNormV2/AddLayerNorm/InplaceAddLayerNorm，Welford 尾块边界
   discovery: 2026-12-17 每日扫描
+  notes:
+  - '2026-12-18 补证：PR !20813 merged 修复 group_norm/group_norm_silu arch35 Welford finalize 尾块边界（<= 改 <）导致的 mean/rstd 错误（#13065 跟踪项）；原 issue #13141 与 PR !20738 于 2026-12-18 分别 closed/merged。'
 migration:
   method: scan
   scanned: '2026-12-17'
@@ -47,6 +51,10 @@ migration:
   - date: '2026-12-18'
     fields:
     - relations
+  - date: '2026-12-18'
+    fields:
+    - evidence
+    - original.notes
   audit:
     round: daily-audit-2026-12-18
     base:

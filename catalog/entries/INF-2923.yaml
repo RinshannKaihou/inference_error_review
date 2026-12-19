@@ -28,6 +28,8 @@ remarks: ''
 evidence:
 - url: https://gitcode.com/cann/ops-nn/issues/13059
   kind: gitcode_issue
+- url: https://gitcode.com/cann/ops-nn/issues/13253
+  kind: gitcode_issue
 relations:
 - kind: var
   target: INF-2310
@@ -40,6 +42,8 @@ original:
   behavior: 在 Atlas A2（Ascend 910B3，CANN 9.3.0）上调用 aclnnThreshold 处理 int32 输入：当输入/阈值绝对值超过 2^24（例如 self={16777215,16777216,16777217,16777218,16777219}，threshold=16777216，value=-3），接口返回成功且无警告，输出却是 {-3,-3,-3,16777218,16777220}，本应原样保留的 16777217 被替换成 -3、16777219 被改成 16777220；小整数用例完全正确。
   trigger_surface: Atlas A2 910B3，CANN 9.3.0.P253，aclnnThreshold INT32，|x|>2^24
   discovery: 2026-12-17 每日扫描
+  notes:
+  - 2026-12-18 补证：原地版 aclnnInplaceThreshold 同机制，A2 910B2 int32>2^24 输出 {-3,-3,-3,16777218,16777220} 并原地改写透传值（#13253）。
 migration:
   method: scan
   scanned: '2026-12-17'
@@ -50,6 +54,10 @@ migration:
   - date: '2026-12-18'
     fields:
     - pattern
+  - date: '2026-12-18'
+    fields:
+    - evidence
+    - original.notes
   audit:
     round: daily-audit-2026-12-18
     base:

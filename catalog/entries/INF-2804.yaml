@@ -39,6 +39,7 @@ original:
   discovery: 2026-12-13 每日扫描
   notes:
   - '2026-12-16 同算子行切分对偶族 #13005（310P，blockAxis==0，dim1<32）：MoveOutY fast 守卫仍放行窄行块，atk [7,16] 第5/7行整行错、[16,8] 失败，dim1=2/4/8 尾行越界写 24~30B；修复方向为三处协同，未合入。'
+  - '2026-12-18 回访：来源 issue #13005 closed（updated 2026-12-18T09:49Z）；未见修复 PR/发布证据。'
 migration:
   method: scan
   scanned: '2026-12-13'
@@ -56,4 +57,7 @@ migration:
   - date: '2026-12-16'
     fields:
     - evidence
+    - original.notes
+  - date: '2026-12-18'
+    fields:
     - original.notes

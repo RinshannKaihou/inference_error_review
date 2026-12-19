@@ -36,6 +36,8 @@ original:
   behavior: 在 vllm-ascend 上用 DeepSeek-V4 BF16 并开启 decode ACL/CUDA graph，再以 direct 模式在线重载权重（例如权重更新/热切换）时，wo_a 参数被搬到新的显存地址，而之前捕获的执行图仍在读老地址，解码继续使用旧权重；请求能正常返回、无报错，但输出不再反映新 checkpoint，和重新启动的服务结果不同。
   trigger_surface: vllm-ascend DeepSeek-V4 BF16 + VLLM_RELOAD_MODE=direct 热重载 + 已捕获 FULL_DECODE_ONLY ACL graph + wo_a 2D→3D grouped weight
   discovery: 2026-12-16 每日扫描
+  notes:
+  - '2026-12-18 回访：来源 PR #26410 closed（2026-12-18T03:44Z，非 merged）；未见发布证据。'
 migration:
   method: scan
   scanned: '2026-12-16'
@@ -51,3 +53,7 @@ migration:
     - qwen3.8-max
     rewritten:
     - detail
+  updates:
+  - date: '2026-12-18'
+    fields:
+    - original.notes

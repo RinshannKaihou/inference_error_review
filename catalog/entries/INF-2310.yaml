@@ -30,6 +30,8 @@ evidence:
   kind: gitcode_issue
 - url: https://gitcode.com/cann/ops-math/merge_requests/6909
   kind: gitcode_pr
+- url: https://gitcode.com/cann/ops-math/issues/6354
+  kind: gitcode_issue
 relations: []
 pattern: PAT-INF-0249
 original:
@@ -40,6 +42,8 @@ original:
   signature: isclose(16777217,16777216,rtol=0,atol=0)=True；阈值恰为 fp32 尾数 24 位边界。
   repro: issue 附自包含 repro.cpp（CASE-1..4 实测 out=1）。
   discovery: 2026-10-30 每日扫描
+  notes:
+  - '2026-12-18 补证：ops-math #6354 复测同机制并新增 fp32 ±3.3e38 时 |a-b| 与 rtol*|b| 同溢出 inf 判等（34/38 失败：30 例大整数 + 4 例溢出）；接口返回 0，静默错值。'
 migration:
   method: scan
   scanned: '2026-10-30'
@@ -59,3 +63,7 @@ migration:
   - date: '2026-12-18'
     fields:
     - pattern
+  - date: '2026-12-18'
+    fields:
+    - evidence
+    - original.notes

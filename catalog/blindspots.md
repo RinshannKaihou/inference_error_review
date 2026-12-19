@@ -109,3 +109,10 @@
 - [Ascend/msprobe #768](https://gitcode.com/Ascend/msprobe/issues/768)：eager L1 statistics `list=[]` 对 uint16/uint64 张量执行 `torch.max` 触发 aclnnMax EZ1001（161002），Tensor API hook 无兜底，未捕获异常使 vllm worker 退出、服务 504；属监控采集自身的致命失败，不能当成模型计算错误。
 - [cann/ge #1124](https://gitcode.com/cann/ge/issues/1124)：多流偏差诊断只要初始化/预热记录带 Stream ID 就把整份文件视为有流号，稳态窗口无一条可用流号仍输出 `parallel_status: NO_STREAM_SPLIT` 而不是 `UNKNOWN_NO_STREAM_ID`；诊断结论不可信。
 - [cann/ge #1125](https://gitcode.com/cann/ge/issues/1125)：重复验证同一份报告时 advisor 复用固定采集目录中的旧 `op_summary.csv`，本轮未导出新 CSV 仍生成 mismatch_diagnoses，解释的是上一轮性能数据；诊断结果与本次验证无对应关系。
+
+## IB.16 2026-12-18 批次的监控/参考/评测盲区
+
+- [Ascend/msprobe #769](https://gitcode.com/Ascend/msprobe/issues/769)：配置热更新签名只看 `(st_mtime_ns, st_size)`，在 FAT/exFAT 或秒级 SMB/NFS/overlay 上等长改写且同一时间窗时签名不变，配置热更新被静默跳过且无日志；默认 config.json 缺失时裸 FileCheckException 无路径信息。
+- [Ascend/mssanitizer !561](https://gitcode.com/Ascend/mssanitizer/merge_requests/561)：310P（M200）上 COUNT 模式 repeat 解析窄化 32 位、M200 未读物理核编号致寄存器槽冲突，造成接近 1 TiB 访问范围/回绕尾地址与大量 32B 异常 record 的工具侧误报；不能据此判断算子真实越界。
+- [cann/ops-nn #13236](https://gitcode.com/cann/ops-nn/issues/13236)：atk 参考实现 `process_cube_math_type` 条件在全 fp32 输入时恒真，把 cubeMathType 重置为 0 并按普通 fp32 matmul 算基准，而 NPU 按用例透传 cubeMathType=1 走 HF32，0.56% 相对误差被判为 NPU 精度缺陷；属精度测试参考配置问题。
+- [vllm-ascend #27087](https://github.com/vllm-project/vllm-ascend/pull/27087)：投机解码接受率指标分母使用总轮次而非各位置 draft 数，不同长度的 draft 会让未触达位置影响汇总（如 2/2 与 2/8 错算）；该 PR 只改 benchmark/nightly 报表，推理路径不变。

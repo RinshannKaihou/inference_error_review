@@ -35,6 +35,8 @@ original:
   behavior: 在 Ascend 950PR（CANN 9.3.0）上使用 tensor_scatter_update：当 indices 含大量重复目标且 updates 数量超过 65536（如 70000 个全指向行 0）时，算子返回成功，但同一输入多次运行输出不同（y[0] 在 34674~56939 间变化），部分更新丢失；当 indices/updates 为空而 x 非空时，输出保持预置的旧值/未初始化内容而不是 x 的拷贝。调用方看到成功返回却拿到不确定或被污染的结果。
   trigger_surface: Ascend950PR_957c（dav_3510，56 AIV），CANN 9.3.0，tensor_scatter_update AICPU，重复索引/空更新
   discovery: 2026-12-17 每日扫描
+  notes:
+  - '2026-12-18 回访：来源 issue #13106 closed（2026-12-18T01:42Z）；未见修复 PR。'
 migration:
   method: scan
   scanned: '2026-12-17'
@@ -50,3 +52,7 @@ migration:
     - qwen3.8-max
     rewritten:
     - detail
+  updates:
+  - date: '2026-12-18'
+    fields:
+    - original.notes
