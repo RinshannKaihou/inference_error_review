@@ -3,29 +3,29 @@
 > 本文件由 `python3 tools/catalog_tool.py build` 从 `catalog/entries/*.yaml` 生成，**不要手改**。
 > 字段说明见 `catalog/SCHEMA.md`，受控词表见 `catalog/vocab.yaml`。
 
-共 3014 条；状态：active 2937、merged 15、pending_audit 2、retired 60
+共 3055 条；状态：active 2937、merged 15、pending_audit 43、retired 60
 
 | 原因子系统 | 条数 |
 |---|---|
 | 硬件 | 23 |
-| 算子/内核 | 1001 |
-| 编译器 | 227 |
-| 运行时/执行 | 151 |
+| 算子/内核 | 1011 |
+| 编译器 | 229 |
+| 运行时/执行 | 153 |
 | 集合通信 | 55 |
-| 并行切分 | 34 |
-| KV缓存 | 435 |
-| 调度/服务 | 106 |
-| 输出解析 | 77 |
-| 解码/采样 | 176 |
-| 量化 | 304 |
+| 并行切分 | 36 |
+| KV缓存 | 439 |
+| 调度/服务 | 107 |
+| 输出解析 | 81 |
+| 解码/采样 | 180 |
+| 量化 | 310 |
 | 位置编码 | 56 |
 | 分词/模板 | 38 |
-| 模型定义 | 57 |
-| 权重/检查点 | 62 |
+| 模型定义 | 58 |
+| 权重/检查点 | 64 |
 | 数据管线 | 5 |
 | 优化器 | 4 |
 | 损失计算 | 3 |
-| MoE路由 | 60 |
+| MoE路由 | 63 |
 | 重计算/卸载 | 8 |
 | RL训练回路 | 1 |
 | 观测/评测 | 73 |
@@ -11573,6 +11573,118 @@
 - **来源**：https://github.com/tenstorrent/tt-metal/issues/70565
 - **关联**：var:INF-0122
 
+### INF-3015 `ops_math_log_add_exp_missing_barriers` log_add_exp 缺同步屏障与空闲核防护
+
+`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-20
+
+- **原因对象**：算子/内核 / cann / log_add_exp kernel/tiling
+- **原因行为**：通用标量广播与 FP32 inf+nan 修正缺 S→V/V→S/S→MTE3 屏障，向量依赖链缺 PIPE_V 屏障，空闲核 blockLength 为负，tiling 未拦 rank>8、非正维与 int64 溢出。
+- **影响对象**：数值结果；输出内容（静默错误）
+- **影响详情**：CANN ops-math log_add_exp 在 FP32 inf+nan、通用标量广播、空闲核或多 tile 时可静默返回错值/NaN；rank>8 越界读 strides，空张量 tiling 除零，均无报错。
+- **改进措施**：检测 构造 FP32 inf+nan、标量广播、空闲核、多 tile 与 rank>8/空维输入，与 torch 逐元素比对并开启 racecheck。；修复 PR https://gitcode.com/cann/ops-math/merge_requests/9731 （open，补屏障、空闲核防护与 tiling 校验；未核实合入/发布）
+- **来源**：https://gitcode.com/cann/ops-math/issues/6384；https://gitcode.com/cann/ops-math/merge_requests/9731
+
+### INF-3016 `vllm_ascend_batch_invariant_addmm_beta0_nan` batch-invariant addmm beta=0 传播 NaN
+
+`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-20
+
+- **原因对象**：算子/内核 / vllm-ascend / addmm_batch_invariant
+- **原因行为**：通用路径无条件计算 output*alpha + input_*beta，beta=0 仍读 input_，IEEE NaN/±Inf*0 变 NaN；1D 广播 bias 长度未校验直接转发 matmul_persistent。
+- **影响对象**：数值结果；输出分布；输出内容（数值异常）
+- **影响详情**：VLLM_BATCH_INVARIANT=1 下 aten::addmm 的 beta=0 调用只要 input_ 含 NaN/±Inf 或未初始化，整张有限矩阵乘输出被 NaN 污染；shape (1,) bias 还会触发 Bias dimension mismatch。
+- **改进措施**：检测 在 batch-invariant 模式下用含 NaN/+Inf/-Inf 的 input_ 与 beta=0 调用 torch.addmm，并与 PyTorch 参考比较；同时测 shape (1,) 1D bias 广播。；修复 PR https://github.com/vllm-project/vllm-ascend/pull/27277 （open，beta=0 短路并门控 fused bias；未核实合入/发布）
+- **来源**：https://github.com/vllm-project/vllm-ascend/issues/27274；https://github.com/vllm-project/vllm-ascend/pull/27277
+
+### INF-3022 `flashinfer_hopper_fa3_ragged_v_tail_nan` Hopper FA3 ragged V 尾行跨请求 NaN 污染
+
+`故障` · `pending_audit` · `documented` · `var` · 发现 2026-12-20
+
+- **原因对象**：算子/内核 / flashinfer / Hopper FA3 ragged prefill
+- **原因行为**：TMA 整块加载最后 KV tile，kv_len 之后的 V 行残留下一 packed 请求的数据；mask 把 softmax 权重置 0，但 0*NaN/Inf 仍为 NaN 进入 P@V。
+- **影响对象**：数值结果；跨请求/跨样本数据；输出内容（数值异常）
+- **影响详情**：FlashInfer Hopper FA3 ragged prefill 中，若下一个 packed 请求的 V 含非有限值，前一个请求全部输出元素变 NaN（17/17 复现用例），无报错；单请求或 paged 路径不受影响。
+- **改进措施**：检测 Hopper 上用 FlashInfer FA3 ragged prefill 打包两个请求，让后一请求 V 含 NaN/Inf，检查前一请求输出是否全 NaN；覆盖单请求与 paged 对照。；修复 PR https://github.com/flashinfer-ai/flashinfer/pull/11130 （open，清零 final sV tile 的 tail rows；未核实合入/发布）
+- **来源**：https://github.com/flashinfer-ai/flashinfer/pull/11130
+- **关联**：var:INF-1323
+
+### INF-3024 `alltoall_matmul_noncontiguous_output_silent_wrong` AlltoAllMatmul 非连续输出静默错写
+
+`故障` · `pending_audit` · `documented` · `var` · 发现 2026-12-20
+
+- **原因对象**：算子/内核 / cann / AlltoAllMatmul op_api
+- **原因行为**：950/960 系非量化族输出连续性校验被架构门控跳过，量化族全架构零校验；kernel 只持 GM 基址按连续行主序回写非连续 output/alltoAllOut 视图。
+- **影响对象**：数值结果；输出内容（静默错误）
+- **影响详情**：Ascend 950PR/950DT/960PR 传入隔列/转置等非连续 output 或 alltoAllOut 视图，两段接口均返回 0，视图后半段未写、前半段错位，结果静默错误；A2/A3 已返回 161002。
+- **改进措施**：检测 在 950 平台构造非连续 output/alltoAllOut 视图（隔列切片）调用 aclnnAlltoAllMatmul(V2)/AlltoAllQuantMatmul(V2)，检查首段返回码与视图内容。；修复 PR https://gitcode.com/cann/ops-transformer/merge_requests/20227 （open，David 分支补连续性校验并返回 161002；未核实合入/发布）
+- **来源**：https://gitcode.com/cann/ops-transformer/issues/10127；https://gitcode.com/cann/ops-transformer/merge_requests/20227
+- **关联**：var:INF-2521
+
+### INF-3025 `vllm_ascend_batch_invariant_matmul_broadcast_drop` batch-invariant matmul 丢弃广播批次
+
+`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-20
+
+- **原因对象**：算子/内核 / vllm-ascend / batch_invariant matmul
+- **原因行为**：3D×3D 直接委托 bmm 且按 a.shape[0] 循环索引 b[i]，4D×4D 只按 a 的 batch/heads 重塑两操作数，未计算广播后批次；bmm 不校验 batch 相等与空批。
+- **影响对象**：数值结果；输出内容（静默错误）
+- **影响详情**：(1,M,K)@(B,K,N) 只算 batch 0 返回 (1,M,N) 静默丢弃其余批次；(B,M,K)@(1,K,N) 抛 IndexError；4D (2,1,M,K)@(1,2,K,N) 错配切片返回 (2,1,M,N)；空批 stack 失败。
+- **改进措施**：检测 在 batch-invariant 模式下测 3D/4D 广播 matmul 与 bmm：检查输出 shape 和每个 batch 内容，覆盖 (1,M,K)@(B,K,N)、(B,M,K)@(1,K,N)、(2,1,M,K)@(1,2,K,N) 与空批。；修复 PR https://github.com/vllm-project/vllm-ascend/pull/27276 （open，按 torch.broadcast_shapes 展开并补 bmm 校验；未核实合入/发布）
+- **来源**：https://github.com/vllm-project/vllm-ascend/issues/27272；https://github.com/vllm-project/vllm-ascend/pull/27276
+
+### INF-3029 `sglang_triton_dcp_prefix_extend_kv_head_shrink` Triton DCP 前缀扩展只读部分 KV 头
+
+`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-20
+
+- **原因对象**：算子/内核 / sglang / TritonAttnBackend
+- **原因行为**：当前 chunk 把 k/v 覆盖成 rank 本地切片，前缀 pass 用 k[:0]/v[:0] 构造 empty_k/empty_v 时沿用缩小后的头数，extend_attention_fwd 的 kv_group_num 被放大。
+- **影响对象**：KV状态；数值结果；输出内容（静默错误）
+- **影响详情**：SGLang DCP>1 且 layer.tp_k_head_num>1（如 Qwen3.5-0.8B TP2/DCP2）做多 chunk prefill 或前缀命中时，后续 query 头只关注缓存 KV 的一个子集（所有头读 KV head 0），输出静默错误。
+- **改进措施**：检测 DCP>1、tp_k_head_num>1 的模型做多 chunk prefill/前缀命中，比较 Triton DCP 输出与参考，检查 prefix pass 的 empty_k/empty_v 头数与 kv_group_num。；修复 PR https://github.com/sgl-project/sglang/pull/59890 （open，当前 chunk 用独立 k_local/v_local，前缀保留全头数；未核实合入/发布）
+- **来源**：https://github.com/sgl-project/sglang/pull/59890
+
+### INF-3031 `trtllm_rocket_qvalues_masked_load_uninitialized` rocket sparse attention 掩码 q_values 未清零
+
+`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-20
+
+- **原因对象**：算子/内核 / tensorrt-llm / rocket kernels.py
+- **原因行为**：tl.load 加载 q_values 带 2D mask 却未给 other=0.0，被 mask 的 lane 保留未定义值，随后直接进入 tl.sum 和 tl.dot 计算 KT cache 分数。
+- **影响对象**：数值结果；输出分布；输出内容（静默错误）
+- **影响详情**：TRT-LLM rocket sparse attention 在 head_dim 非 2 的幂或 num_heads_per_kv<Q_BLOCK_SIZE 时，被 mask 的 q lane 带入垃圾值参与 sum/dot，稀疏注意力分数与后续输出静默错误；补 other=0.0 修复。
+- **改进措施**：检测 构造 head_dim 非 2 的幂（80/96/192）或 num_heads_per_kv<Q_BLOCK_SIZE 的输入调用 rocket_paged_kt_cache_bmm_kernel，对比加 other=0.0 前后稀疏注意力分数与参考。；修复 PR https://github.com/NVIDIA/TensorRT-LLM/pull/24375 （open，masked load 加 other=0.0；未核实合入/发布）
+- **来源**：https://github.com/NVIDIA/TensorRT-LLM/issues/24366；https://github.com/NVIDIA/TensorRT-LLM/pull/24375
+
+### INF-3032 `ttmetal_index_fill_partial_column_shard_stride` ttnn.index_fill 末列分片行步长错
+
+`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-20
+
+- **原因对象**：算子/内核 / tt-metal / ttnn.index_fill
+- **原因行为**：row-major 输入只部分填充最后输出列分片时，factory 用输入行宽计算输出行 stride，跳过最后分片并把后续行写到错误页；writer 也未按输入页可用字节截断。
+- **影响对象**：数值结果；输出内容（静默错误）
+- **影响详情**：tt-metal row-major 输入宽度 30/130 等只部分填满末列分片时，ttnn.index_fill 返回错误值：host 几何检查 4 项失败、Blackhole P150 三个回归用例失败，宽度 32 对照正常。
+- **改进措施**：检测 用宽度 30/130 与对照 32 的 row-major 输入调用 ttnn.index_fill，覆盖行/列填充与最后分片超过输入缓冲的情况，检查输出值与 host 几何。；修复 PR https://github.com/tenstorrent/tt-metal/pull/70704 （open，使用物理输出宽度并按输入页截断；未核实合入/发布）
+- **来源**：https://github.com/tenstorrent/tt-metal/pull/70704
+
+### INF-3033 `ttmetal_to_layout_height_sharded_padded_rows_shift` to_layout 高度分片跨矩阵 padding 行错位
+
+`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-20
+
+- **原因对象**：算子/内核 / tt-metal / ttnn.to_layout
+- **原因行为**：HEIGHT_SHARDED→HEIGHT_SHARDED 路径按整矩阵或单矩阵跨分片处理，当多个矩阵的 height padding 落在分片内部时保留 padding 行并后移所有后续行。
+- **影响对象**：数值结果；输出内容（静默错误）
+- **影响详情**：tt-metal to_layout(ROW_MAJOR) 对多个 80 行矩阵（padded 96）在 32 行分片下，5117/10240 个值错误；issue 的两组 shape 均复现，改用 interleaved 输出可规避。
+- **改进措施**：检测 用多个 80 行矩阵（padded 96）在 32 行 height shard 下调用 to_layout(ROW_MAJOR)，逐元素与参考比较；覆盖 [1,2,80,64] 等两组 shape 与 TILE/ROW_MAJOR 对照。；修复 PR https://github.com/tenstorrent/tt-metal/pull/70597 （open，改走 DRAM untilize 再 reshard；未核实合入/发布）
+- **来源**：https://github.com/tenstorrent/tt-metal/pull/70597
+
+### INF-3050 `trtllm_fmha_v2_custom_mask_skips_kv_tiles` FMHA v2 自定义掩码漏掉对角前 KV tile
+
+`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-20
+
+- **原因对象**：算子/内核 / tensorrt-llm / fmha v2 no-loop kernels
+- **原因行为**：两个 no-loop flash attention kernel 对 causal diagonal 之前的 KV tile 跳过掩码；自定义 padding mask 可屏蔽这些 key，掩码未生效。
+- **影响对象**：数值结果；输出内容（静默错误）
+- **影响详情**：TRT-LLM FMHA v2 做 cross-attention（64 decoder/128 encoder，padding mask 屏蔽 3/4 encoder）时，前 64 个 KV key 未加 mask 进入平均，输出 31.5 而正确 15.5（差 16），无报错。
+- **改进措施**：检测 在 TRT-LLM FMHA v2 上跑 cross-attention（64 decoder/128 encoder，padding mask 屏蔽 3/4 encoder），与 PyTorch/ONNX 参考比较输出；覆盖自定义 mask 隐藏对角前 key 的用例。；修复 PR https://github.com/NVIDIA/TensorRT-LLM/pull/24363 （open，自定义 mask 每 tile 都应用；未核实合入/发布）
+- **来源**：https://github.com/NVIDIA/TensorRT-LLM/pull/24363
+
 ## 编译器
 
 ### INF-0009 `kernel_sync_semantic_silent_error` Triton 多 warpgroup 同步与内联汇编复制执行致静默错值
@@ -14138,6 +14250,28 @@
 - **改进措施**：检测 构造 Data 带初始 shape 且图选项传 dynamic_execute 与 dataInputsShapeRange 的多 shape E2E 用例，依次执行多个不同 shape 并断言输出 shape 与 Shape 算子结果。；修复 PR https://gitcode.com/cann/ge/merge_requests/7044 （merged；已随合并进入分支，未核实版本发布）
 - **来源**：https://gitcode.com/cann/ge/merge_requests/7044
 
+### INF-3030 `triton_copied_mma_operand_race_wrong_results` Triton copied MMA 操作数共享内存竞争
+
+`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-20
+
+- **原因对象**：编译器 / triton / Triton pipeliner
+- **原因行为**：操作数 layout 与 TMA load 不一致时经寄存器拷到第二块 smem，pipeliner 仍按直接读 TMA 缓冲的时机等待，下一迭代提前覆盖；2 CTA 时另一 CTA 未等待拷贝完成即读。
+- **影响对象**：数值结果；输出内容（静默错误）
+- **影响详情**：Triton 编译带 copied MMA 操作数的 kernel（如 fp32、B 以 [k,n] 加载）时，B200 400 个 kernel×20 次运行中 285 次结果错误，无编译/运行报错；修复后 0 次错误。
+- **改进措施**：检测 在 B200 上编译/运行 layout 与 TMA load 不一致（fp32、B [k,n]）的 MMA kernel，重复 400 kernel×20 次并与精确参考比对；覆盖 1 CTA 与 2 CTA、num_stages=1。；修复 PR https://github.com/triton-lang/triton/pull/13346 （open，按 layout 差异提前等待并加 cluster barrier；未核实合入/发布）
+- **来源**：https://github.com/triton-lang/triton/pull/13346
+
+### INF-3048 `triton_kernels_compaction_strided_oob` triton_kernels compaction 非连续输入越界错值
+
+`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-20
+
+- **原因对象**：编译器 / triton / triton_kernels.compaction
+- **原因行为**：compaction 假定 yv/yi 连续并硬编码 (K,1) 偏移，empty_like 保留非连续 stride，slice/transpose 视图错位、stride-0 越界读；1D bitmask 两函数 IndexError。
+- **影响对象**：数值结果；输出内容（静默错误）
+- **影响详情**：调用 triton_kernels.compaction/compaction_torch 传 1D (B,) bitmask 直接 IndexError；传列切片/转置/stride-0 的 yv/yi 时静默输出错位或越界读取，无报错。
+- **改进措施**：检测 用 1D bitmask、列切片/转置/stride-0 的 yv/yi 调 compaction 与 compaction_torch，与参考比对输出并检查是否 IndexError/越界；覆盖连续对照。；修复 PR https://github.com/triton-lang/triton/pull/13349 （open，规范化 1D bitmask、显式 2D stride 与连续输出；未核实合入/发布）
+- **来源**：https://github.com/triton-lang/triton/issues/13347；https://github.com/triton-lang/triton/pull/13349
+
 ## 运行时/执行
 
 ### INF-0015 `ttmetal_dram_sharded_dup_xcoord_buffer_corruption` TensorAccessor 只按 x 坐标选 bank 致 buffer 损坏
@@ -15822,6 +15956,29 @@
 - **改进措施**：检测 在 CUDA GPU 上以 SGLang 1.0 默认配置加载 Falcon-H1-0.5B（greedy、disable_radix_cache）对比默认 prefill BREAKABLE graph 与 disable_prefill_cuda_graph=True 的逐 token 输出和 logprobs；检查 FalconH1 Mamba2/kernel 的 @eager_on_graph 标记。；修复 待定（#58646 open，2026-12-16；建议对 FalconH1 的 Mamba2 层标 @eager_on_graph 或豁免 prefill 图捕获，未见 PR）
 - **来源**：https://github.com/sgl-project/sglang/issues/58646
 
+### INF-3026 `mindspore_pynative_cpu_plugin_nonzero_view_length` PyNative 异步 NonZero 视图长度未回填
+
+`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-20
+
+- **原因对象**：运行时/执行 / mindspore / PyNative CPU plugin
+- **原因行为**：异步 PyNative 下 CPU 算子插件执行 NonZero 后未在返回前等待/回填真实形状，紧接着创建的视图保留输入长度；插件声明的数据依赖算子与布局能力是两个条件，现有等待只看 output_layout。
+- **影响对象**：数值结果；输出内容（静默错误）
+- **影响详情**：Ascend 950DT + MindSpore 3.0.0b0 异步 PyNative，CPU 张量经插件执行 NonZero 后立即 reshape 成视图或 masked_select 读 len，长度/内容按输入长度而非命中数：启用插件两轮各错 72/96，停用 0/96。
+- **改进措施**：检测 在 MS_OP_PLUGIN_PATH 提供 CPU NonZero/MaskedSelect 的异步 PyNative 进程中，对 0/1/3/部分/全部命中输入执行 nonzero(mask).reshape(-1) 与 masked_select 后立即取长度/内容，与 numpy 参考比较；重复启用/停用插件对照。；修复 待定（issue #29963 open；建议对数据依赖算子等待形状就绪，未见 PR）
+- **来源**：https://atomgit.com/mindspore/mindspore/issues/29963
+
+### INF-3051 `trtllm_force_deterministic_ignored_glm52_nvfp4` FORCE_DETERMINISTIC 对 GLM-5.2 NVFP4 静默失效
+
+`故障` · `pending_audit` · `documented` · `var` · 发现 2026-12-20
+
+- **原因对象**：运行时/执行 / tensorrt-llm / GLM MoE routing
+- **原因行为**：FORCE_DETERMINISTIC=1 置 moe_disable_finalize_fusion=True，但 route() 仍选走 fused finalize 的 GLM52 NVFP4 target，bf16 原子加顺序会变。
+- **影响对象**：输出内容；数值结果（不可复现）
+- **影响详情**：TRT-LLM 4×B300 服务 GLM-5.2-NVFP4，设置 FORCE_DETERMINISTIC=1 后配置显示 fused finalize disabled，但路由仍选始终使用 fused finalize 的 target；bf16 原子加顺序每次运行不同，同输入输出不可复现。
+- **改进措施**：检测 在 4×B300 上以 FORCE_DETERMINISTIC=1 服务 GLM-5.2-NVFP4（tp_size=4, ep_size=4），检查 route() 选中 target、moe_disable_finalize_fusion 与同输入多次运行输出是否一致。；修复 PR https://github.com/NVIDIA/TensorRT-LLM/pull/24355 （open，路由尊重 FORCE_DETERMINISTIC；未核实合入/发布）
+- **来源**：https://github.com/NVIDIA/TensorRT-LLM/issues/24354；https://github.com/NVIDIA/TensorRT-LLM/pull/24355
+- **关联**：var:INF-0329
+
 ## 集合通信
 
 ### INF-0103 `ttmetal_all_broadcast_writer_accessor_cross_buffer_space` all_broadcast 输出 accessor 误用输入 buffer
@@ -16819,6 +16976,29 @@
 - **影响详情**：DeepSeek V4.1 Flash W8A8 + DSpark，A3 实机各逻辑 rank 的共享专家输出相对 L2 误差 0.968~1.074，生成间歇性错误或乱码文本；修复后 8 个 rank 与 TP1 全权重对照完全一致。
 - **改进措施**：检测 对比共享专家 Gate-Up/Down 在 mlp_tensor_parallel_size>1 与 TP1 全权重下的逐 rank 输出；检查 get_parallel_op 是否对 shared-expert 层返回通用 MLPColumnParallelOp。；修复 PR https://github.com/vllm-project/vllm-ascend/pull/24735 （open，未合入）：共享专家与通用 dense-MLP 算子分派改为互斥，启用共享专家 TP 组时走专用组，共享专家 DP 时复制权重，否则用标准 TP rank/size；单测 32 passed（vLLM 0.34.0 与 main 各一次）。
 - **来源**：https://github.com/vllm-project/vllm-ascend/pull/24735
+
+### INF-3039 `vllm_ascend_moe_lora_dp_allgather_misroute` MoE LoRA DP>1 错配 AllGather 槽位
+
+`故障` · `pending_audit` · `documented` · `var` · 发现 2026-12-20
+
+- **原因对象**：并行切分 / vllm-ascend / PrepareAndFinalize
+- **原因行为**：AllGather 只聚 hidden_states/router_logits，不聚每 token LoRA slot；恢复路由把 gathered 序号 clamp 到 rank 本地索引，W8A8 只看本地 has_lora。
+- **影响对象**：输出分布；输出内容；可用性/进度（静默错误）
+- **影响详情**：DP>1/PCP>1 的 MoE LoRA 混有 LoRA、base 或空闲 dummy batch 时，各 rank 给远端/padding token 套本地 adapter，base 输出被注入 delta、LoRA delta 被丢；W8A8 还会 collective 不一致或挂起。
+- **改进措施**：检测 DP>1 或 PCP>1 服务 MoE LoRA 模型，混排 LoRA、base-only 与空闲 dummy 请求（各 rank adapter 映射相同），逐 rank 比对 token 输出与 collective 调用序列。；修复 PR https://github.com/vllm-project/vllm-ascend/pull/27305 （open，聚 token_lora_indices 并统一分布式 W8A8 分支；未核实合入/发布）
+- **来源**：https://github.com/vllm-project/vllm-ascend/issues/27304；https://github.com/vllm-project/vllm-ascend/pull/27305
+- **关联**：var:INF-1433
+
+### INF-3052 `sglang_pp_speculative_length_tensor_freed` PP 投机长度张量过早释放致行损坏
+
+`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-20
+
+- **原因对象**：并行切分 / sglang / PP spec verify
+- **原因行为**：PP verify 结果用 receive/copy stream 的张量替换活 batch 的 seq_lens，调度器流后续 filter/merge 入队读取后即丢弃最后一个 Python 引用；事件只保证 producer 先于读。
+- **影响对象**：KV状态；输出内容（静默错误）
+- **影响详情**：SGLang PP4 开投机验证（实验 packed relay）时，合并一条新 prefill 行后 7 条旧行的 device 长度损坏，而 CPU/committed KV 长度正确；后续 decode 按错误长度读写 KV，输出错误，无报错。
+- **改进措施**：检测 PP>1 开投机验证与 packed relay，合并新 prefill 行后检查 device seq_lens 与 CPU/committed KV 长度；用 CPU 回归检查采纳结果时记录给 allocator 的 stream。；修复 PR https://github.com/sgl-project/sglang/pull/59923 （open，采纳结果时在 CUDA 长度张量记录调度器流；未核实合入/发布）
+- **来源**：https://github.com/sgl-project/sglang/pull/59923
 
 ## KV缓存
 
@@ -21704,6 +21884,51 @@
 - **改进措施**：检测 对滑窗/全 Mamba 模型分别以无加载与带失败 KV load 跑 12 条 prompt，要求两者输出逐 token 相同；注入近期块加载失败并走 recompute 策略。；修复 PR https://github.com/vllm-project/vllm/pull/75883 （open；失败且此前有 skip 时重算整段 prompt；未核实合入/发布）
 - **来源**：https://github.com/vllm-project/vllm/pull/75883
 
+### INF-3042 `vllm_ascend_swap_blocks_impl_off_by_one_oob` swap_blocks_impl 块索引上界差一越界
+
+`故障` · `pending_audit` · `documented` · `var` · 发现 2026-12-20
+
+- **原因对象**：KV缓存 / vllm-ascend / swap_blocks_impl
+- **原因行为**：max_src_block/max_dst_block 为块数，TORCH_CHECK 却用 <= 放行 size(0)，随后按越界块号计算偏移并提交 aclrtMemcpyAsync；同循环先提交后校验，返回码未检查。
+- **影响对象**：KV状态；跨请求/跨样本数据（静默错误）
+- **影响详情**：Ascend A2/A3 的 swap_blocks 收到 dst_block_number==dst.size(0) 或 src==src.size(0) 时，aclrtMemcpyAsync 静默越界读写 block_size_in_bytes 字节，可能污染相邻 KV/张量。
+- **改进措施**：检测 在 A2/A3 构建上构造 block_mapping 含 src/dst 等于 size(0) 的越界块号，调用 torch.ops._C_ascend.swap_blocks，用哨兵缓冲检查块外字节是否被读写。；修复 PR https://github.com/vllm-project/vllm-ascend/pull/27281 （open，改严格 < 并预校验全部行；未核实合入/发布）
+- **来源**：https://github.com/vllm-project/vllm-ascend/issues/27280；https://github.com/vllm-project/vllm-ascend/pull/27281
+- **关联**：var:INF-2742
+
+### INF-3044 `sglang_nvfp4_kv_hybrid_swa_sm120_garbage` SM120 NVFP4 KV 滑窗层读取垃圾
+
+`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-20
+
+- **原因对象**：KV缓存 / sglang / SWAKVPool
+- **原因行为**：NVFP4 KV + hybrid SWA on SM120 时 SWA 路径缺 page table、窗口尺寸未暴露、dequant workspace 填窗口首段而非末段、SWA 子池无 dequant 调度，读到垃圾 KV。
+- **影响对象**：KV状态；数值结果；输出内容（静默错误）
+- **影响详情**：SGLang 在 RTX 5090(SM120) 用 --kv-cache-dtype nvfp4 服务 hybrid-SWA 模型时，每个滑窗层读取错误 KV（page table/窗口区域错位），输出垃圾且无报错；FP8/BF16 KV 或非 SWA 层正常。
+- **改进措施**：检测 在 SM120 上用 --kv-cache-dtype nvfp4 跑 hybrid-SWA 模型（含滑动窗口层），检查 SWA page table、dequant workspace 窗口区域与输出，并与 fp8/bf16 KV 对照。；修复 PR https://github.com/sgl-project/sglang/pull/59826 （open，补 SWA page table/workspace 与 NVFP4 分支；未核实合入/发布）
+- **来源**：https://github.com/sgl-project/sglang/pull/59826
+
+### INF-3047 `sglang_pd_aux_rows_wrong_stride_mooncake_nixl` PD 分离 aux 行按错误 stride 写覆盖
+
+`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-20
+
+- **原因对象**：KV缓存 / sglang / Mooncake/NIXL aux
+- **原因行为**：默认 Mooncake/NIXL decode 不注册 aux row sizes，prefill 按自身行 stride 写 RDMA；decode 跑 draft 而 prefill 不跑时行更宽，slot 1 写进 slot 0。
+- **影响对象**：跨请求/跨样本数据；KV状态；输出内容（静默错误）
+- **影响详情**：SGLang PD 分离用 Mooncake/NIXL，decode 侧启用 draft 模型而 prefill 侧未启用时，prefill 写 aux rows 的 stride 小于 decode 期望，行数据互相覆盖，decode 收到错位 hidden states，输出静默错误。
+- **改进措施**：检测 PD 分离 Mooncake/NIXL，decode 启用 draft、prefill 不启用，检查 /route 的 aux row sizes 与 prefill 写 aux rows 的 stride，比较 decode 收到的 hidden states 与参考。；修复 PR https://github.com/sgl-project/sglang/pull/59919 （open，decode 把 aux row sizes 发给 prefill 并按 decode stride 写；未核实合入/发布）
+- **来源**：https://github.com/sgl-project/sglang/pull/59919
+
+### INF-3049 `transformers_quantized_cache_batch_ops_wrong` QuantizedCache batch 重排不更新量化状态
+
+`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-20
+
+- **原因对象**：KV缓存 / transformers / QuantizedCache
+- **原因行为**：BaseQuantizedLayer 的 batch_repeat/select 只索引 self.keys/self.values；Fp8 层恒空，Quanto/HQQ flush 后清空，未按新 batch 重排。
+- **影响对象**：KV状态；数值结果；输出内容（静默错误）
+- **影响详情**：QuantizedCache(backend=fp8/quanto/hqq) 的 batch_repeat_interleave 后量化状态仍为旧 batch 尺寸，下一次 forward 抛 RuntimeError；batch_select_indices 留下错误 batch 内容。
+- **改进措施**：检测 用 QuantizedCache(backend=fp8/quanto/hqq) 跑一次 forward 后调用 batch_repeat_interleave(2)/batch_select_indices，再 forward 或比对缓存，覆盖连续/非连续 residual 与空 residual。；修复 PR https://github.com/huggingface/transformers/pull/52275 （open，覆盖量化层 batch 重排/选择；未核实合入/发布）
+- **来源**：https://github.com/huggingface/transformers/pull/52275
+
 ## 调度/服务
 
 ### INF-0323 `hf_whisper_feature_extractor_single_nan_propagates_full_matrix` WhisperFeatureExtractor 单个 NaN 污染整张特征矩阵
@@ -22888,6 +23113,17 @@
 - **改进措施**：检测 向 /v1/completions/render 发送含两个 prompt 且带 kv_transfer_params.transfer_id 的请求，检查两子请求的 transfer_id 是否不同（-0/-1）；Rust frontend 同步验证。；修复 PR https://github.com/vllm-project/vllm/pull/75645 （open，未核实合入/发布；在 to_sampling_params 统一追加 prompt 后缀，Python/Rust 同步）
 - **来源**：https://github.com/vllm-project/vllm/pull/75645
 
+### INF-3046 `sglang_engram_history_stale_decode_wrong_hash` 混合步转 extend 读取陈旧 Engram 历史
+
+`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-20
+
+- **原因对象**：调度/服务 / sglang / ScheduleBatch
+- **原因行为**：DP attention + prefill graph 下，prepare_mlp_sync_batch 把 decode 转 one-token extend，EngramHasher 按行读 stale history。
+- **影响对象**：输入编码；隐状态；输出内容（静默错误）
+- **影响详情**：SGLang 4×H200 服务 DeepSeek-V4.1 Flash TP=EP=DP=4 时，混合步 12/6/6/0 不均匀批次会使某 rank 6 个 decode 请求读到两行旧 history，读越界或写回错误前驱，影响下一步 decode 输出且无报错。
+- **改进措施**：检测 DP attention + breakable prefill CUDA graph 下构造不均匀混合 prefill/decode 批次（12/6/6/0），检查 ScheduleBatch.engram_history 行数与 EngramHasher 读取/写回的前驱 token，对比正确 request-slot 查找。；修复 PR https://github.com/sgl-project/sglang/pull/59946 （open，prepare_for_decode 清空 engram_history；未核实合入/发布）
+- **来源**：https://github.com/sgl-project/sglang/pull/59946
+
 ## 输出解析
 
 ### INF-0574 `vllm_qwen3_xml_tool_choice_required_silently_acts_as_auto` vLLM qwen3 parser 强制 tool_choice 被静默降级
@@ -23761,6 +23997,51 @@
 - **影响详情**：qwen3_coder 解析器流式可产出 {}} 等非法 JSON、把参数接到 tool_index=-1 或旧工具，普通文本伪造调用；零参数 native 调用被拒绝，strict=True 时反复输出空白直至 max_tokens。
 - **改进措施**：检测 待定；修复 待定（issue open，未附修复 PR）
 - **来源**：https://github.com/sgl-project/sglang/issues/59090
+
+### INF-3020 `sglang_qwen3_vl_rerank_exp_underflow` Qwen3-VL rerank 小概率标签下溢成 0/1
+
+`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-20
+
+- **原因对象**：输出解析 / sglang / Qwen3-VL rerank handler
+- **原因行为**：分别对两个 label logprob 做 exp 后再归一化，logprob 为 -1000/-1001 时两者都下溢为 0，比例变成 0/0 并返回 0，而不是 logistic 约 0.7311。
+- **影响对象**：输出分布；输出内容（静默错误）
+- **影响详情**：SGLang Qwen3-VL rerank 在 yes/no 标签 logprob 很小（如 -1000、-1001）时返回 0 而非约 0.7311；另一文档真实分 0.2689 会错误胜出（top_n=1），排序静默错误。
+- **改进措施**：检测 构造 yes/no 标签 logprob 为 -1000/-1001、-1001/-1000、缺失标签等输入调用 Qwen3-VL rerank handler，比较返回分数与 two-label logistic 参考；覆盖 top_n=1 排序。；修复 PR https://github.com/sgl-project/sglang/pull/59968 （open，先减较大 logprob 再 exp；未核实合入/发布）
+- **来源**：https://github.com/sgl-project/sglang/pull/59968
+
+### INF-3023 `sglang_minimax_m3_tool_large_int_rounding` MiniMax M3 工具参数大整数被舍入
+
+`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-20
+
+- **原因对象**：输出解析 / sglang / MiniMax M3 tool parser
+- **原因行为**：工具参数声明为 number 时按浮点解析再转整数，≥2^53 的整数值（9007199254740993）被 IEEE double 舍入成 9007199254740992。
+- **影响对象**：输出内容（静默错误）
+- **影响详情**：SGLang MiniMax M3 工具调用传大整数 ID（9007199254740993 或 9.007199254740993e15）时解析成 9007199254740992，JSON 合法但 agent 收到错误 ID；流式/非流式均受影响，CPU 检查 70/168 数值错。
+- **改进措施**：检测 用 MiniMax M3 parser 解析含 2^53±1 大整数/科学计数法整数的 number 参数，覆盖非流式与多种 chunk 切分，比较解析值与原始十进制文本；检查 schema 为 number 的顶层标量与嵌套字段。；修复 PR https://github.com/sgl-project/sglang/pull/59771 （open，从原始十进制文本恢复精确整数；未核实合入/发布）
+- **来源**：https://github.com/sgl-project/sglang/pull/59771
+
+### INF-3035 `sglang_deepseekv3_stream_toolcall_leading_text_drop` DeepSeek-V3 流式 tool call 丢前导文本
+
+`故障` · `pending_audit` · `documented` · `var` · 发现 2026-12-20
+
+- **原因对象**：输出解析 / sglang / deepseekv3 parser
+- **原因行为**：parse_streaming_increment 从 <｜tool▁call▁begin｜> 开始匹配并在调用结束后截断 buffer，标记之前的普通文本从未作为 normal_text 返回；非流式路径会保留。
+- **影响对象**：输出内容（静默错误）
+- **影响详情**：SGLang --tool-call-parser deepseekv3 流式输出时，模型在 tool call 前的说明文字随 delta 边界丢失：1 token/delta 保留，4 token/delta 变空串，tool call 正常且无报错。
+- **改进措施**：检测 用 DeepSeek-V3 parser 对同一段 "前导文本+<｜tool▁calls▁begin｜>..." 做流式与非流式解析，覆盖 1/2/4 token per delta 与 --stream-interval>1，比较 content 字段。；修复 PR https://github.com/sgl-project/sglang/pull/59945 （open，保留 marker 前文本；未核实合入/发布）
+- **来源**：https://github.com/sgl-project/sglang/pull/59945
+- **关联**：var:INF-1035
+
+### INF-3045 `sglang_zero_width_stop_regex_hidden_token_deletes_output` 零宽 stop_regex 命中隐藏 token 删可见输出
+
+`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-20
+
+- **原因对象**：输出解析 / sglang / stop matcher
+- **原因行为**：调度器 stop matcher 保留 special token，detokenizer 默认隐藏；零宽 stop_regex 在隐藏 EOS 内命中并算出错误 trim 长度，快路径对空匹配返回空串。
+- **影响对象**：输出内容（静默错误）
+- **影响详情**：SGLang 默认 skip_special_tokens=true 且 stop_regex=r"\b" 时，生成 "........"+EOS 返回空字符串而非 "........"；no_stop_trim=true 也空，用户可见文本被静默删除。
+- **改进措施**：检测 用 stop_regex=r"\b"（零宽）生成固定可见文本后接 EOS，比较 API 返回、no_stop_trim=true、关闭 skip_special_tokens 的结果；检查 scheduler 与 detokenizer 解码可见性。；修复 PR https://github.com/sgl-project/sglang/pull/59912 （open，在可见输出文本上匹配 stop 模式；未核实合入/发布）
+- **来源**：https://github.com/sgl-project/sglang/issues/59911；https://github.com/sgl-project/sglang/pull/59912
 
 ## 解码/采样
 
@@ -25730,6 +26011,53 @@
 - **改进措施**：检测 用 MTP+synthetic 拒采+top_p=0.95 跑正常文本请求，检查输出是否混入 `!`/token 0；直接调 rejection_sample() 验证残差空时的返回值。；修复 PR https://github.com/vllm-project/vllm/pull/75767 （open，Fixes #75593；补残差空时回退/掩码；未核实合入/发布）
 - **来源**：https://github.com/vllm-project/vllm/pull/75767
 - **关联**：var:INF-2718
+
+### INF-3021 `transformers_minp_softmax_underflow_masks_candidate` Min-P 采样在 softmax 下溢后屏蔽有限候选
+
+`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-20
+
+- **原因对象**：解码/采样 / transformers / Min-P logits processor
+- **原因行为**：按 softmax 概率与 min_p 阈值比较时，低概率但有限 logits 下溢为 0 与已屏蔽 token 并列，min_tokens_to_keep 选择最小 logits 集合时把第二个允许候选误屏蔽。
+- **影响对象**：输出分布；输出内容（静默错误）
+- **影响详情**：transformers 约束 beam 采样（min_p, min_tokens_to_keep=2）在 SmolLM2-135M 上首步把两个允许答案中的 no 屏蔽成 -inf；分数应为 [-371.0,-502.7] 却成 [-371.0,-inf]，后续只能选 yes。
+- **改进措施**：检测 在约束 beam 采样下用 min_p 与 min_tokens_to_keep=2 生成两个允许答案（yes/no），检查每步保留的 logits/概率与未屏蔽候选；对比 SmolLM2-135M 修复前后分数。；修复 PR https://github.com/huggingface/transformers/pull/52285 （open，按 logit 排序选最小保留集；未核实合入/发布）
+- **来源**：https://github.com/huggingface/transformers/pull/52285
+
+### INF-3034 `ttmetal_glm53_zero_top_p_cutoff_argmax` 极小 top-p 舍入为零后首 token 越出核
+
+`故障` · `pending_audit` · `documented` · `var` · 发现 2026-12-20
+
+- **原因对象**：解码/采样 / tt-metal / GLM53 prefill sampler
+- **原因行为**：TT vLLM 插件把极小正 top-p（如 1e-50）舍入为 0，generator_vllm.py 在 top-p=0 时跳过过滤；prefill 未按零阈值回退 argmax，从完整分布采样。
+- **影响对象**：输出分布；输出内容（静默错误）
+- **影响详情**：tt-metal GLM-5.3-Flash 开设备采样、top-p=1e-50 时，prefill 首 token 不在预期单 token nucleus 内，可生成任意 token；decode 路径对零阈值返回最高 logit，两条路径不一致。
+- **改进措施**：检测 在 GLM-5.3-Flash 设备采样路径用 top-p=1e-50（FP32 舍入为 0）与普通 top-p 对照，检查 prefill 首 token 与 decode 路径；用合成 logits/fake sampler 回归。；修复 PR https://github.com/tenstorrent/tt-metal/pull/70650 （open，prefill 零 cutoff 用 argmax；未核实合入/发布）
+- **来源**：https://github.com/tenstorrent/tt-metal/pull/70650
+- **关联**：var:INF-2593
+
+### INF-3036 `sglang_topk1_logprobs_ignore_temperature` top_k=1 采样 logprob 忽略 temperature
+
+`故障` · `pending_audit` · `documented` · `var` · 发现 2026-12-20
+
+- **原因对象**：解码/采样 / sglang / sampler all-greedy path
+- **原因行为**：top_k=1 且 temperature>0 时 all-greedy 路径跳过 temperature scaling，混批路径却按请求温度打分；同一行 logits 因 batch 组成不同得到不同 logprob。
+- **影响对象**：输出分布；输出内容（静默错误）
+- **影响详情**：SGLang 请求 top_k=1、temperature=0.5 时，单独运行返回 logprob -0.313262（未除温度），与 top_k=2/temperature=1 请求混批返回 -0.126928；token 相同，logprob 随 batch 变化。
+- **改进措施**：检测 同一 top_k=1、temperature=0.5 请求单独跑与和 top_k=2/temperature=1 请求混批跑，比较返回 logprob 与 log_softmax(logits/T) 参考；覆盖 pre-watermark 与投机接受位置。；修复 PR https://github.com/sgl-project/sglang/pull/59833 （open，greedy 选 token 但按请求温度计分；未核实合入/发布）
+- **来源**：https://github.com/sgl-project/sglang/pull/59833
+- **关联**：var:INF-1050
+
+### INF-3038 `vllm_ascend_entropy_verify_zero_prob_underflow` Entropy Verify 下溢接受零概率草稿
+
+`故障` · `pending_audit` · `documented` · `var` · 发现 2026-12-20
+
+- **原因对象**：解码/采样 / vllm-ascend / rejection_sampler_utils
+- **原因行为**：_entropy_verify 检查 draft_prob>0 并用非严格 >= 比较 target_prob/draft_prob 与 threshold*u；threshold*u 下溢 0 时 target_prob=0 草稿被接受。
+- **影响对象**：输出分布；输出内容（静默错误）
+- **影响详情**：MRv2 开 enable_entropy_verify 且标准验证时，高熵或大 posterior_alpha 使 threshold*u 下溢为 0，被 top-k/top-p/grammar 屏蔽的零概率 draft token 被静默接受，输出禁用 token。
+- **改进措施**：检测 用 uniform 大词表或 posterior_alpha=200 触发 threshold*u FP32 下溢，构造 target_log_prob=-inf 的 draft token，检查标准 Entropy Verify 是否接受该 token 及输出是否含被屏蔽 token。；修复 PR https://github.com/vllm-project/vllm-ascend/pull/27271 （open，valid_prob 同时要求 target_prob>0；未核实合入/发布）
+- **来源**：https://github.com/vllm-project/vllm-ascend/issues/27270；https://github.com/vllm-project/vllm-ascend/pull/27271
+- **关联**：var:INF-1833
 
 ## 量化
 
@@ -28771,8 +29099,8 @@
 - **原因行为**：滑窗外的整块被替换为 null block 时，kernel 只把 V 清零，却仍对窗口起点 tile 内该块的 slot 应用 per-token-head V scale；非有限 scale 直接进归约。
 - **影响对象**：数值结果；输出内容（数值异常）
 - **影响详情**：B200/vLLM main：TRITON_ATTN对int8/fp8/int4 per-token-head KV启用滑窗，窗口起点tile覆盖null block 0且block 0的V scale非有限时，输出整行或大片NaN；服务不报错；纯BF16或关闭滑窗正常。
-- **改进措施**：检测 对 int8/fp8/int4 per-token-head KV + sliding window 的请求，构造窗口起点 tile 覆盖 null block 0 的上下文长度，与 fp32 参考比较；检查 null block 的 V scale 是否为非有限。；修复 issue 给出修复分支 devanshi-code18/vllm:pth-scale-window-null-block（head 406ac16726），新增测试在 main 上 6 failed、修复后 6 passed；PR 尚未提交。
-- **来源**：https://github.com/vllm-project/vllm/issues/71781
+- **改进措施**：检测 对 int8/fp8/int4 per-token-head KV + sliding window 的请求，构造窗口起点 tile 覆盖 null block 0 的上下文长度，与 fp32 参考比较；检查 null block 的 V scale 是否为非有限。；修复 PR https://github.com/vllm-project/vllm/pull/76045 （open，滑窗 V scale 掩码；未核实合入/发布）
+- **来源**：https://github.com/vllm-project/vllm/issues/71781；https://github.com/vllm-project/vllm/pull/76045
 
 ### INF-2791 `qgmm_dequant_pertoken_fp16_intermediate_overflow` QGMMDequant pertoken FP16 中间溢出输出 inf
 
@@ -29106,8 +29434,8 @@
 - **原因行为**：shrink/expand kernel 只在 a_scale.ndim>1 时取 stride，1D per-token a_scale（M>1）被当标量、stride 置 0，全批 token 复用 a_scale[0]。
 - **影响对象**：数值结果（静默错误）
 - **影响详情**：per_channel_quant=True 且传 1D shape [M] 的 a_scale 时，M 个 token 全部按 a_scale[0] 反量化，其余 token 的 scale 被静默忽略；最小复现 M=16、a_scale=arange(1,17)。
-- **改进措施**：检测 调用 _lora_shrink_fp8 / _lora_expand_fp8 分别传 1D [M] 与等价 2D [M,1] a_scale，比较输出是否一致并检查是否复用了 a_scale[0]。；修复 待定（issue #75872 open；未见修复 PR）
-- **来源**：https://github.com/vllm-project/vllm/issues/75872
+- **改进措施**：检测 调用 _lora_shrink_fp8 / _lora_expand_fp8 分别传 1D [M] 与等价 2D [M,1] a_scale，比较输出是否一致并检查是否复用了 a_scale[0]。；修复 PR https://github.com/vllm-project/vllm/pull/75938 （open，1D a_scale 用 stride(0)；未核实合入/发布）
+- **来源**：https://github.com/vllm-project/vllm/issues/75872；https://github.com/vllm-project/vllm/pull/75938
 
 ### INF-3004 `vllm_triton_scaled_mm_scale_stride_ignored` triton_scaled_mm 忽略 scale 步长错值
 
@@ -29141,7 +29469,7 @@
 - **影响对象**：模型权重；数值结果（静默错误）
 - **影响详情**：v=0 使本可表示为 BF16 正规数的反量化块被清零（如 16*2^-127=9.404e-38）；v=255 把 NaN 端点解成 +inf，非零权重块传播异常；v=1..254 正确。
 - **改进措施**：检测 对 mxfp8_block_convert._ue8m0_to_fp32 输入 0..255 全部字节，与 2^(v-127) / OCP MX Table 2 比对端点；再用含 0/255 的 MXFP8 权重块做 dequant 检查。；修复 PR https://github.com/sgl-project/sglang/pull/59639 （open，Fixes #59633；修正端点解码；未核实合入/发布）
-- **来源**：https://github.com/sgl-project/sglang/issues/59633；https://github.com/sgl-project/sglang/pull/59639
+- **来源**：https://github.com/sgl-project/sglang/issues/59633；https://github.com/sgl-project/sglang/pull/59639；https://github.com/vllm-project/vllm/pull/76029
 - **关联**：var:INF-2979
 
 ### INF-3009 `transformers_deepgemm_ue8m0_coercion` transformers DeepGEMM UE8M0 scale 错位
@@ -29154,6 +29482,72 @@
 - **影响详情**：SM90 块状 UE8M0 权重直接 RuntimeError sf.size(-2)==ceil_div（不在 fallback 捕获列表）；SM100 N=576 得 575 行，N=192 时第 96..127 行错用 block1 scale。
 - **改进措施**：检测 对 N 为 128 倍数与非倍数的 UE8M0 权重在 SM90/SM100 调 _coerce_sf_for_kernel 与 deepgemm 线性层，检查 scale 形状/行对应关系与输出是否与参考一致。；修复 PR https://github.com/huggingface/transformers/pull/52265 （open；仅 SM100 展开并修正 gran_mn；未核实合入/发布）
 - **来源**：https://github.com/huggingface/transformers/pull/52265
+
+### INF-3017 `vllm_rms_norm_per_block_quant_divzero_scales` rms_norm_per_block_quant 除零返回错 scales
+
+`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-20
+
+- **原因对象**：量化 / vllm / rms_norm_per_block_quant
+- **原因行为**：kernel 在 hidden_size/group_size 超过 block size 时发生整数除零，不报错继续写出错误的 per-block scales。
+- **影响对象**：数值结果；隐状态；输出内容（静默错误）
+- **影响详情**：vLLM 0.35.0 调用 rms_norm_per_block_quant，当 hidden_size/group_size 大于 block size（如 group_size 较小）时返回错误 scales 而无任何错误，后续量化/推理输出静默错误。
+- **改进措施**：检测 构造 hidden_size/group_size 超过 block size 的输入调用 rms_norm_per_block_quant，与参考逐元素比较 scales 和输出，检查是否有除零/异常。；修复 待定（issue #76011 open，未见 PR）
+- **来源**：https://github.com/vllm-project/vllm/issues/76011
+
+### INF-3019 `sglang_kvfp4_fp16_bf16_small_block_underflow` KVFP4 量化把 FP16/BF16 小块冲成零
+
+`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-20
+
+- **原因对象**：量化 / sglang / KVFP4 quantizer
+- **原因行为**：eager FP16 下 2^-24/6 与 1e-10 下界都舍入为 0，最小次正规块解码成零；BF16 同一 1e-10 下界抹掉 2^-126 量级块。
+- **影响对象**：KV状态；数值结果；输出内容（静默错误）
+- **影响详情**：SGLang KVFP4 量化在 FP16/BF16 输入上遇到 signed tiny 块（约 2^-24/2^-126）时整块量化为零，解码结果与 CPU 参考差 5.96e-8，长上下文 KV 小值信息静默丢失。
+- **改进措施**：检测 构造含相邻零块、signed tiny 块和单位块的 FP16/BF16 输入调用 KVFP4 量化/解码，与 CPU 参考逐块比较；覆盖 2^-24/6 与 2^-126 量级。；修复 PR https://github.com/sgl-project/sglang/pull/59932 （open，FP32 计算 block max/scale；未核实合入/发布）
+- **来源**：https://github.com/sgl-project/sglang/pull/59932
+
+### INF-3037 `sglang_e8m0_scale_floor_fp4_to_fp8_inflation` FP4→FP8 转换未守 E8M0 scale 下界
+
+`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-20
+
+- **原因对象**：量化 / sglang / cast_e2m1fn_to_e4m3fn
+- **原因行为**：offset 除数取 tile max/64，E8M0 code 0~5 低于最小可存 scale 2^-127，存 scale 向上舍入而 offset 按更小值算，重建值放大最多 64×；全零 FP32 scale 产生 0/0。
+- **影响对象**：模型权重；数值结果；输出内容（静默错误）
+- **影响详情**：SGLang 把 FP4 专家权重转 FP8 时，若 tile max 对应 E8M0 code 0~5，重建权重被放大最多 63 倍；全零 FP32 scale 产生 NaN（参考 0），模型输出静默异常。
+- **改进措施**：检测 构造 tile max 对应 E8M0 code 0~6/127 的 packed +1.5 值与全零/NaN FP32 scale，调用 cast_e2m1fn_to_e4m3fn 并检查重建值/NaN 传播，与 CPU 参考比较。；修复 PR https://github.com/sgl-project/sglang/pull/59931 （open，tile max 下限钳到 64×2^-127；未核实合入/发布）
+- **来源**：https://github.com/sgl-project/sglang/pull/59931
+
+### INF-3040 `vllm_ascend_shared_experts_w4a8_a8_int_fused_bypass` 共享专家 W4A8 误走 A8_INT_FUSED
+
+`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-20
+
+- **原因对象**：量化 / vllm-ascend / AscendSharedExperts
+- **原因行为**：两线性层有 weight_scale 且激活支持就选 A8_INT_FUSED；W4A8 权重被交给 npu_quant_matmul，静态 W8A8 缺 weight_scale_fp32，带 bias W8A8 bias=None。
+- **影响对象**：模型权重；数值结果；输出内容（静默错误）
+- **影响详情**：ModelSlim W4A8 共享专家在 910B2 触发 aclnnQuantMatmulWeightNz 161002；静态 W8A8 抛 AttributeError；带 bias 动态 W8A8 静默丢 model bias 致输出错；PD-mix decode 被强制动态量化。
+- **改进措施**：检测 对共享专家分别配置 ModelSlim W4A8、静态 W8A8、带 bias 动态 W8A8 与 PD-mix decode，调用 AscendSharedExperts forward，与 LINEAR_WRAPPER 参考比对输出与异常。；修复 PR https://github.com/vllm-project/vllm-ascend/pull/27283 （open，显式 linear-scheme opt-in；未核实合入/发布）
+- **来源**：https://github.com/vllm-project/vllm-ascend/issues/27282；https://github.com/vllm-project/vllm-ascend/pull/27283
+
+### INF-3053 `vllm_nvfp4_padded_block_scales_dequant_wrong` NVFP4 padded block scales 未裁剪致反量化错
+
+`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-20
+
+- **原因对象**：量化 / vllm / NVFP4 dequant
+- **原因行为**：128×4 NVFP4 每行 block scales 补到 4 列倍数；反 swizzle 后按输入元素数而非 k//block_size 切片，k=32 留 4 个 scale 给 2 block，k=16 广播扩成 4 个返回 64。
+- **影响对象**：数值结果；模型权重；输出内容（静默错误）
+- **影响详情**：vLLM NVFP4 反量化在 k=16/32/48 等未对齐宽度时返回错误 shape/值（k=16 返回 64 元素，k=32 错用 padded scales）；k=64 对齐对照正常，模型量化推理静默错误。
+- **改进措施**：检测 用 NVFP4 swizzled 2D 输入宽度 16/32/48/64/96/352 调用 convert_swizzled_to_linear / dequantize_to_dtype，与精确参考比较 shape 与每个 block scale 重复值。；修复 PR https://github.com/vllm-project/vllm/pull/76028 （open，切片到 k//block_size；未核实合入/发布）
+- **来源**：https://github.com/vllm-project/vllm/pull/76028
+
+### INF-3055 `vllm_rdna3_w4a16_linear_row_stride_slice` RDNA3 W4A16 线性层把行 padding 当激活
+
+`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-20
+
+- **原因对象**：量化 / vllm / RDNA3W4A16LinearKernel
+- **原因行为**：apply_weights 按可见宽度而非原始行 stride 推进行地址；对列切片/非连续 view 的激活，后续行从 padding 区域读取而不是下一行起始位置。
+- **影响对象**：数值结果；隐状态；输出内容（静默错误）
+- **影响详情**：ROCm gfx1100 上 RDNA3 W4A16 线性层对列切片（如 storage[:, :128] 来自 256 列缓冲）静默读错行：第二行读到第一行尾部零，单位权重下点积从 2 变 0，输出静默错误且无报错。
+- **改进措施**：检测 在 gfx1100 上对非连续列切片与连续拷贝分别调用 RDNA3W4A16LinearKernel.apply_weights，比较输出与参考；检查 stride 是否参与行推进。；修复 PR https://github.com/vllm-project/vllm/pull/75959 （open，处理 RDNA3 W4A16 非连续输入；未核实合入/发布）
+- **来源**：https://github.com/vllm-project/vllm/issues/75945；https://github.com/vllm-project/vllm/pull/75959
 
 ## 位置编码
 
@@ -30851,6 +31245,17 @@
 - **来源**：https://github.com/NVIDIA/TensorRT-LLM/pull/24316
 - **关联**：var:INF-0800
 
+### INF-3028 `vllm_qwen3_moe_attention_bias_oproj_ignored` Qwen3 MoE 忽略 o_proj attention_bias
+
+`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-20
+
+- **原因对象**：模型定义 / vllm / Qwen3 MoE o_proj
+- **原因行为**：模型按 attention_bias=True 给 QKV 传 bias，却把 o_proj 的 bias 硬编码为 False；loader 容忍多余 .bias 键，checkpoint 中 o_proj.bias 加载但不生效。
+- **影响对象**：模型权重；隐状态；输出内容（静默错误）
+- **影响详情**：Qwen3 MoE 检查点若 attention_bias=True 且 o_proj.bias 非零，vLLM 原生实现忽略该 bias，下一 token 预测与 Transformers 不一致（tiny 验证模型上残差选 token 2，加 bias 应选 3），无报错。
+- **改进措施**：检测 用 attention_bias=True 且 o_proj.bias 非零的 Qwen3 MoE 小检查点，对比 vLLM 与 Transformers 的 next-token 预测/隐状态；同时测 attention_bias=False 对照。；修复 PR https://github.com/vllm-project/vllm/pull/76004 （open，把 attention_bias 传给 RowParallelLinear；未核实合入/发布）
+- **来源**：https://github.com/vllm-project/vllm/pull/76004
+
 ## 权重/检查点
 
 ### INF-0352 `ep_checkpoint_shard_mismatch` EP 重分片或跨框架转换致 expert 权重错位
@@ -31549,6 +31954,28 @@
 - **影响详情**：vLLM 0.15/0.34/main 用 --load-format runai_streamer 加载缺 model.layers.0.mlp.down_proj.weight 的检查点：默认 loader 抛 ValueError，runai 静默起服生成且输出改变。
 - **改进措施**：检测 用缺一个参数张量的检查点分别以 default 与 runai_streamer 加载，检查启动是否报错、缺失权重是否告警并发起最小生成对比输出。；修复 PR https://github.com/vllm-project/vllm/pull/75745 （open，Fixes #75730；复用 DefaultModelLoader.track_weights_loading；未核实合入/发布）
 - **来源**：https://github.com/vllm-project/vllm/issues/75730；https://github.com/vllm-project/vllm/pull/75745
+
+### INF-3027 `vllm_kimi_k3_dcp_stale_w_uv_after_reload` Kimi K3 DCP 特化解码重载后沿用旧 W_UV
+
+`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-20
+
+- **原因对象**：权重/检查点 / vllm / Kimi K3 DcpBox
+- **原因行为**：特化解码把各 DCP rank 的 W_UV 一次性 gather 到 DcpBox 的 uv_gathered，reload_weights 后只更新原权重未重新 gather；大步长 DSA verify 读旧副本，小步长读新副本。
+- **影响对象**：模型权重；输出分布；输出内容（静默错误）
+- **影响详情**：Kimi K3.1 DCP>1 开 DSpark 与 --monokernel，权重更新（RL 权重同步/reload_weights）后，DSA verify ≥160 行（32 请求×k=4）仍用旧 W_UV 投影，小步长用新权重，输出无报错但静默错误且同批结果不一致。
+- **改进措施**：检测 Kimi K3.1 DCP>1 + DSpark + --monokernel 下先推理一次，再 reload_weights 为不同权重，构造 ≥160 行 DSA verify（32 请求×k=4）与小步长请求，比较两者输出/与冷启动新权重参考。；修复 PR https://github.com/vllm-project/vllm/pull/75902 （open，加载后原地 re-gather W_UV；未核实合入/发布）
+- **来源**：https://github.com/vllm-project/vllm/pull/75902
+
+### INF-3043 `vllm_moe_lora_3d_nongated_drop_half_update` 非门控 MoE 3D LoRA 丢弃一半 up 更新
+
+`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-20
+
+- **原因对象**：权重/检查点 / vllm / LoRAModelManager
+- **原因行为**：enable_mixed_moe_lora_format 把 3D expert LoRA 的 lora_B 按门控 MoE 拆成 w1/w3，但非门控 MoE（Nemotron-H）只留 w13 并拷贝 w1，后半 up_proj 被丢。
+- **影响对象**：模型权重；输出分布；输出内容（静默错误）
+- **影响详情**：Nemotron-3-Nano-30B-A3B 等非门控 MoE 挂 3D 格式 expert LoRA 且 enable_mixed_moe_lora_format=True 时，up_proj 更新只有前半生效，推理实际服务的是被截断的 adapter，输出与训练目标静默偏离。
+- **改进措施**：检测 构造 experts.up_proj lora_B 只有后半行非零的 3D PEFT adapter，在 Nemotron-H 非门控 MoE 上以 enable_mixed_moe_lora_format=True 加载，对比 vLLM 输出与 PEFT 参考。；修复 PR https://github.com/vllm-project/vllm/pull/76064 （open，非门控 MoE 保留完整 up_proj 更新；未核实合入/发布）
+- **来源**：https://github.com/vllm-project/vllm/issues/76056；https://github.com/vllm-project/vllm/pull/76064
 
 ## 数据管线
 
@@ -32364,6 +32791,40 @@
 - **影响详情**：H200 Muse Spark：复用 128/160 prompt token 时 greedy 答案从 42 变重复 1024 token；6381/8192 router logits 不同，首步已差、step63 选 token 不同；PR #75681 固定 64-wide tile。
 - **改进措施**：检测 H200 上 Muse Spark 跑同一请求分别在冷/前缀缓存命中下比较首步 router logits 与 greedy 输出；构造 160 token 中复用 128 token 即可复现。；修复 PR https://github.com/vllm-project/vllm/pull/75681 （open，未核实合入/发布；8192 特征/256 专家、8 splits 时保持 K tile 64-wide 并三阶段 pipeline）
 - **来源**：https://github.com/vllm-project/vllm/pull/75681
+
+### INF-3018 `vllm_unfused_sigmoid_grouped_topk_nan_weights` 未融合 sigmoid grouped top-k 重归一化 NaN
+
+`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-20
+
+- **原因对象**：MoE路由 / vllm / unfused grouped_topk
+- **原因行为**：FP16 logits=-20 时 sigmoid 分数全舍入为 0，选中权重归约和 0/0；有 correction bias 时选择分非零但从无 bias 分数 gather 的权重和仍为 0。
+- **影响对象**：输出分布；隐状态；输出内容（数值异常）
+- **影响详情**：关闭 fused dispatch 的 sigmoid grouped_topk，FP16 logits 约 -20（top-2 scale 2.5）产生 NaN 路由权重；-120 行在 FP32 也下溢为两个有限 0，MoE 输出随之异常/NaN，无报错。
+- **改进措施**：检测 关闭 fused dispatch，用 FP16 logits 行 -20/-120、top-2、scale 2.5、带/不带 correction bias 调 grouped_topk，检查权重和与 NaN，并与 fused/参考对比。；修复 PR https://github.com/vllm-project/vllm/pull/76030 （open，FP32 算 sigmoid 并给分母加 1e-20；未核实合入/发布）
+- **来源**：https://github.com/vllm-project/vllm/pull/76030
+
+### INF-3041 `vllm_ascend_mrv2_eplb_allgather_redundant_experts` MRv2 EPLB 冗余专家 AllGather 错路由
+
+`故障` · `pending_audit` · `documented` · `var` · 发现 2026-12-20
+
+- **原因对象**：MoE路由 / vllm-ascend / MRv2 EPLB AllGather
+- **原因行为**：非 A5 profile 的 AllGather 仍用 rank 相关路由表，共享表与 use_allgather_eplb 只对 A5 开启；同一 (token, expert) 在各 rank 映射到不同副本。
+- **影响对象**：隐状态；输出内容（静默错误）
+- **影响详情**：A2/A6/310P 上 MRv2 开 EPLB 且 num_redundant_experts>0、走 ALLGATHER 时，逻辑专家多副本分布在不同 EP rank 会让部分 token-expert 归属 0 个 rank 被丢弃、部分归属多个 rank 重复求和，输出静默错误。
+- **改进措施**：检测 A2/A6/310P 上 MRv2 开 EPLB 与冗余专家，走 ALLGATHER，各 rank 用 rank 相关映射；比对同一 (token,logical_expert) 的 owning rank 数量与输出。；修复 PR https://github.com/vllm-project/vllm-ascend/pull/27269 （open，所有 Ascend profile 构建 rank 无关路由表；未核实合入/发布）
+- **来源**：https://github.com/vllm-project/vllm-ascend/issues/27268；https://github.com/vllm-project/vllm-ascend/pull/27269
+- **关联**：var:INF-0354
+
+### INF-3054 `vllm_flashinfer_cutlass_moe_double_router_weight` FlashInfer CUTLASS MoE 重复乘路由权重
+
+`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-20
+
+- **原因对象**：MoE路由 / vllm / FlashInferExperts.apply
+- **原因行为**：apply_router_weight_on_input=True prepare 按 router weight 缩放 token，apply 仍传 topk_weights 作 token_final_scales，输出再乘一次权重。
+- **影响对象**：隐状态；数值结果；输出内容（静默错误）
+- **影响详情**：Llama 4 等 apply_router_weight_on_input=True（top-1）模型走 FlashInfer CUTLASS MoE 时，专家输出被多乘一次 router weight，变成 w 倍偏小；BF16/NVFP4 均复现，服务不报错，文本质量静默下降。
+- **改进措施**：检测 在 Llama 4（apply_router_weight_on_input=True）配置下对比 FlashInferExperts.apply 输出与预缩放输入+flag off 参考，覆盖 BF16 与 NVFP4；检查逐 token 输出/参考比值是否等于 router weight。；修复 PR https://github.com/vllm-project/vllm/pull/75979 （open，传入单位权重；同问题存在于 B12x/CuteDSL 分支另报；未核实合入/发布）
+- **来源**：https://github.com/vllm-project/vllm/pull/75979
 
 ## 重计算/卸载
 

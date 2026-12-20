@@ -31,6 +31,8 @@ evidence:
   kind: github_issue
 - url: https://github.com/sgl-project/sglang/pull/59639
   kind: github_pr
+- url: https://github.com/vllm-project/vllm/pull/76029
+  kind: github_pr
 relations:
 - kind: var
   target: INF-2979
@@ -41,6 +43,8 @@ original:
   behavior: 在 SGLang（ROCm gfx942 MXFP8 权重加载/反量化）中遇到 UE8M0 scale 端点码 0 或 255 时，加载不报错但权重数值被静默改写：scale=0 的块整块变 0（本应保留 ~1e-38 量级的 BF16 值），scale=255 的块变成 +inf（本应为 NaN 并触发出错），导致相关线性层输出为零或 Inf；只有检查 scale 字节或反量化结果才能发现。
   trigger_surface: SGLang mxfp8_block_convert（gfx942 MXFP8 权重加载转换）；scale_u8 取值包含 0x00 或 0xFF；OCP MX v1.0 端点语义
   discovery: 2026-12-19 每日扫描
+  notes:
+  - '2026-12-20 回访：vLLM 同机制 PR #76029（open，2026-12-20）在 upcast block scales 时同样把 E8M0 0x00/0xFF 解码为 0/+Inf；修复用 FP32 位型给出 2^-127 与 quiet NaN，256 个码与 PyTorch 对齐；未核实合入/发布。'
 migration:
   method: scan
   scanned: '2026-12-19'
@@ -48,6 +52,10 @@ migration:
   - date: '2026-12-20'
     fields:
     - pattern
+  - date: '2026-12-20'
+    fields:
+    - evidence
+    - original.notes
   audit:
     round: daily-audit-2026-12-20
     base:
