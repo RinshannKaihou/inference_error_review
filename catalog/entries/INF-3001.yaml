@@ -4,10 +4,10 @@ slug: vllm_fp8_lora_1d_activation_scale_ignored
 aliases: []
 title: FP8 LoRA 1D 激活 scale 被全批复用
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
-  - subsystem: 算子/内核
+  - subsystem: 量化
     stack: vllm
     component: FP8 LoRA shrink/expand
   behavior: shrink/expand kernel 只在 a_scale.ndim>1 时取 stride，1D per-token a_scale（M>1）被当标量、stride 置 0，全批 token 复用 a_scale[0]。
@@ -38,3 +38,17 @@ original:
 migration:
   method: scan
   scanned: '2026-12-19'
+  audit:
+    round: daily-audit-2026-12-20
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    corrected:
+      subsystem:
+        from: 算子/内核
+        to: 量化

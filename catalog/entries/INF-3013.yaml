@@ -4,7 +4,7 @@ slug: ttnn_moreh_softmax_abs_pow_output_shape_overwrite
 aliases: []
 title: moreh softmax 输出形状未校验越界覆写
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 算子/内核
@@ -14,7 +14,7 @@ cause:
 effect:
   objects:
   - 数值结果
-  detail: 1×1×512×512 输入配 1×1×32×512 输出：调用成功，另一个 1×1×256×512 张量全部 131072/131072 值被覆写；moreh_softmax 还接受 ROW_MAJOR 输出写 tile。
+  detail: 512×512 输入配 32×512 预分配输出时调用不报错，按完整结果大小写穿输出缓冲，另一个 1×1×256×512 张量 131072/131072 值被覆写；moreh_softmax 传 ROW_MAJOR 输出也会写入 tile。
   visibility: 静默错误
 mitigation:
   detect: 用小尺寸预分配输出调用 ttnn.moreh_softmax/abs_pow 并检查相邻分配张量是否被改写、输出是否被接受；与其他会拒绝错形状的 moreh 算子对照。
@@ -38,3 +38,15 @@ original:
 migration:
   method: scan
   scanned: '2026-12-19'
+  audit:
+    round: daily-audit-2026-12-20
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    rewritten:
+    - detail

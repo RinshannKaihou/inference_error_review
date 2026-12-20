@@ -4,18 +4,19 @@ slug: vllm_ascend_fia_causal_sliding_window_off_by_one
 aliases: []
 title: FIA 因果滑窗 W 与 W-1 差一致多算一个键
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
-  - subsystem: 模型定义
+  - subsystem: 算子/内核
     stack: vllm-ascend
     component: 因果 FIA 滑窗掩码
   behavior: FIA 计数“之前的键”，而大小 W 的因果滑窗包含当前 token；共享 causal FIA mask helper 直接传 W，使首个窗外键在位置 W 仍被计入，应传 W-1。
 effect:
   objects:
+  - 数值结果
   - 隐状态
   - 输出内容
-  detail: Ascend950DT：triton 单测 58/60→60/60，sliding-window prefill 7/10→10/10，paged decode/chunked prefill 4/20→20/20；全注意力与非因果路径不变。
+  detail: Ascend950DT：test_fia_non_pa_inputs.py 58/60→60/60；sliding-window prefill 7/10→10/10；paged decode/chunked prefill 4/20→20/20；全注意力与非因果mask不变。
   visibility: 静默错误
 mitigation:
   detect: 以零 Q/K 加哨兵值构造因果滑窗边界探针，比较 FIA 与直接对可见键求均值；覆盖 paged decode 与 chunked prefill 的窗口边界。
@@ -39,3 +40,22 @@ original:
 migration:
   method: scan
   scanned: '2026-12-19'
+  audit:
+    round: daily-audit-2026-12-20
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    corrected:
+      subsystem:
+        from: 模型定义
+        to: 算子/内核
+      effect:
+        from: 隐状态
+        to: 数值结果
+    rewritten:
+    - detail

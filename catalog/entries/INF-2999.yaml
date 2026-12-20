@@ -4,13 +4,13 @@ slug: vllm_synthetic_rejection_sampling_token0
 aliases: []
 title: synthetic 拒采残差空时静默输出 token 0
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 解码/采样
     stack: vllm
     component: MRV2 synthetic 拒采
-  behavior: synthetic 模式接受判定不看 p(x)，仅按 u<rate 拒采；top_p 只留 draft token 时残差全 -inf，tl.argmax 全 -inf 块返回 block0 index0，写出 token 0。
+  behavior: synthetic接受判定不看p、仅按u<rate；自信模型top_p常只留一个token，若其为draft且被synthetic拒绝，残差处处-inf，tl.argmax取block0索引0，写出token0。
 effect:
   objects:
   - 输出内容
@@ -32,6 +32,7 @@ evidence:
 relations:
 - kind: var
   target: INF-2718
+pattern: PAT-INF-0208
 original:
   mechanism: 'vllm-project/vllm PR #75767（open，Fixes issue #75593，2026-12-19 窗口内）：MTP 投机解码启用 rejection_sample_method=synthetic 与 top_p=0.95 时，MRV2 拒采器会在正常文本中写出 token id 0（该模型 tokenizer 下为 !），输出类似 We need! User asks in English: "Write! a long! story! ..."，无任何报错；top_p=1.0 时不出现。根因：被拒位置从残差 max(p-q,0) 重采样，_resample_kernel 对每 1024-token 块取残差 Gumbel argmax，_insert_resampled_kernel 再对块最大值取 argmax，两者都假设残差有质量；标准拒采保证这点（只有 p(x)<q(x) 才拒），但 synthetic 模式 _rejection_kernel 只按 u<rate 接受、不看 p，自信模型 top_p 常只保留一个 token，若该 token 是 draft 且被 synthetic 拒绝，则残差处处 -inf；tl.argmax 对全 -inf 块返回 block 0，其 local argmax 为 index 0，于是采样器写出 token 0（目标 logit 为 -inf）。报告者临时 debug 打印显示 5 个请求 427 个重采样位置中 52 个写 token 0 且均目标 logit=-inf；一旦上下文出现若干 !，模型开始自己预测 !，比例持续增长。直接调用 rejection_sample()（目标只留 1234、every draft 1234、synthetic rate 0）也可复现。'
   source: '2026-12-19 每日扫描（GitHub 七仓 7 日窗口 created:>=2026-12-12）。https://github.com/vllm-project/vllm/pull/75767 （open；Fixes #75593（issue body 引用；#75593 未在今日 7 日窗口查询命中））'
@@ -41,3 +42,16 @@ original:
 migration:
   method: scan
   scanned: '2026-12-19'
+  updates:
+  - date: '2026-12-20'
+    fields:
+    - pattern
+  audit:
+    round: daily-audit-2026-12-20
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel: []
+    rewritten:
+    - behavior

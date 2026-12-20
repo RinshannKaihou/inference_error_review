@@ -4,7 +4,7 @@ slug: transformers_deepgemm_ue8m0_coercion
 aliases: []
 title: transformers DeepGEMM UE8M0 scale 错位
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 量化
@@ -13,8 +13,8 @@ cause:
   behavior: SM90 前就把 UE8M0 块 scale 沿 dim=-2 展开致 DeepGEMM 报错；SM100 用 expected_mn//sf.size(-2) 推 gran_mn，N%128!=0 时块边界错位。
 effect:
   objects:
-  - 模型权重
   - 数值结果
+  - 模型权重
   detail: SM90 块状 UE8M0 权重直接 RuntimeError sf.size(-2)==ceil_div（不在 fallback 捕获列表）；SM100 N=576 得 575 行，N=192 时第 96..127 行错用 block1 scale。
   visibility: 静默错误
 mitigation:
@@ -39,3 +39,17 @@ original:
 migration:
   method: scan
   scanned: '2026-12-19'
+  audit:
+    round: daily-audit-2026-12-20
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    corrected:
+      effect:
+        from: 模型权重
+        to: 数值结果

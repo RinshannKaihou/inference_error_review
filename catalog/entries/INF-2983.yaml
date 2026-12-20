@@ -4,7 +4,7 @@ slug: ge_autofuse_jit_drops_dynamic_options
 aliases: []
 title: GE AutoFuse JIT 丢动态图选项致多 shape 静默错
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 编译器
@@ -15,7 +15,7 @@ effect:
   objects:
   - 数值结果
   - 输出内容
-  detail: TF 动态图 Data 带首步 shape 时开启 AutoFuse：第 2/3/4 个 shape {2,28,28,3}/{13,28,28,3}/{5,30,32,3} 均静默返回首步 {1,28,28,3}；Shape 算子还被提前折叠为 {1,28,28,3}。
+  detail: TensorFlow 动态执行、Data 节点带首步 shape 并传 dynamic_execute 与 dataInputsShapeRange、开启 AutoFuse JIT 时，第2/3/4个shape均静默返回首步{1,28,28,3}；Shape算子返回首步常量。
   visibility: 静默错误
 mitigation:
   detect: 构造 Data 带初始 shape 且图选项传 dynamic_execute 与 dataInputsShapeRange 的多 shape E2E 用例，依次执行多个不同 shape 并断言输出 shape 与 Shape 算子结果。
@@ -39,3 +39,12 @@ original:
 migration:
   method: scan
   scanned: '2026-12-19'
+  audit:
+    round: daily-audit-2026-12-20
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel: []
+    rewritten:
+    - detail

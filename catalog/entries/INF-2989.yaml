@@ -4,19 +4,19 @@ slug: asdsip_fft_async_lifetime
 aliases: []
 title: ASDSIP FFT 异步任务资源提前释放致错值
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 算子/内核
     stack: torch_npu
     component: ASDSIP FFT 异步任务
-  behavior: 提交后回调由队列线程执行，但 workspace、输入输出存储与无损 handle 未保持到同步完成；handle 来自无锁 LRU 缓存，可被淘汰销毁或被并发改写流/workspace。
+  behavior: ASDSIP FFT 回调异步执行时仍使用已析构归还的局部 workspace；描述符不持有输入输出存储；默认容量 10、无锁 plan 缓存的 handle 可在回调在途时被缓存淘汰/清空/缩容销毁，或被并发改状态。
 effect:
   objects:
   - 数值结果
   - 输出内容
   detail: torch.fft.* 与 STFT 在异步队列、缓存淘汰/清空/缩容、多流、多设备、双线程混合参数下可出现结果错误、异常或崩溃；issue 为静态审查，PR 补回归。
-  visibility: 静默错误
+  visibility: 不可复现
 mitigation:
   detect: 覆盖 TASK_QUEUE_ENABLE=0/1/2、非默认流、多流/多设备、多线程混合参数及缓存淘汰/清空/缩容，对 FFT/STFT 结果与参考比对并检查崩溃与资源释放。
   fix: PR https://gitcode.com/Ascend/op-plugin/merge_requests/6646 （open，串行化 handle 并共享持有；未核实合入/发布）
@@ -41,3 +41,19 @@ original:
 migration:
   method: scan
   scanned: '2026-12-19'
+  audit:
+    round: daily-audit-2026-12-20
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    corrected:
+      visibility:
+        from: 静默错误
+        to: 不可复现
+    rewritten:
+    - behavior

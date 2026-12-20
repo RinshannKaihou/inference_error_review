@@ -4,7 +4,7 @@ slug: sglang_mxfp8_ue8m0_endpoint_decode
 aliases: []
 title: SGLang UE8M0 端点码 0/255 解码错
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 量化
@@ -34,6 +34,7 @@ evidence:
 relations:
 - kind: var
   target: INF-2979
+pattern: PAT-INF-0256
 original:
   mechanism: 'sgl-project/sglang issue #59633（open，2026-12-19 窗口内）与 PR #59639（open）：python/sglang/srt/layers/quantization/mxfp8_block_convert.py:25-27 的 _ue8m0_to_fp32(scale_u8) 用 (scale_u8.to(int32) << 23).view(float32) 把 UE8M0 字节按 FP32 指数位直接解码；这在 1<=v<=254 时等于 2^(v-127)，但端点错误：v=0（0x00）返回 0.0 而非 2^-127≈5.87747e-39（FP32 位型 0x00400000），使 dequant_mxfp8_2d_to_bf16 中被反量化本可表示为正常 BF16 的块（如 16.0*2^-127=9.404e-38 > BF16 smallest normal）被清零；v=255（0xFF）返回 +inf 而非 OCP MX v1.0 Table 2 规定的 NaN，使非零权重块传播 +inf。该函数在权重加载时由 fp8.py 的 MXFP8 转换调用（gfx942）。PR 修正端点解码。'
   source: 2026-12-19 每日扫描（GitHub 七仓 7 日窗口 created:>=2026-12-12）。https://github.com/sgl-project/sglang/issues/59633 https://github.com/sgl-project/sglang/pull/59639 （issue open；PR open）
@@ -43,3 +44,19 @@ original:
 migration:
   method: scan
   scanned: '2026-12-19'
+  updates:
+  - date: '2026-12-20'
+    fields:
+    - pattern
+  audit:
+    round: daily-audit-2026-12-20
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    uncertain:
+    - visibility

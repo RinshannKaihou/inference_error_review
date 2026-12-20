@@ -4,7 +4,7 @@ slug: vllm_triton_scaled_mm_scale_stride_ignored
 aliases: []
 title: triton_scaled_mm 忽略 scale 步长错值
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 量化
@@ -31,6 +31,7 @@ evidence:
 relations:
 - kind: var
   target: INF-0748
+pattern: PAT-INF-0063
 original:
   mechanism: 'vllm-project/vllm PR #75839（open，2026-12-19 窗口内）：vllm/model_executor/layers/quantization/compressed_tensors/triton_scaled_mm.py 的 scaled_mm_kernel 用 scale_a_ptr + offsets_scale_am / scale_b_ptr + offsets_scale_bn 按键单位步长索引 scale_a、scale_b，但 triton_scaled_mm 既不检查 scale_a/scale_b 连续性，也没把它们的行 stride 传进 kernel（对 strided 1D 视图做 reshape(-1,1) 仍得到 stride(0)>1 的非连续视图）。因此传入 strided scale 视图（如 2D 列切片 scales[:, :1] 或 1D 步长切片 scales[::k]）时，每行/列从 index 0 之后读到错误内存地址，输出静默错误。修复把 scale_a.stride(0)、scale_b.stride(0) 作为 stride_scale_a、stride_scale_b 传入 kernel，并用 tl.int64 乘 stride 计算指针（连续/标量 scale 零开销）。验证（NVIDIA H20 SM90，main a6768a2ac6）：新增 test_scaled_mm_strided_scales 在 int8 与 fp8 下覆盖 2D 列切片与 1D 步长视图，修复前 4 failed，8179/8192 元素不匹配、最大绝对差 516.0。'
   source: 2026-12-19 每日扫描（GitHub 七仓 7 日窗口 created:>=2026-12-12）。https://github.com/vllm-project/vllm/pull/75839 （open；含 SM90 复现）
@@ -40,3 +41,14 @@ original:
 migration:
   method: scan
   scanned: '2026-12-19'
+  updates:
+  - date: '2026-12-20'
+    fields:
+    - pattern
+  audit:
+    round: daily-audit-2026-12-20
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel: []

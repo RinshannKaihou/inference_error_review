@@ -13,6 +13,7 @@ cause:
   behavior: host 按 32 字节、kernel 按 64 元素对齐 ubFactor，192KiB UB 时首 tile 越界读 8 元素并把输出写坏上一 tile 槽，致同请求 token 重复。
 effect:
   objects:
+  - 数值结果
   - 输入编码
   - 输出内容
   detail: batch 40、device 192KiB 时 ubFactor=6136，首个 tile 读 token 缓冲外 8 元素、写输出缓冲外 8 元素到仍存上一 tile 的槽，导致同一请求内 token 重复；CPU 仿真检出 CompareScalar size 越界。
@@ -39,3 +40,21 @@ original:
 migration:
   method: scan
   scanned: '2026-12-19'
+  audit:
+    round: daily-audit-2026-12-20
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    corrected:
+      effect:
+        from: 输入编码
+        to: 数值结果
+    issue_unfixed:
+    - behavior
+    held:
+    - issue_unfixed

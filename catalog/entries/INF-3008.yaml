@@ -4,7 +4,7 @@ slug: sglang_phi3_longrope_threshold_off_by_one
 aliases: []
 title: Phi3 LongRoPE 长表切换阈值差一
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 位置编码
@@ -15,7 +15,7 @@ effect:
   objects:
   - 数值结果
   - 隐状态
-  detail: 位置 0..k（长度 k+1）时 256/288 元素与参考不一致；位置 k 用 long_cos_sin_cache[0] 而非 position k；改为 positions >= k 后 4 tests 通过。
+  detail: 序列长度 k+1 或 decode 位于位置 k 时，位置 0..k-1 读短表，位置 k 索引 long_short 第 k 行，该行是 long_cos_sin_cache[0]（位置 0 而非 k），RoPE 旋转相位全错；修复前 k 边界测试与 CUDA 版本 256/288 元素不匹配。
   visibility: 静默错误
 mitigation:
   detect: 对 Phi3 模型构造长度 k-1、k、k+1 的位置序列，比较 long_short_cos_sin_cache 选中的 cos/sin 与参考；覆盖 CPU/CUDA。
@@ -39,3 +39,12 @@ original:
 migration:
   method: scan
   scanned: '2026-12-19'
+  audit:
+    round: daily-audit-2026-12-20
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel: []
+    rewritten:
+    - detail
