@@ -4,7 +4,7 @@ slug: sglang_pd_aux_rows_wrong_stride_mooncake_nixl
 aliases: []
 title: PD 分离 aux 行按错误 stride 写覆盖
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: KV缓存
@@ -13,9 +13,9 @@ cause:
   behavior: 默认 Mooncake/NIXL decode 不注册 aux row sizes，prefill 按自身行 stride 写 RDMA；decode 跑 draft 而 prefill 不跑时行更宽，slot 1 写进 slot 0。
 effect:
   objects:
+  - 隐状态
   - 跨请求/跨样本数据
   - KV状态
-  - 输出内容
   detail: SGLang PD 分离用 Mooncake/NIXL，decode 侧启用 draft 模型而 prefill 侧未启用时，prefill 写 aux rows 的 stride 小于 decode 期望，行数据互相覆盖，decode 收到错位 hidden states，输出静默错误。
   visibility: 静默错误
 mitigation:
@@ -40,3 +40,19 @@ original:
 migration:
   method: scan
   scanned: '2026-12-20'
+  audit:
+    round: daily-audit-2026-12-21
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    corrected:
+      effect:
+        from: 跨请求/跨样本数据
+        to: 隐状态
+    uncertain:
+    - subsystem

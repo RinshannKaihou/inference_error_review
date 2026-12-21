@@ -4,13 +4,13 @@ slug: sglang_engram_history_stale_decode_wrong_hash
 aliases: []
 title: 混合步转 extend 读取陈旧 Engram 历史
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 调度/服务
     stack: sglang
     component: ScheduleBatch
-  behavior: DP attention + prefill graph 下，prepare_mlp_sync_batch 把 decode 转 one-token extend，EngramHasher 按行读 stale history。
+  behavior: DP attention+breakable prefill CUDA graph，调度器备好Engram输入后prepare_mlp_sync_batch可能晚转解码为one-token extend，EngramHasher按行读旧表
 effect:
   objects:
   - 输入编码
@@ -40,3 +40,15 @@ original:
 migration:
   method: scan
   scanned: '2026-12-20'
+  audit:
+    round: daily-audit-2026-12-21
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    rewritten:
+    - behavior

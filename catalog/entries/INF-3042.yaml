@@ -4,7 +4,7 @@ slug: vllm_ascend_swap_blocks_impl_off_by_one_oob
 aliases: []
 title: swap_blocks_impl 块索引上界差一越界
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: KV缓存
@@ -34,6 +34,7 @@ evidence:
 relations:
 - kind: var
   target: INF-2742
+pattern: PAT-INF-0185
 original:
   mechanism: 'vllm-project/vllm-ascend issue #27280（open，2026-12-20，A2 910B2，commit 8edc0f26）与 PR #27281：vllm_ascend 暴露 C++ 自定义算子 torch.ops._C_ascend.swap_blocks(x,y,z)（csrc/torch_binding.cpp 的 swap_blocks_impl，VLLM_ENABLE_ATB_AND_DIRECT_KERNELS 打开时在 A2/A3 编译），通过 aclrtMemcpyAsync 在 NPU HBM/CPU 间或同 NPU 内搬运固定大小 KV cache block。max_src_block=src.size(0)、max_dst_block=dst.size(0) 表示块数，合法零基索引是 [0,size(0)-1]，但两个 TORCH_CHECK 用 <= 而非 <，放行 src_block_number==src.size(0) 或 dst_block_number==dst.size(0)。越界块号计算 src_offset=block*block_size_in_bytes/dst_offset 后提交 aclrtMemcpyAsync：dst 越界时静默覆盖 dst 之后 block_size_in_bytes 字节（NPU HBM 或主机内存），src 越界时静默读取 src 之后同样字节写入目标。此外校验与提交在同一循环，后续行失败时前面已入队的拷贝仍会执行；aclrtMemcpyAsync 返回码被丢弃；src/dst rank、连续性、每块字节数一致、block_mapping 形状与 int64 dtype 均未校验；OptionalNPUGuard 在检查至少一个 tensor 在 NPU 前就构造。PR 改为严格 <、两遍预校验、校验 device/layout/mapping 并检查每个 memcpy 返回码。'
   source: 2026-12-20 每日扫描（NPU 共享批次 batch-20261220T230022920045-jgmh8u9o）。https://github.com/vllm-project/vllm-ascend/issues/27280 （open）；修复 PR https://github.com/vllm-project/vllm-ascend/pull/27281 （open）
@@ -43,3 +44,14 @@ original:
 migration:
   method: scan
   scanned: '2026-12-20'
+  updates:
+  - date: '2026-12-21'
+    fields:
+    - pattern
+  audit:
+    round: daily-audit-2026-12-21
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel: []

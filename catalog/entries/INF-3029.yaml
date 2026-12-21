@@ -4,7 +4,7 @@ slug: sglang_triton_dcp_prefix_extend_kv_head_shrink
 aliases: []
 title: Triton DCP 前缀扩展只读部分 KV 头
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 算子/内核
@@ -13,8 +13,8 @@ cause:
   behavior: 当前 chunk 把 k/v 覆盖成 rank 本地切片，前缀 pass 用 k[:0]/v[:0] 构造 empty_k/empty_v 时沿用缩小后的头数，extend_attention_fwd 的 kv_group_num 被放大。
 effect:
   objects:
-  - KV状态
   - 数值结果
+  - KV状态
   - 输出内容
   detail: SGLang DCP>1 且 layer.tp_k_head_num>1（如 Qwen3.5-0.8B TP2/DCP2）做多 chunk prefill 或前缀命中时，后续 query 头只关注缓存 KV 的一个子集（所有头读 KV head 0），输出静默错误。
   visibility: 静默错误
@@ -40,3 +40,17 @@ original:
 migration:
   method: scan
   scanned: '2026-12-20'
+  audit:
+    round: daily-audit-2026-12-21
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    corrected:
+      effect:
+        from: KV状态
+        to: 数值结果

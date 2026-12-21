@@ -4,7 +4,7 @@ slug: vllm_ascend_entropy_verify_zero_prob_underflow
 aliases: []
 title: Entropy Verify 下溢接受零概率草稿
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 解码/采样
@@ -13,8 +13,8 @@ cause:
   behavior: _entropy_verify 检查 draft_prob>0 并用非严格 >= 比较 target_prob/draft_prob 与 threshold*u；threshold*u 下溢 0 时 target_prob=0 草稿被接受。
 effect:
   objects:
-  - 输出分布
   - 输出内容
+  - 输出分布
   detail: MRv2 开 enable_entropy_verify 且标准验证时，高熵或大 posterior_alpha 使 threshold*u 下溢为 0，被 top-k/top-p/grammar 屏蔽的零概率 draft token 被静默接受，输出禁用 token。
   visibility: 静默错误
 mitigation:
@@ -34,6 +34,7 @@ evidence:
 relations:
 - kind: var
   target: INF-1833
+pattern: PAT-INF-0262
 original:
   mechanism: 'vllm-project/vllm-ascend issue #27270（open，2026-12-20，MRv2 / 910B2 / CANN 9.2.1）与 PR #27271：vllm_ascend/worker/v2/spec_decode/rejection_sampler_utils.py 的 rejection_sample 在 enable_entropy_verify=True 时用 _compute_entropy_threshold() 在 FP32 计算 threshold=min(exp(-entropy*posterior_alpha), posterior_threshold)。标准（非 block）验证路径的 Triton helper _entropy_verify() 只检查 valid_prob = draft_prob > 0.0，并计算 target_prob/draft_prob >= threshold*u。当 threshold 本身下溢（entropy*posterior_alpha>=103.98，或 subnormal 冲零时约 88.72；如 1024-token 均匀分布 entropy≈6.9315 配 posterior_alpha=20，或 151936-token 均匀分布 entropy≈11.9312 配 posterior_alpha=9），或 threshold*u 乘积下溢为 0（u 下限 4.6566e-10），或调用方传 u=0，target_log_prob=-inf、target_prob=0 的 draft token 满足 0.0/draft_prob >= 0.0 被接受。被 top_k/top_p/min_p/logit bias/bad-word/结构化输出 grammar 用 -inf 屏蔽的 token 因此可能被发出。Block Verification 路径已有 (h>0.0)&(threshold*u<=h) 防护；PR 把 valid_prob 改为 target_prob>0.0 & draft_prob>0.0，并在 E2E 增加 posterior_alpha=200 的 masked draft 用例。'
   source: 2026-12-20 每日扫描（NPU 共享批次 batch-20261220T230022920045-jgmh8u9o）。https://github.com/vllm-project/vllm-ascend/issues/27270 （open）；修复 PR https://github.com/vllm-project/vllm-ascend/pull/27271 （open）
@@ -43,3 +44,18 @@ original:
 migration:
   method: scan
   scanned: '2026-12-20'
+  updates:
+  - date: '2026-12-21'
+    fields:
+    - pattern
+  audit:
+    round: daily-audit-2026-12-21
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel: []
+    corrected:
+      effect:
+        from: 输出分布
+        to: 输出内容

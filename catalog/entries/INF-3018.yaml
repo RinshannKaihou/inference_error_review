@@ -13,10 +13,10 @@ cause:
   behavior: FP16 logits=-20 时 sigmoid 分数全舍入为 0，选中权重归约和 0/0；有 correction bias 时选择分非零但从无 bias 分数 gather 的权重和仍为 0。
 effect:
   objects:
+  - 数值结果
   - 输出分布
   - 隐状态
-  - 输出内容
-  detail: 关闭 fused dispatch 的 sigmoid grouped_topk，FP16 logits 约 -20（top-2 scale 2.5）产生 NaN 路由权重；-120 行在 FP32 也下溢为两个有限 0，MoE 输出随之异常/NaN，无报错。
+  detail: 关闭 fused dispatch 后走未融合 sigmoid grouped_topk，FP16 logits 约 -20 或更低（top-2 scale 2.5）产生 NaN 路由权重，MoE 输出异常/NaN；带 correction bias 也可能复现，无报错。
   visibility: 数值异常
 mitigation:
   detect: 关闭 fused dispatch，用 FP16 logits 行 -20/-120、top-2、scale 2.5、带/不带 correction bias 调 grouped_topk，检查权重和与 NaN，并与 fused/参考对比。
@@ -40,3 +40,23 @@ original:
 migration:
   method: scan
   scanned: '2026-12-20'
+  audit:
+    round: daily-audit-2026-12-21
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    corrected:
+      effect:
+        from: 输出分布
+        to: 数值结果
+    rewritten:
+    - detail
+    issue_unfixed:
+    - behavior
+    held:
+    - issue_unfixed

@@ -4,18 +4,18 @@ slug: ops_math_log_add_exp_missing_barriers
 aliases: []
 title: log_add_exp 缺同步屏障与空闲核防护
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 算子/内核
     stack: cann
     component: log_add_exp kernel/tiling
-  behavior: 通用标量广播与 FP32 inf+nan 修正缺 S→V/V→S/S→MTE3 屏障，向量依赖链缺 PIPE_V 屏障，空闲核 blockLength 为负，tiling 未拦 rank>8、非正维与 int64 溢出。
+  behavior: 通用广播与FP32特值修正缺S→V/V→S/S→MTE3屏障，向量链缺PIPE_V；空闲核当blockFactor*GetBlockIdx()>=totalLength仍传<=0长度；tiling未校验rank>8、非正维、int64溢出。
 effect:
   objects:
   - 数值结果
   - 输出内容
-  detail: CANN ops-math log_add_exp 在 FP32 inf+nan、通用标量广播、空闲核或多 tile 时可静默返回错值/NaN；rank>8 越界读 strides，空张量 tiling 除零，均无报错。
+  detail: log_add_exp走通用标量广播、FP32 inf+nan特值修正、多tile或空闲核时可不报错但可能返回错值/NaN；rank>8输入在kernel偏移计算时越界读stride数组，空张量在tiling阶段整数除零崩溃。
   visibility: 静默错误
 mitigation:
   detect: 构造 FP32 inf+nan、标量广播、空闲核、多 tile 与 rank>8/空维输入，与 torch 逐元素比对并开启 racecheck。
@@ -41,3 +41,16 @@ original:
 migration:
   method: scan
   scanned: '2026-12-20'
+  audit:
+    round: daily-audit-2026-12-21
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    rewritten:
+    - behavior
+    - detail

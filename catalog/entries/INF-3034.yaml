@@ -4,7 +4,7 @@ slug: ttmetal_glm53_zero_top_p_cutoff_argmax
 aliases: []
 title: 极小 top-p 舍入为零后首 token 越出核
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 解码/采样
@@ -13,9 +13,9 @@ cause:
   behavior: TT vLLM 插件把极小正 top-p（如 1e-50）舍入为 0，generator_vllm.py 在 top-p=0 时跳过过滤；prefill 未按零阈值回退 argmax，从完整分布采样。
 effect:
   objects:
-  - 输出分布
   - 输出内容
-  detail: tt-metal GLM-5.3-Flash 开设备采样、top-p=1e-50 时，prefill 首 token 不在预期单 token nucleus 内，可生成任意 token；decode 路径对零阈值返回最高 logit，两条路径不一致。
+  - 输出分布
+  detail: tt-metal GLM-5.3-Flash 开设备采样、top-p=1e-50 等极小正值被舍入为 0 时，prefill 从完整分布采样，首个生成 token 可能完全不在预期单 token nucleus 内；decode 对零阈值返回最高 logit，两路径不一致。
   visibility: 静默错误
 mitigation:
   detect: 在 GLM-5.3-Flash 设备采样路径用 top-p=1e-50（FP32 舍入为 0）与普通 top-p 对照，检查 prefill 首 token 与 decode 路径；用合成 logits/fake sampler 回归。
@@ -32,6 +32,7 @@ evidence:
 relations:
 - kind: var
   target: INF-2593
+pattern: PAT-INF-0208
 original:
   mechanism: 'tenstorrent/tt-metal PR #70650（open，2026-12-20）：设备采样开启时，极小正 top-p（如 1e-50）在 TT vLLM 插件中会舍入为 FP32 0；generator_vllm.py 在 top-p=0 时跳过 top-p 过滤，而 prefill 路径没有像 decode 一样对零 cutoff 返回 argmax，于是首 token 从完整分布采样，可能落在预期单 token nucleus 之外。PR 让 prefill 对零 cutoff 返回最高 logit（复用 prefill 已算出的 argmax），与 decode 行为一致。验证：两个采样测试在原实现 1 失败 1 通过，修复后 2 通过；完整 host 文件 23→24 通过（另 2 个既有失败为 Windows 缓存权限/缺 ttnn.device，与本次无关）；CPU 确认 1e-50 在 float32 下变成 0；未跑设备/在线 vLLM。'
   source: 2026-12-20 每日扫描（GitHub 七仓 7 日窗口 created:>=2026-12-13）。https://github.com/tenstorrent/tt-metal/pull/70650 （open）
@@ -41,3 +42,25 @@ original:
 migration:
   method: scan
   scanned: '2026-12-20'
+  updates:
+  - date: '2026-12-21'
+    fields:
+    - pattern
+  audit:
+    round: daily-audit-2026-12-21
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    corrected:
+      effect:
+        from: 输出分布
+        to: 输出内容
+    rewritten:
+    - detail
+    uncertain:
+    - title

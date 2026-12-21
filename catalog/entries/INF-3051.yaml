@@ -4,7 +4,7 @@ slug: trtllm_force_deterministic_ignored_glm52_nvfp4
 aliases: []
 title: FORCE_DETERMINISTIC 对 GLM-5.2 NVFP4 静默失效
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 运行时/执行
@@ -34,6 +34,7 @@ evidence:
 relations:
 - kind: var
   target: INF-0329
+pattern: PAT-INF-0094
 original:
   mechanism: 'NVIDIA/TensorRT-LLM issue #24354（open，2026-12-20，main 5c5b1bf5e）与 PR #24355：设置 FORCE_DETERMINISTIC=1 后服务 nvidia/GLM-5.2-NVFP4（--tp_size 4 --ep_size 4），ModelConfig 的 moe_disable_finalize_fusion 已显示 True，但 tensorrt_llm/_torch/modeling_v2/models/glm_moe_dsa/routing.py 的 route() 仍返回 ModelingV2Glm52Nvfp4Sm103Tep4。该 target 始终使用 fused finalize，其 bf16 原子加顺序随运行变化（kernel docstring 自述），因此同输入输出在不同运行间不可复现，FORCE_DETERMINISTIC 形同虚设。CPU 复现脚本只需 snapshot_download 配置文件并调用 route() 即可看到 target；PR 让路由在 FORCE_DETERMINISTIC 下回退到 built-in 模型。'
   source: 2026-12-20 每日扫描（GitHub 七仓 7 日窗口 created:>=2026-12-13）。https://github.com/NVIDIA/TensorRT-LLM/issues/24354 （open）；修复 PR https://github.com/NVIDIA/TensorRT-LLM/pull/24355 （open）
@@ -43,3 +44,20 @@ original:
 migration:
   method: scan
   scanned: '2026-12-20'
+  updates:
+  - date: '2026-12-21'
+    fields:
+    - pattern
+  audit:
+    round: daily-audit-2026-12-21
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    uncertain:
+    - subsystem
+    - detail

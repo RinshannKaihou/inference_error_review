@@ -4,7 +4,7 @@ slug: vllm_ascend_mrv2_eplb_allgather_redundant_experts
 aliases: []
 title: MRv2 EPLB 冗余专家 AllGather 错路由
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: MoE路由
@@ -34,6 +34,7 @@ evidence:
 relations:
 - kind: var
   target: INF-0354
+pattern: PAT-INF-0257
 original:
   mechanism: 'vllm-project/vllm-ascend issue #27268（open，2026-12-20，4×Ascend 910B2 A2，CANN 9.3.0，MRv2 VLLM_USE_V2_MODEL_RUNNER=1，DP=2/TP=2/EP=4，FULL_AND_PIECEWISE ACL graph，EPLB num_redundant_experts>0）与 PR #27269：在 MoECommType.ALLGATHER 下每个 EP rank 收到相同的 all-gathered token 行，各自把 logical expert ID 映射到 physical expert ID，只执行本地物理专家切片再跨 rank 求和 partial 输出，因此映射必须在所有 rank 一致。但 rank 无关的共享副本路由表 allgather_expert_replica_routing_table 与 use_allgather_eplb() 开关只对 Ascend A5（MoECommPolicy.CAPACITY_AND_WORLD_SIZE）生效，A2/A6（CAPACITY_AND_EXPERT_DENSITY）和 310P（ALLGATHER）回落到 rank 相关的 expert_replica_routing_table。当某逻辑专家在多个 EP rank 上都有副本时，各 rank 对同一 (token_row, logical_expert) 选出不同物理 slot：有的归属 0 个 rank 被静默丢弃，有的归属 2+ 个 rank 被重复执行并在归约时双计。无报错/警告，初始放置即发生（即使零重排），影响所有 EPLB 策略（default/stair）、动态/静态模式与同步/异步调度；单节点 A2 部署（ep_world_size<16）在 FUSED_MC2 不活跃时全部走 ALLGATHER，因此必中。PR 在所有 profile 上用 ep_rank=0 构建并原地刷新共享表，并把 use_allgather_eplb 拆成 routing 与 A5 load-mask 两个条件。'
   source: 2026-12-20 每日扫描（NPU 共享批次 batch-20261220T230022920045-jgmh8u9o）。https://github.com/vllm-project/vllm-ascend/issues/27268 （open）；修复 PR https://github.com/vllm-project/vllm-ascend/pull/27269 （open）
@@ -43,3 +44,19 @@ original:
 migration:
   method: scan
   scanned: '2026-12-20'
+  updates:
+  - date: '2026-12-21'
+    fields:
+    - pattern
+  audit:
+    round: daily-audit-2026-12-21
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    uncertain:
+    - effect

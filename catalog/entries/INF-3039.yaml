@@ -4,10 +4,10 @@ slug: vllm_ascend_moe_lora_dp_allgather_misroute
 aliases: []
 title: MoE LoRA DP>1 错配 AllGather 槽位
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
-  - subsystem: 并行切分
+  - subsystem: MoE路由
     stack: vllm-ascend
     component: PrepareAndFinalize
   behavior: AllGather 只聚 hidden_states/router_logits，不聚每 token LoRA slot；恢复路由把 gathered 序号 clamp 到 rank 本地索引，W8A8 只看本地 has_lora。
@@ -35,6 +35,7 @@ evidence:
 relations:
 - kind: var
   target: INF-1433
+pattern: PAT-INF-0261
 original:
   mechanism: 'vllm-project/vllm-ascend issue #27304（open，2026-12-20，A2/A3/A5，origin/main 5d301383，vLLM v0.35.0）与 PR #27305：MoE 模型开 LoRA 且 dp_size>1 或 pcp_size>1 时，即使各 rank 的 adapter→slot 映射完全相同，只要混有 LoRA、base-only 或空闲 dummy batch 就有两处错误。(1) PrepareAndFinalizeWithAllGather._prepare_with_dp_group() 只 pad/gather hidden_states 和 router_logits，不聚每 token LoRA slot indices；_recover_moe_lora_routing_allgather() 用 gathered token 数计算 orig_token=inv_perm//top_k，然后索引 rank 本地 token_lora_indices 并 clamp 到本地长度-1。各 rank 因此把本地 adapter slot 套到远端与 padding token：示例 dp_size=2/top_k=1，rank0 本地 [0] 而 gathered [0,-1] 恢复成 [0,0] 把 adapter0 注入 rank1 的 base token，rank1 本地 [-1] 把 gathered [0,-1] 恢复成 [-1,-1] 丢掉 rank0 的 LoRA delta。(2) PunicaWrapperNPU.update_metadata() 仅按本地 batch 设置 no_lora；一个 DP rank 有活跃 LoRA（no_lora=False）、对端 base-only/idle（no_lora=True）时，TokenDispatcherWithAll2AllV 一侧 with_quant=False 发 BF16 激活，对端 with_quant=True 多发一次 FP32 dynamic_scale AlltoAll 并走 INT8，HCCL collective 数/类型不匹配导致报错或挂起；AllGather 与 apply_moe_mlp 分支也会把 gathered 激活量化成 INT8 并跳过 quant_apply_mlp_with_moe_lora，丢掉远端 LoRA delta。PR 给 AscendMoELoRAContext 增加 is_distributed/gathered_lora_indices，gather 时用 -1 右填充并按 gathered 索引恢复，distributed 模式统一走 quant_apply_mlp_with_moe_lora。'
   source: 2026-12-20 每日扫描（NPU 共享批次 batch-20261220T230022920045-jgmh8u9o）。https://github.com/vllm-project/vllm-ascend/issues/27304 （open）；修复 PR https://github.com/vllm-project/vllm-ascend/pull/27305 （open）
@@ -44,3 +45,23 @@ original:
 migration:
   method: scan
   scanned: '2026-12-20'
+  updates:
+  - date: '2026-12-21'
+    fields:
+    - pattern
+  audit:
+    round: daily-audit-2026-12-21
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    corrected:
+      subsystem:
+        from: 并行切分
+        to: MoE路由
+    uncertain:
+    - effect
