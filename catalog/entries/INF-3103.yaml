@@ -1,0 +1,41 @@
+id: INF-3103
+legacy_ids: []
+slug: smla_ascend960_empty_query_rows_unwritten
+aliases: []
+title: SMLA 960 空 query 行不写回留脏值
+kind: 故障
+status: pending_audit
+cause:
+  objects:
+  - subsystem: 算子/内核
+    stack: cann
+    component: SMLA metadata 960
+  behavior: metadata 分核在剩余成本归零时结束，末尾 batch 无有效 KV/query 落在所有 FA 任务外，前向不做空行写回，AttentionOut 与 SoftmaxLse 保留输出缓冲原值。
+effect:
+  objects:
+  - 数值结果
+  - 输出内容
+  detail: 960DT TND 尾部 KV 空、BSND 尾部或全 Q 空时 AttentionOut/SoftmaxLse 末行保留预填值（HCA 8 行、OSP 5 行），eager 与 aclgraph 结果不一致；无报错。
+  visibility: 静默错误
+mitigation:
+  detect: 待定
+  fix: 修复 PR https://gitcode.com/cann/ops-transformer/merge_requests/20329 （merged，补 960 metadata 空行覆盖；发布未核实）
+labels:
+  stage: N/A
+  confidence: documented
+  coverage: NEW
+  discovered: '2026-12-22'
+remarks: ''
+evidence:
+- url: https://gitcode.com/cann/ops-transformer/merge_requests/20329
+  kind: gitcode_pr
+relations: []
+original:
+  mechanism: 'cann/ops-transformer PR #20329（merged，无关联 issue）：Ascend 960DT、CANN 9.3.0、arch92 DSL 前向中，SparseFlashMlaMetadata 在剩余计算成本归零时结束分核，末尾 batch 若无有效 KV 或有效 query 可能不在任何 FA 任务范围内，前向 kernel 因而无法执行这些行的空行写回，AttentionOut 和 SoftmaxLse 保留输出缓冲区旧值；eager 与 aclgraph 复用内存初值不同导致结果不同。修复在 AICPU 生成 metadata 时对 Ascend 960 启用空行覆盖：成本归零且末段在整行边界时把 FA 终点补到完整 batch，全部计算块为空时保留完整 Q 范围。真机验证 TND 尾部 KV 空、BSND 尾部 Q 空、BSND 全 Q 空三场景，修前 2 败 1 过，修后 3 过；预填缓冲区复核 HCA 8 行/OSP 5 行残值消失，eager/aclgraph 逐位一致。'
+  source: 2026-12-22 每日扫描（NPU 共享批次）。https://gitcode.com/cann/ops-transformer/merge_requests/20329 （merged）
+  behavior: 在 Ascend 960DT 上跑稀疏 MLA 注意力的 TND 尾部 KV 为空或 BSND 尾部/全部 query 为空的输入时，末尾若干行的 AttentionOut 和 SoftmaxLse 不会被写回，直接保留输出缓冲区原有脏值；eager 与 aclgraph 因缓冲区初值不同得到不同结果，接口无报错。
+  trigger_surface: Ascend960DT；CANN 9.3.0；arch92 DSL SparseFlashMlaMetadata；TND 尾部 KV 空、BSND 尾部/全部 Q 空；eager 与 aclgraph 输出缓冲复用。
+  discovery: 2026-12-22 每日扫描
+migration:
+  method: scan
+  scanned: '2026-12-22'
