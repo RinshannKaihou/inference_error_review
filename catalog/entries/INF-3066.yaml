@@ -4,7 +4,7 @@ slug: ops_nn_softplus_tiling_barriers
 aliases: []
 title: softplus FP32 ubDataNumber 覆盖与空闲核越界
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 算子/内核
@@ -15,7 +15,7 @@ effect:
   objects:
   - 数值结果
   - 输出内容
-  detail: FP32 softplus 在多 tile/空闲核/空张量上可能静默错值或越界读写 GM；源码审计+PR，未给端到端数值。接口正常返回。
+  detail: Ascend 910B/CANN 9.x 上调用 experimental softplus，FP32 输入、多 tile、空闲核或空张量、UB 分块路径时，算子通常正常返回、不抛异常，但可能给出错误数值或越界访问 GM；返回码难以看出异常。
   visibility: 静默错误
 mitigation:
   detect: 待定
@@ -41,3 +41,15 @@ original:
 migration:
   method: scan
   scanned: '2026-12-21'
+  audit:
+    round: daily-audit-2026-12-22
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    rewritten:
+    - detail

@@ -4,7 +4,7 @@ slug: sglang_renorm_triton_top_p_boundary
 aliases: []
 title: renorm_triton top-p 边界多保留 token
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 解码/采样
@@ -34,6 +34,7 @@ evidence:
 relations:
 - kind: var
   target: INF-1114
+pattern: PAT-INF-0263
 original:
   mechanism: 'sgl-project/sglang issue #60041（open，2026-12-21）：sglang/kernels/ops/sampling/renorm_triton.py（Triton/ROCm fallback，对应 FlashInfer/sgl_kernel 采样 renormalize）有两处语义分歧。(1) top_p_renorm_probs_triton:124-130 用 torch.searchsorted(cdf,(1.0-top_p),right=False) 取第一个 cdf≥1-top_p 的索引；当 cdf[i] 恰等于 1-top_p 时，保留 0..i 后剩余质量已经是 top_p，i 应被丢弃，right=False 却把 i 也保留，多出一个核外 token。(2) top_k_renorm_probs_triton 对 top_k=-1（关闭）的语义与 SGLang CUDA 实现 `_top_k_renorm_probs_internal`/FlashInfer 文档阈值契约不一致。两处都静默返回与参考实现不同的采样分布；PR #60067 修正 top_p 边界与禁用 top_k 的处理。与本库 INF-1114（vLLM CPU triton top-p 在边界丢弃/保留错 token）共享“triton top-p 边界包含性 off-by-one”机制；本条为 SGLang renorm_triton 反向多保留一个 token 且叠加 top_k=-1。'
   source: 2026-12-21 每日扫描。https://github.com/sgl-project/sglang/issues/60041 （open，2026-12-21）；修复 PR https://github.com/sgl-project/sglang/pull/60067 （open）
@@ -43,3 +44,17 @@ original:
 migration:
   method: scan
   scanned: '2026-12-21'
+  updates:
+  - date: '2026-12-22'
+    fields:
+    - pattern
+  audit:
+    round: daily-audit-2026-12-22
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max

@@ -4,10 +4,10 @@ slug: vllm_sparse_nccl_cutedsl_w13_layout
 aliases: []
 title: sparse_nccl 更新写坏 CuTe-DSL 交错 w13
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
-  - subsystem: 集合通信
+  - subsystem: 权重/检查点
     stack: vllm
     component: SparseNCCL weight engine
   behavior: SM90 默认 CuTe-DSL 把 w13 重排为交错布局；sparse_nccl 补丁经 _load_w13 仍按 checkpoint 行序写 gate/up，finish_weight_update 跳过 post-load 重排。
@@ -41,3 +41,17 @@ original:
 migration:
   method: scan
   scanned: '2026-12-21'
+  audit:
+    round: daily-audit-2026-12-22
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    corrected:
+      subsystem:
+        from: 集合通信
+        to: 权重/检查点

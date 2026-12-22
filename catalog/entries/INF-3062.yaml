@@ -4,17 +4,17 @@ slug: sgl_kernel_npu_alloc_extend_offset_oob
 aliases: []
 title: alloc_extend 字节偏移误作 int64 下标越界
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
-  - subsystem: 算子/内核
+  - subsystem: KV缓存
     stack: sgl-kernel-npu
     component: AscendC alloc_extend
   behavior: 按字节分配的 input_que 用 int64 下标取 [S]/[2S]，operator[] 乘 8 使 seq_lens/last_loc 落缓冲外；后续 InitBuffer 从 3S 起分配并覆盖 last_loc。
 effect:
   objects:
-  - 数值结果
   - KV状态
+  - 数值结果
   detail: batch_size≥1 时 seq_lens/last_loc 落在 input_que 之外，free_pages DMA 在读取 last_loc 前覆盖它，GM 中 out_indices 被静默写坏；CPU 调试立即 abort，设备路径无报错。
   visibility: 静默错误
 mitigation:
@@ -39,3 +39,20 @@ original:
 migration:
   method: scan
   scanned: '2026-12-21'
+  audit:
+    round: daily-audit-2026-12-22
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    corrected:
+      subsystem:
+        from: 算子/内核
+        to: KV缓存
+      effect:
+        from: 数值结果
+        to: KV状态

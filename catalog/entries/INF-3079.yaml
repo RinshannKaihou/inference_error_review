@@ -4,13 +4,13 @@ slug: trtllm_rocketkv_padding_minmax
 aliases: []
 title: RocketKV KT cache 归约把零填充计入 min/max
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
-  - subsystem: 算子/内核
+  - subsystem: KV缓存
     stack: tensorrt-llm
     component: rocket_update_kt_cache
-  behavior: 部分页加载 masked key 用 other=0.0 填充后直接对整个 kt_page_size 轴做 tl.min/tl.max，未排除无效 lane；0 污染页级 min/max，影响稀疏注意力选页。
+  behavior: 部分页加载 masked key 用 other=0.0 填充后直接对最后一维做 tl.min/tl.max，未排除无效 lane；0 被计入 min/max，拉低/污染该页 KT 缓存统计量，真实 key 全为正/全为负时尤其明显。
 effect:
   objects:
   - KV状态
@@ -41,3 +41,19 @@ original:
 migration:
   method: scan
   scanned: '2026-12-21'
+  audit:
+    round: daily-audit-2026-12-22
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    corrected:
+      subsystem:
+        from: 算子/内核
+        to: KV缓存
+    rewritten:
+    - behavior

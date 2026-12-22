@@ -4,13 +4,13 @@ slug: vllm_unfused_sigmoid_grouped_topk_nan_weights
 aliases: []
 title: 未融合 sigmoid grouped top-k 重归一化 NaN
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: MoE路由
     stack: vllm
     component: unfused grouped_topk
-  behavior: FP16 logits=-20 时 sigmoid 分数全舍入为 0，选中权重归约和 0/0；有 correction bias 时选择分非零但从无 bias 分数 gather 的权重和仍为 0。
+  behavior: FP16 logits=-20 时 sigmoid 分数全舍入为 0，重归一化分母 0/0 产生 NaN；若带 correction bias，selection score 可能非零，但无 bias 分数权重和仍为 0。
 effect:
   objects:
   - 数值结果
@@ -41,7 +41,7 @@ migration:
   method: scan
   scanned: '2026-12-20'
   audit:
-    round: daily-audit-2026-12-21
+    round: daily-audit-2026-12-22
     base:
     - glm-5.3-flash
     - deepseek-v4.1-flash
@@ -50,13 +50,5 @@ migration:
     - kimi-k3.1-pro
     - glm-5.3
     - qwen3.8-max
-    corrected:
-      effect:
-        from: 输出分布
-        to: 数值结果
     rewritten:
-    - detail
-    issue_unfixed:
     - behavior
-    held:
-    - issue_unfixed

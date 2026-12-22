@@ -13,10 +13,10 @@ cause:
   behavior: loopCount_==0 时 uint64 loopCount_-1 回绕 UINT64_MAX；CopyIn/CopyOut 经 DataCopyParams 16 位截断，13 处依赖缺 PIPE_V 屏障，mask 未对齐。
 effect:
   objects:
-  - 数值结果
   - 可用性/进度
+  - 数值结果
   detail: asinh 在空闲/空张量核无限循环并 GM 越界崩溃；大 tile 因 16 位长度截断/缺屏障静默算错，接口不报错。
-  visibility: 静默错误
+  visibility: 挂起
 mitigation:
   detect: 待定
   fix: '修复 PR https://gitcode.com/cann/ops-math/merge_requests/9738 （open，Fixes #6391）'
@@ -41,3 +41,21 @@ original:
 migration:
   method: scan
   scanned: '2026-12-21'
+  audit:
+    round: daily-audit-2026-12-22
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel: []
+    corrected:
+      effect:
+        from: 数值结果
+        to: 可用性/进度
+      visibility:
+        from: 静默错误
+        to: 挂起
+    issue_unfixed:
+    - detail
+    held:
+    - issue_unfixed

@@ -4,10 +4,10 @@ slug: sgl_kernel_npu_lightning_indexer_topk_eviction
 aliases: []
 title: fused Lightning Indexer TopK 驱逐保护阈值错配
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
-  - subsystem: 算子/内核
+  - subsystem: KV缓存
     stack: sgl-kernel-npu
     component: fused_lightning_indexer
   behavior: '>128K 时 TagLongIndex 把 source id 高位编码进 score 低位；TopK 用 tagged score、阈值存 tagged，驱逐保护却用 raw score 比较，误判已选 token 可驱逐。'
@@ -39,3 +39,17 @@ original:
 migration:
   method: scan
   scanned: '2026-12-21'
+  audit:
+    round: daily-audit-2026-12-22
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    corrected:
+      subsystem:
+        from: 算子/内核
+        to: KV缓存

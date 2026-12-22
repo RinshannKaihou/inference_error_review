@@ -4,7 +4,7 @@ slug: ops_math_floor_div_dtype_barriers
 aliases: []
 title: floor_div DTYPE_X1 宏误分派、缺屏障与空张量越界
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 算子/内核
@@ -15,7 +15,7 @@ effect:
   objects:
   - 数值结果
   - 输出内容
-  detail: floor_div 对 int8/uint8 与其它 dtype 实例化可能返回错值，空张量/空闲核越界读写 GM；无报错，源码审计+host/kernel UT 覆盖。
+  detail: Ascend 910B/CANN 9.x experimental floor_div：int8/uint8 或与 DTYPE_X1 不一致实例化可能得到错误整除结果；空张量或空闲核可能越界读写全局内存。通常正常返回、无告警，只有参考逐元素比对或空输入/多 tile 测试才能发现。
   visibility: 静默错误
 mitigation:
   detect: 待定
@@ -41,3 +41,17 @@ original:
 migration:
   method: scan
   scanned: '2026-12-21'
+  audit:
+    round: daily-audit-2026-12-22
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    rewritten:
+    - detail
+    uncertain:
+    - behavior

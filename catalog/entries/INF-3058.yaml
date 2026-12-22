@@ -4,7 +4,7 @@ slug: vllm_ascend_mla_empty_prefill_chunk_stale_lse
 aliases: []
 title: 空 MLA 预填充块遗留 LSE 致重复感叹号
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 算子/内核
@@ -15,7 +15,7 @@ effect:
   objects:
   - 隐状态
   - 输出内容
-  detail: Kimi-K3 在 chunked MLA prefill 中不同历史长度请求同批时输出退化为连续大量 `!` 直至长度上限；同批缓存历史不同即触发，无报错，修复后症状消失。
+  detail: v0.30.0/v0.34.0修复未发布，vllm-ascend Kimi-K3 chunked MLA prefill，fused attention且无separate RoPE输入，同批缓存历史长度不同且有空块时，部分请求输出突然退化为连续几十上百个`!`到长度上限；单请求或历史一致不触发。
   visibility: 静默错误
 mitigation:
   detect: 待定
@@ -41,3 +41,17 @@ original:
 migration:
   method: scan
   scanned: '2026-12-21'
+  audit:
+    round: daily-audit-2026-12-22
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    rewritten:
+    - detail
+    uncertain:
+    - effect
