@@ -15,6 +15,29 @@ SCRATCH = Path(os.environ.get('NPU_TEST_SCRATCH') or (Path(tempfile.gettempdir()
 
 
 class ValidationTests(unittest.TestCase):
+    def test_new_operator_sources_route_to_both_scopes(self):
+        import collect
+        sources = json.loads((HERE / 'sources.json').read_text())['sources']
+        by_repo = {s['repo']: s for s in sources}
+        self.assertEqual(len(by_repo), len(sources))
+        self.assertEqual([s['repo'] for s in sources if s.get('allow_partial_on_403')],
+                         ['opencann/operator-artifacts'])
+        for repo, title, keyword in [
+            ('opencann/operator-artifacts', 'golden.py Promote 截断', 'promote'),
+            ('cann/ops-test-kit', 'DTypePromotionError 致 COMPARE_FAILURE', 'compare_failure'),
+            ('cann/ops-cv', 'Rasterizer 判边误差', '误差'),
+            ('flashserve/flash-linear-attention-npu', '缺失屏障导致状态归零', '归零'),
+        ]:
+            with self.subTest(repo=repo):
+                source = by_repo[repo]
+                platform = 'github' if repo.startswith('flashserve/') else 'gitcode'
+                self.assertEqual(source['platform'], platform)
+                self.assertEqual(source['web_url'], f'https://{platform}.com/{repo}')
+                self.assertEqual(set(source['scopes']), {'inference', 'training'})
+                raw = dict(number='42', title=title, state='open',
+                           created_at='2026-12-09T00:00:00Z', updated_at='2026-12-15T00:00:00Z')
+                self.assertIn(keyword, collect.normalize(source, raw, 'issue', SCRATCH)['keywords'])
+
     def test_page_count_and_unique_ids_are_checked(self):
         import collect
         start, end = '2026-10-07T00:00:00Z', '2026-10-14T00:00:00Z'
@@ -134,6 +157,139 @@ class StateTests(unittest.TestCase):
             counts=dict(inference=1, training=1), registry_sources=1, selected_sources=1))
         self.state = dict(batch=str(self.batch), watermarks={'gitcode:Ascend/msprobe': collect.stamp(self.now)})
         collect.dump(self.root / 'state.json', self.state)
+
+    def test_incompatible_state_blocks_collection_and_confirmation(self):
+        c = self.collect
+        output = self.root / 'foreign'
+        path = output / 'state.json'
+        for cursors in ({}, {'training': '2026-12-20T01:00:00Z'}):
+            c.dump(path, dict(watermarks={}, scope_cursors=cursors))
+            saved = path.read_bytes()
+            with patch.object(c, 'request') as request:
+                with self.assertRaisesRegex(c.FetchError, 'incompatible scope_cursors'):
+                    c.run('inference', None, output, registry=self.registry)
+                request.assert_not_called()
+            with self.assertRaisesRegex(c.FetchError, 'incompatible scope_cursors'):
+                c.ack_scope('training', '2026-12-21T01:00:00Z', output)
+            self.assertEqual(path.read_bytes(), saved)
+
+    def test_partial_pages_and_same_second_edits_do_not_drop_or_duplicate_old_candidates(self):
+        c = self.collect
+        output = self.root / 'partial_pages'
+        src = dict(platform='gitcode', repo='opencann/operator-artifacts',
+                   web_url='https://gitcode.com/opencann/operator-artifacts',
+                   scopes=['inference', 'training'], allow_partial_on_403=True)
+        c.dump(self.registry, dict(sources=[src], window_days=7, cache_hours=3))
+        updated = '2026-12-17T00:00:00Z'
+        item = dict(number='1', title='golden', body='v1', state='open',
+                    created_at=updated, updated_at=updated)
+        now = c.moment('2026-12-23T00:00:00Z')
+        blocked = True
+
+        def fetch(source, endpoint, start, end, raw_dir, progress):
+            if endpoint == 'issues' and start <= updated:
+                yield item
+                progress.update(page=2, validated_pages=1)
+                if blocked:
+                    raise urllib.error.HTTPError(source['web_url'], 403, 'denied', {}, None)
+                yield dict(item, number='2', body='constant', state='open')
+
+        def scan(expected):
+            with patch.object(c, 'fetch_list', side_effect=fetch):
+                result = c.run('training', None, output, registry=self.registry, now=now)
+            numbers = [json.loads(ln)['number'] for ln in Path(result['delta_candidates']).read_text().splitlines()]
+            self.assertEqual(numbers, expected)
+            return result
+
+        first = scan(['1'])
+        self.assertEqual(first['failures'][0]['page'], 2)
+        self.assertEqual(first['coverage'][0]['fetched'], 1)
+        self.assertEqual(json.loads((output / 'state.json').read_text())['scope_watermarks'], {})
+        c.ack_scope('training', first['generated_at'], output)
+        for change in [dict(body='v2'), dict(state='closed')]:
+            item.update(change)
+            edit = scan(['1'])
+            self.assertGreater(c.moment(edit['generated_at']), now)
+            c.ack_scope('training', edit['generated_at'], output)
+            scan([])
+        blocked = False
+        recovered = scan(['2'])
+        self.assertTrue(recovered['complete'])
+        c.ack_scope('training', recovered['generated_at'], output)
+        c.ack_scope('training', first['generated_at'], output)
+        self.assertTrue(scan([])['cached'])
+
+    def test_restricted_source_keeps_first_window_and_replays_for_each_scope(self):
+        c = self.collect
+        restricted = dict(platform='gitcode', repo='opencann/operator-artifacts',
+                          web_url='https://gitcode.com/opencann/operator-artifacts',
+                          scopes=['inference', 'training'], allow_partial_on_403=True)
+        visible = dict(platform='github', repo='flashserve/flash-linear-attention-npu',
+                       web_url='https://github.com/flashserve/flash-linear-attention-npu',
+                       scopes=['inference', 'training'])
+        c.dump(self.registry, dict(sources=[restricted, visible], window_days=7, cache_hours=3))
+        output = self.root / 'mixed'
+        for scope in ('inference', 'training'):
+            c.ack_scope(scope, '2026-12-22T00:00:00Z', output)
+        blocked = True
+        item = dict(number='42', title='Promote', state='open',
+                    created_at='2026-12-17T00:00:00Z', updated_at='2026-12-17T00:00:00Z')
+
+        def fetch(source, endpoint, start, end, raw_dir, progress):
+            if source == restricted and blocked:
+                raise urllib.error.HTTPError(source['web_url'], 403, 'denied', {}, None)
+            if endpoint == 'issues' and start <= item['updated_at']:
+                yield item
+
+        def run(scope, day):
+            with patch.object(c, 'fetch_list', side_effect=fetch):
+                r = c.run(scope, None, output, registry=self.registry, now=c.moment(day+'T00:00:00Z'))
+            rows = [json.loads(ln)['repo'] for ln in Path(r['delta_candidates']).read_text().splitlines()]
+            return r, rows
+
+        partial, rows = run('inference', '2026-12-23')
+        self.assertEqual(rows, [visible['repo']])
+        self.assertFalse(partial['complete'])
+        self.assertTrue(partial['failures'][0]['access_restricted'])
+        self.assertEqual(partial['failures'][0]['http_status'], 403)
+        self.assertEqual(json.loads((output / 'state.json').read_text())['watermarks'],
+                         {'github:'+visible['repo']: partial['generated_at']})
+        c.ack_scope('inference', partial['generated_at'], output)
+        other, rows = run('training', '2026-12-24')
+        self.assertEqual(rows, [visible['repo']])
+        self.assertFalse(other['cached'])
+        c.ack_scope('training', other['generated_at'], output)
+        blocked = False
+        recovered, rows = run('inference', '2026-12-31')
+        self.assertEqual(recovered['coverage'][0]['since'], '2026-12-16T00:00:00Z')
+        self.assertTrue(recovered['complete'])
+        self.assertEqual(rows, [restricted['repo']])
+        c.ack_scope('inference', recovered['generated_at'], output)
+        self.assertEqual(run('inference', '2026-12-31')[1], [])
+        self.assertEqual(run('training', '2026-12-31')[1], [restricted['repo']])
+
+    def test_partial_exit_requires_explicit_flag_and_only_restricted_failures(self):
+        from io import StringIO
+        c = self.collect
+        opts = ['--allow-restricted-403']
+        restricted = dict(http_status=403, access_restricted=True)
+        for extra, failures, healthy, expected in [
+            ([], [restricted], True, 2),
+            (opts, [restricted], True, 0),
+            (opts, [restricted], False, 2),
+            (opts, [restricted, dict(http_status=503)], True, 2),
+            (opts, [dict(http_status=403)], True, 2),
+            (opts + ['--only', 'opencann/operator-artifacts'], [restricted], False, 2),
+        ]:
+            result = dict(complete=False, failures=failures, coverage=[dict(complete=healthy)])
+            with self.subTest(extra=extra, failures=failures, healthy=healthy), \
+                 patch.object(c, 'run', return_value=result), patch('sys.stdout', new_callable=StringIO) as out, \
+                 patch('sys.argv', ['collect.py', '--scope', 'inference', *extra]):
+                self.assertEqual(c.main(), expected)
+                data = json.loads(out.getvalue())
+                self.assertFalse(data['complete'])
+                self.assertEqual(data.get('partial', False), expected == 0)
+                self.assertEqual(data['failures'], failures)
 
     def test_initial_window_uses_utc_calendar_cutoff(self):
         output = self.root / 'fresh-calendar-window'

@@ -165,3 +165,25 @@
 - [tenstorrent/tt-metal #71049](https://github.com/tenstorrent/tt-metal/pull/71049) 的 topk stable golden 未规范化有符号零/bf16 denormal；[#71182](https://github.com/tenstorrent/tt-metal/pull/71182) 修 `comp_pcc` 对平方下溢的极小值仍判通过（延续 #70818 的数值比对盲区，PR 均 open）。
 - [cann/ge #1166](https://gitcode.com/cann/ge/issues/1166)：`SerializeModelMetaDynamicInfo` 用 `std::stoll` 无 try/catch 且不检查 `pos`，`0,1abc,2` 被静默解析成 `[0,1,2]`，空段/超范围则崩溃；属 OM2 元数据解析 fail-open。
 - [sglang #60567](https://github.com/sgl-project/sglang/issues/60567) 与 [#60579](https://github.com/sgl-project/sglang/issues/60579)：结构化输出预校验分别漏掉 xgrammar 多分支 allOf 与 structural_tag 内嵌 schema 关键字（uniqueItems/not/contains），把本应拒绝的 schema 当合法约束编译成无约束 JSON；相关机制已并入 INF-0980 / INF-1004。
+
+## 盲区 · TTK 的绝对 RMSE 配合固定下限造成大数误报（2026-12-23）
+
+[cann/ops-test-kit #665](https://gitcode.com/cann/ops-test-kit/issues/665)。Ascend 950PR 的 aclnnBatchNormReduce 正式轮 240 例中有 10 例失败，聚焦轮另有 16 例中的 2 例失败。报告给出的 12 个失败槽均为 1–6 ULP。维护方在主机端确认仅按二的幂整体缩放即可翻转判定。 FP32 大值归约输出在与标杆相差少量 ULP 时，cross_check 直接累加绝对误差平方，并按固定的 2^-14 夹底计算 RMSE 比值，可能单项超限。比较器误报不能据此认定内核算错。 issue open。!795 与同根因 #664 共用修复，使用相对误差均方根。MR 仍 open，未合入。
+
+已核 TTK 64bfa8a2 的 cross_check.py 第 197–205、262–266 行及 !795 差异。本机 NumPy 2.4.4 复算一个 FP32 元素，第三方与 golden 相同，输出相差 1 ULP。参考值从 1 放大到 65536 后原 RMSE 比值从 0.001953125 升至 128，越过 2。按 !795 的相对式两次均约 0.001953。仅验证标量判据，未在 NPU 上复跑。
+
+在同一误差 ULP 下成比例放大三路输入，检查单纯改变尺度是否翻转判定。 [MR !795](https://gitcode.com/cann/ops-test-kit/merge_requests/795) · [源码 L197-L205](https://gitcode.com/cann/ops-test-kit/blob/64bfa8a25c4d546070620cedfefb498fff6fc154/ttk/core_modules/common/comparison/cross_check.py#L197-L205) · [源码 L262-L266](https://gitcode.com/cann/ops-test-kit/blob/64bfa8a25c4d546070620cedfefb498fff6fc154/ttk/core_modules/common/comparison/cross_check.py#L262-L266)
+
+## 盲区 · TTK 在比较 FP16 与 BF16 时类型提升失败（2026-12-23）
+
+[cann/ops-test-kit #666](https://gitcode.com/cann/ops-test-kit/issues/666)。报告方在 Ascend 950PR、CANN 9.3.0、NumPy 2.x 环境下记录 aclnnAcosh 13/13、aclnnAtanh 2/2 个跨类型用例比较失败。 cross_check 的右嵌套 np.promote_types 会先合并无共同 dtype 的 FP16 与 BF16，导致 COMPARE_FAILURE。维护方已核实为比较阶段异常，未见算子数值损坏证据。 issue open。!804 仍 open，修改三个判据的类型提升及日志，未覆盖 XPU 输出 dtype 与插件 golden_mode，不能视为整单解决。
+
+已核 TTK 64bfa8a2 的 cross_check.py 第 148 行及 !804 差异。本机 NumPy 2.4.4、ml_dtypes 0.6.0 枚举 fp16、bf16、fp32、fp64 的三元组合，原表达式在 10/64 组抛 DTypePromotionError，按 !804 从 FP32 逐项提升后 0/64 抛错，带 FP64 的组合保留 FP64。仅复算类型表达式，未在 NPU 上复跑。
+
+枚举输入、输出与参考的类型排列，确认比较阶段保留 FP64 并正确处理 FP16/BF16 的混用。 [MR !804](https://gitcode.com/cann/ops-test-kit/merge_requests/804) · [源码 L148](https://gitcode.com/cann/ops-test-kit/blob/64bfa8a25c4d546070620cedfefb498fff6fc154/ttk/core_modules/common/comparison/cross_check.py#L148)
+
+## 盲区 · KDA 前向参考的 FP16 溢出和指数域错配（2026-12-23）
+
+[flashserve/flash-linear-attention-npu #1559](https://github.com/flashserve/flash-linear-attention-npu/issues/1559)。维护者在 CPU 对照中发现，公开参考的 FP16 乘数令 qk 出现 11 个 NaN 和 10 个 Inf。另一个独立问题是 use_exp2=False 未正确传递，输入两个 −1 时 gk 末值应为 −2，实际约 −2.88539。 PR #1617 尚未合入，仅处理参数和指数域。FP16 溢出需单独跟进。
+
+分别检查中间值有限性和自然对数域的累计值，保留默认 base-2 路径作对照。 [维护者回复](https://github.com/flashserve/flash-linear-attention-npu/issues/1559#issuecomment-7976806994) · [PR #1617](https://github.com/flashserve/flash-linear-attention-npu/pull/1617)

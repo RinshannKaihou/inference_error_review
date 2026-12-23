@@ -3,12 +3,12 @@
 > 本文件由 `python3 tools/catalog_tool.py build` 从 `catalog/entries/*.yaml` 生成，**不要手改**。
 > 字段说明见 `catalog/SCHEMA.md`，受控词表见 `catalog/vocab.yaml`。
 
-共 3128 条；状态：active 3051、merged 15、pending_audit 2、retired 60
+共 3132 条；状态：active 3051、merged 15、pending_audit 6、retired 60
 
 | 原因子系统 | 条数 |
 |---|---|
 | 硬件 | 23 |
-| 算子/内核 | 1047 |
+| 算子/内核 | 1051 |
 | 编译器 | 236 |
 | 运行时/执行 | 153 |
 | 集合通信 | 56 |
@@ -12090,6 +12090,51 @@
 - **影响详情**：TRT-LLM gen split-KV decode/prefill 中某 query 行所有 split 为空或全掩码（-FLT_MAX sentinel）时输出整行 NaN 或 +inf；接口返回成功。
 - **改进措施**：检测 待定；修复 修复 PR https://github.com/flashinfer-ai/flashinfer/pull/11203 （open；合入/发布未核实）
 - **来源**：https://github.com/flashinfer-ai/flashinfer/issues/11188；https://github.com/flashinfer-ai/flashinfer/pull/11203
+
+### INF-3129 `fla_gdn_fwd_chunk32_zero_scale_sentinel` GDN 前向把显式零缩放当作跳过乘法的标志
+
+`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-23
+
+- **原因对象**：算子/内核 / cann / ChunkGatedDeltaRuleFwd
+- **原因行为**：arch35 的 chunk_size=32 路径把合法的 ±0.0 传给 FixpipeHalfBf16，命中只做类型转换的分支，跳过缩放乘法。
+- **影响对象**：数值结果（静默错误）
+- **影响详情**：当缩放前结果非零时，显式 scale=±0.0 的输出 o 本应全零，实际与 scale=1 一致。正式 1000 例有 16 例失败，另有 4 例非零输出落在容差内。
+- **改进措施**：检测 固定同一组输入，确保 scale=1 时输出非零。分别传 +0.0、-0.0，逐元素检查 o 为零，再以单位、非单位及省略参数作对照。；修复 https://github.com/flashserve/flash-linear-attention-npu/pull/1537 已合入 main，https://github.com/flashserve/flash-linear-attention-npu/pull/1538 已回移 v26.11.0 分支。非单位缩放先做 FP32 乘法再转 BF16。正式发布待核。
+- **来源**：https://github.com/flashserve/flash-linear-attention-npu/issues/1549；https://github.com/flashserve/flash-linear-attention-npu/pull/1537；https://github.com/flashserve/flash-linear-attention-npu/pull/1538
+
+### INF-3130 `fla_kda_cumsum_square_layout_ambiguity` KDA 独立累加接口在头数等于序列长时错读布局
+
+`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-23
+
+- **原因对象**：算子/内核 / cann / KdaGateCumsum
+- **原因行为**：独立接口未把布局传给 tiling，改用形状推定序列优先。H=T>1 时两种布局同形，头优先的门控值被按序列优先寻址。
+- **影响对象**：数值结果（静默错误）
+- **影响详情**：头优先输入的 gk 沿错误的轴累加。报告中 66 个方阵用例有 65 例超差、1 例被容差放过。维护者在 H=T=4 复现。
+- **改进措施**：检测 独立接口取 FP32 头优先输入，关闭 use_gate_in_kernel，H=T=4。对比 g/ln(2) 沿时间轴的前缀和与交换头轴和时间轴后同算的参考，以 H=4、T=5 作对照。；修复 维护者建议迁移到 npu_chunk_kda_fwd 并显式传 BNSD 或 BSND，两种布局在对照用例中均与参考匹配。原接口按弃用计划关单，未核实独立实现修复。
+- **来源**：https://github.com/flashserve/flash-linear-attention-npu/issues/1551；https://github.com/flashserve/flash-linear-attention-npu/blob/f589e5b4f8bbd2c5f2cc51d8b33128eceb22e4bf/fla/ops/ascendc/kda/kda_gate_cumsum/op_host/kda_gate_cumsum_tiling.cpp#L51-L105
+
+### INF-3131 `fla_arch35_recurrent_raw_gate_softplus` A5 GDN 原始门控的朴素 softplus 破坏递归状态
+
+`故障` · `pending_audit` · `documented` · `var` · 发现 2026-12-23
+
+- **原因对象**：算子/内核 / cann / RecurrentGatedDeltaRule
+- **原因行为**：arch35 RAW_GATE 直接执行 Exp、加 1、Ln。大正输入令 Exp 溢出，大负输入使加法抹去小量，衰减系数随之失真。
+- **影响对象**：KV状态；隐状态（静默错误）
+- **影响详情**：正式 1000 例中 12 例只有 state 超差，正负端各 6 例，out 全通过。正端可能清空历史状态，负端放大舍入偏差，结果仍是有限值。
+- **改进措施**：检测 在 RAW_GATE 下分别构造正负极值，使用稳定的高精度 softplus 算衰减系数，逐项比较 FP32 state 和 out。保留同形状正常值作对照。；修复 待定。维护者已在 A5 复现并计划核查 softplus，未核实本算子的修复合入或发布。
+- **来源**：https://github.com/flashserve/flash-linear-attention-npu/issues/1553；https://github.com/flashserve/flash-linear-attention-npu/blob/f589e5b4f8bbd2c5f2cc51d8b33128eceb22e4bf/fla/ops/ascendc/gdn/recurrent_gdn/recurrent_gated_delta_rule/op_kernel/arch35/recurrent_gated_delta_rule.h#L134-L193
+- **关联**：var:INF-2757
+
+### INF-3132 `fla_gdn_fwdh_preload_initial_state_bf16` GDN Preload 把 FP32 初态提前舍入为 BF16
+
+`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-23
+
+- **原因对象**：算子/内核 / cann / GDN FwdH Preload
+- **原因行为**：arch35 Preload 路径先把 FP32 初态经 CAST_RINT 写入 BF16 的 gmH，再升精参与更新。即使状态增量为零，也无法恢复舍去的有效位。
+- **影响对象**：KV状态；隐状态（静默错误）
+- **影响详情**：报告中 T=1 的普通用例出现终态超差。维护者另在 A5 零更新时确认 FP32 初态损失精度，高精度和分阶段参考均保留初态。
+- **改进措施**：检测 令 useGk=false、V=128，构造不能由 BF16 精确表示的 FP32 初态及零更新。比较终态与初态，并同时对照初态经 BF16 往返的结果。；修复 待定。维护者确认 A5 的额外精度损失，拟检查 Preload 的精度传递。未确认修复已合入或发布。
+- **来源**：https://github.com/flashserve/flash-linear-attention-npu/issues/1568；https://github.com/flashserve/flash-linear-attention-npu/blob/f589e5b4f8bbd2c5f2cc51d8b33128eceb22e4bf/fla/ops/ascendc/gdn/chunk_gdn_fwd/chunk_gated_delta_rule_fwd_h/op_kernel/arch35/gemm/kernel/gdn_fwd_h_kernel_preload.hpp#L325-L424；https://github.com/flashserve/flash-linear-attention-npu/blob/f589e5b4f8bbd2c5f2cc51d8b33128eceb22e4bf/fla/ops/ascendc/gdn/chunk_gdn_fwd/chunk_gated_delta_rule_fwd_h/op_kernel/arch35/epilogue/block/block_epilogue_gdn_fwdh_update_preload.hpp#L205-L269
 
 ## 编译器
 

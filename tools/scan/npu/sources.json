@@ -67,6 +67,37 @@
     },
     {
       "platform": "gitcode",
+      "repo": "cann/ops-test-kit",
+      "web_url": "https://gitcode.com/cann/ops-test-kit",
+      "scopes": [
+        "inference",
+        "training"
+      ],
+      "legacy_web_urls": []
+    },
+    {
+      "platform": "gitcode",
+      "repo": "cann/ops-cv",
+      "web_url": "https://gitcode.com/cann/ops-cv",
+      "scopes": [
+        "inference",
+        "training"
+      ],
+      "legacy_web_urls": []
+    },
+    {
+      "platform": "gitcode",
+      "repo": "opencann/operator-artifacts",
+      "web_url": "https://gitcode.com/opencann/operator-artifacts",
+      "scopes": [
+        "inference",
+        "training"
+      ],
+      "allow_partial_on_403": true,
+      "legacy_web_urls": []
+    },
+    {
+      "platform": "gitcode",
       "repo": "cann/ge",
       "web_url": "https://gitcode.com/cann/ge",
       "scopes": [
@@ -210,6 +241,16 @@
       "platform": "github",
       "repo": "sgl-project/sgl-kernel-npu",
       "web_url": "https://github.com/sgl-project/sgl-kernel-npu",
+      "scopes": [
+        "inference",
+        "training"
+      ],
+      "legacy_web_urls": []
+    },
+    {
+      "platform": "github",
+      "repo": "flashserve/flash-linear-attention-npu",
+      "web_url": "https://github.com/flashserve/flash-linear-attention-npu",
       "scopes": [
         "inference",
         "training"
