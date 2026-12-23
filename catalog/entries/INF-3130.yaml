@@ -30,6 +30,8 @@ evidence:
   kind: github_issue
 - url: https://github.com/flashserve/flash-linear-attention-npu/blob/f589e5b4f8bbd2c5f2cc51d8b33128eceb22e4bf/fla/ops/ascendc/kda/kda_gate_cumsum/op_host/kda_gate_cumsum_tiling.cpp#L51-L105
   kind: other
+- url: https://github.com/flashserve/flash-linear-attention-npu/issues/1690
+  kind: github_issue
 relations: []
 original:
   mechanism: 'flashserve/flash-linear-attention-npu #1551（Ascend 950PR，CANN 9.2.1，torch_npu 2.12.0，源码基线 f589e5b4f8）：在独立 npu_kda_gate_cumsum 路径中，L0 算子属性遗漏了布局，tiling 将 g 的形状与序列优先的预期形状作比较。H 和 T 相等时，这个条件不足以区分输入，inputSequenceMajor 被置为真，InputOffset 交换了头轴与时间轴的含义。'
@@ -37,6 +39,13 @@ original:
   behavior: 对头优先的门控张量调用独立接口，结果维度正确且没有异常，但 gk 的逐元素值偏离按时间累加的参考。报告中形状为 (1,64,64,128) 的第 931 例最大绝对误差约 260.45。维护者用显式布局的融合接口对照，两种布局均匹配参考。
   trigger_surface: 独立 npu_kda_gate_cumsum，头优先布局，H=T>1，门控输入沿头轴和时间轴的取值不对称。关闭 use_gate_in_kernel 时以 g/ln(2) 沿时间轴的前缀和作参考。
   discovery: 2026-12-23 NPU 定向补查
+  notes:
+  - '2026-12-23 #1690 补充三维布局对照。v26.9.1 的三维用例中，T=HV=2 时匹配比例为 0.25–0.5。T 与 HV 不同的对照用例通过。与已有条目同属按形状推断布局的歧义。维护者表示独立接口计划下线，暂不安排单独修复。'
 migration:
   method: scan
   scanned: '2026-12-23'
+  updates:
+  - date: '2026-12-23'
+    fields:
+    - evidence
+    - original.notes
