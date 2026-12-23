@@ -4,19 +4,19 @@ slug: vllm_ascend_qsa_indexer_block_stride_offload
 aliases: []
 title: QSA indexer 打包块步长按页推进恢复错 KV
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: KV缓存
     stack: vllm-ascend
     component: QSA indexer KV adapter
-  behavior: packed .indexer.compressed_key_cache 单行是一个 kernel page，offload ID 却按 manager block 寻址；按 8KiB 页步进推进 104KiB 块，块间重叠 96KiB。
+  behavior: 压缩 key 张量的一行可能对应一个 8KiB kernel page，offload ID 按整个 manager block 寻址；逐页 8KiB 步进与 104KiB 拷贝重叠 96KiB。
 effect:
   objects:
   - KV状态
   - 数值结果
   detail: native KV offloading 恢复 packed QSA indexer 时，多页块按错误步长搬移，块与邻块重叠 96KiB，恢复出错误 compressed key，indexer 打分错；无报错。
-  visibility: 静默错误
+  visibility: 质量退化
 mitigation:
   detect: 待定
   fix: 修复 PR https://github.com/vllm-project/vllm-ascend/pull/27633 （open，校验页数/长度/连续性后按 manager block stride 与无 padding 宽度复制；合入/发布未核实）
@@ -39,3 +39,21 @@ original:
 migration:
   method: scan
   scanned: '2026-12-22'
+  audit:
+    round: daily-audit-2026-12-23
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    corrected:
+      visibility:
+        from: 静默错误
+        to: 质量退化
+    rewritten:
+    - behavior
+    uncertain:
+    - detail

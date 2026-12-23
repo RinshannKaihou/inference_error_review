@@ -2,9 +2,9 @@ id: INF-3123
 legacy_ids: []
 slug: sglang_silu_and_mul_block_quant_fp16_overflow
 aliases: []
-title: silu_and_mul_block_quant FP16 溢出致 NaN 扩散
+title: silu_and_mul_block_quant 窄化溢出致整行损坏
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 量化
@@ -16,7 +16,7 @@ effect:
   - 数值结果
   - 输出内容
   detail: FP16 gate=300 up=-300 积 -90000 超 -65504；BF16 2e19*2e19 超上限；scale=inf、正常通道变 0，整行量化输出损坏；无报错。
-  visibility: 静默错误
+  visibility: 数值异常
 mitigation:
   detect: 待定
   fix: 修复 PR https://github.com/sgl-project/sglang/pull/60620 （open；合入/发布未核实）
@@ -32,6 +32,7 @@ evidence:
 relations:
 - kind: var
   target: INF-2974
+pattern: PAT-INF-0271
 original:
   mechanism: 'SGLang PR #60620（open）：python/sglang/kernels/ops/activation/silu_and_mul_block_quant.py 的 _silu_and_mul_block_quant_two_group_kernel 把 activated=gate*sigmoid(gate)*up 在 FP32 算出后先 .to(input_ptr.dtype.element_ty).to(float32)，再做 per-group FP8 scale 与量化。接受 FP16/BF16；有限输入可让 activated 超出 dtype 上限（FP16 gate=300 up=-300 得 -90000<-65504；BF16 gate=2e19 up=-2e19 超 3.389e38），窄化得 ±inf，absmax=max 得 inf、scales=inf，grouped/scales 使正常通道变 0；tl.maximum/minimum 默认也不传播 NaN。PR 改为不窄化/安全饱和并传播 NaN。与 INF-2974（vLLM silu_mul_token_quant FP16 溢出致整行损坏）同属 silu_mul 量化前中间值 dtype 窄化溢出。'
   source: 2026-12-22 每日扫描（GitHub 七仓 7 日窗口）。https://github.com/sgl-project/sglang/pull/60620 （open）
@@ -41,3 +42,23 @@ original:
 migration:
   method: scan
   scanned: '2026-12-22'
+  updates:
+  - date: '2026-12-23'
+    fields:
+    - pattern
+  audit:
+    round: daily-audit-2026-12-23
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    corrected:
+      visibility:
+        from: 静默错误
+        to: 数值异常
+    rewritten:
+    - title

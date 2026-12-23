@@ -4,7 +4,7 @@ slug: fia_tnd_zero_kv_batch_corrupts_neighbor
 aliases: []
 title: FIA TND 零长度 KV 混批污染相邻请求
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 算子/内核
@@ -34,6 +34,7 @@ evidence:
 relations:
 - kind: var
   target: INF-2193
+pattern: PAT-INF-0269
 original:
   mechanism: 'cann/ops-transformer issue #10198（open）：Ascend950DT_9581、CANN 9.3.0.P257、torch_npu 2.10.0.post7、ops-transformer 9.3.0 2331c467 的 FusedInferAttentionScore TND 非量化路径启用 S1 外切分时，混批中连续出现两个 KV 长度为 0 的请求，会导致前一个 KV 非空请求静默算错。复现 qs=[33,52,356,429,511]、ks=[4992,4992,0,0,4992]，V 恒为 2，第二请求 52 行输出前 8 头全 39、后 4 头为 2；单独运行、移除空 KV 请求或把最后请求 KV 也置 0 均恢复。直接调 aclnnFusedInferAttentionScoreV5 可复现，影响 prefill 注意力并改变生成 token。与 INF-2193（FIA V5 TND 零长度 batch 静默越界写 GM、输出数值正确）同属 TND 零长度 batch 处理缺陷，本条表现为相邻非空请求数值错。'
   source: 2026-12-22 每日扫描（NPU 共享批次）。https://gitcode.com/cann/ops-transformer/issues/10198 （open）；相关 PR https://gitcode.com/cann/ops-transformer/merge_requests/20337 （merged）
@@ -43,3 +44,17 @@ original:
 migration:
   method: scan
   scanned: '2026-12-22'
+  updates:
+  - date: '2026-12-23'
+    fields:
+    - pattern
+  audit:
+    round: daily-audit-2026-12-23
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max

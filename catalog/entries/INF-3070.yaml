@@ -4,7 +4,7 @@ slug: ops_math_asinh_underflow_barriers
 aliases: []
 title: asinh 空闲核 uint64 下溢、长度截断与缺屏障
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 算子/内核
@@ -15,7 +15,7 @@ effect:
   objects:
   - 可用性/进度
   - 数值结果
-  detail: asinh 在空闲/空张量核无限循环并 GM 越界崩溃；大 tile 因 16 位长度截断/缺屏障静默算错，接口不报错。
+  detail: 空张量或存在空闲核时，asinh 会陷入近乎无限的循环并越界访问内存，进程挂住或崩溃；较大 tile 可能因 16 位长度截断和缺少向量屏障得到错误 asinh 结果，接口仍返回成功。
   visibility: 挂起
 mitigation:
   detect: 待定
@@ -42,20 +42,11 @@ migration:
   method: scan
   scanned: '2026-12-21'
   audit:
-    round: daily-audit-2026-12-22
+    round: daily-audit-2026-12-23
     base:
     - glm-5.3-flash
     - deepseek-v4.1-flash
     - qwen3.8-flash
     panel: []
-    corrected:
-      effect:
-        from: 数值结果
-        to: 可用性/进度
-      visibility:
-        from: 静默错误
-        to: 挂起
-    issue_unfixed:
+    rewritten:
     - detail
-    held:
-    - issue_unfixed

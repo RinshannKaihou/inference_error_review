@@ -4,7 +4,7 @@ slug: hif4_quant_flash_attn_softmax_scale_ignored
 aliases: []
 title: HiF4 QuantFlashAttn 忽略 softmax_scale
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 算子/内核
@@ -29,7 +29,9 @@ remarks: ''
 evidence:
 - url: https://gitcode.com/cann/ops-transformer/issues/10193
   kind: gitcode_issue
-relations: []
+relations:
+- kind: cross
+  target: TRN-1110
 original:
   mechanism: 'cann/ops-transformer issue #10193（closed）：Ascend960DT_968B7、CANN 9.2.0、torch.ops.npu_ops_transformer.quant_flash_attn 在 HiF4（hifloat4）模式下，softmax_scale 配置不生效，被写死为固定值；传入不同 softmax_scale 参数输出不变。issue 要求算子代码和 TTK golden 流程捕获并传递 softmax_scale，使不同参数各自精度通过；当前测试用例 FIA_v122_GQA 仍显示 PASS（eager_precision 100%），因为 golden 与实现同样使用固定值，导致真实模型自定义 scale 被忽略而无人察觉。'
   source: 2026-12-22 每日扫描（NPU 共享批次）。https://gitcode.com/cann/ops-transformer/issues/10193 （closed）
@@ -39,3 +41,20 @@ original:
 migration:
   method: scan
   scanned: '2026-12-22'
+  updates:
+  - date: '2026-12-23'
+    fields:
+    - relations
+  audit:
+    round: daily-audit-2026-12-23
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    uncertain:
+    - subsystem
+    - behavior

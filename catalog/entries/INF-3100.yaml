@@ -2,15 +2,15 @@ id: INF-3100
 legacy_ids: []
 slug: block_attn_res_prepare_fp32_square_overflow
 aliases: []
-title: BlockAttnResPrepare 平方和溢出使 logitMax 归零
+title: BlockAttnResPrepare 溢出或精度丢失致 logitMax 归零
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 算子/内核
     stack: cann
     component: BlockAttnRes arch35
-  behavior: 单历史块输入 FP32 blockRes 元素为 2^61 时，kernel 先做 x² 平方与累加超过 FP32 上限得 inf，归一化得分被算成 0，logitMax 从 1 变 0。
+  behavior: 内部平方和/归约溢出或失去精度，导致归一化得分归零。
 effect:
   objects:
   - 数值结果
@@ -29,7 +29,9 @@ remarks: ''
 evidence:
 - url: https://gitcode.com/cann/ops-transformer/issues/10189
   kind: gitcode_issue
-relations: []
+relations:
+- kind: cross
+  target: TRN-1106
 original:
   mechanism: 'cann/ops-transformer issue #10189（open）：950PR、master 851fbac9 构建的 aclnnBlockAttnResPrepare（attention/block_attn_res_prepare/op_kernel/arch35/vf/block_attn_res_prepare_vf.h:334）在 T=N=S=1、D=128、validBlocks=[1]、eps=1e-6、pseudoQuery=[1,0,...] 下，FP32 blockRes 全为 2^60 时 logitMax=1，全部提升到 2^61 后应基本不变却变成 0。每个元素的平方、点积、均方值单独看仍是有限 FP32 数，说明平方和/归约顺序在内部溢出或失去精度，导致归一化得分归零。'
   source: 2026-12-22 每日扫描（NPU 共享批次）。https://gitcode.com/cann/ops-transformer/issues/10189 （open）
@@ -39,3 +41,17 @@ original:
 migration:
   method: scan
   scanned: '2026-12-22'
+  updates:
+  - date: '2026-12-23'
+    fields:
+    - relations
+  audit:
+    round: daily-audit-2026-12-23
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel: []
+    rewritten:
+    - behavior
+    - title

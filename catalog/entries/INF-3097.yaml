@@ -4,15 +4,16 @@ slug: recurrent_gated_delta_rule_update_order_overflow
 aliases: []
 title: RecurrentGatedDeltaRule 更新顺序错致 NaN
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 算子/内核
     stack: cann
     component: RecurrentGDR arch22
-  behavior: 状态更新先对 S·k 归约再乘 β，或先算异号大数之差再乘 β；两条路径都把有限输入中间量推到 FP32 上限之外，状态变 -Inf、输出 NaN。
+  behavior: 状态更新存在两处运算顺序问题：先对 S·k 归约再乘 β，或先算异号大数之差再乘 β。
 effect:
   objects:
+  - KV状态
   - 隐状态
   - 输出内容
   detail: 910B 上 state=2^e、β=1/64 时 e=122 状态 -Inf/输出 NaN；β=0.5、异号 value 与 state 抵消场景 e=127 该列 -Inf/NaN；接口返回成功。
@@ -31,7 +32,9 @@ evidence:
   kind: gitcode_issue
 - url: https://gitcode.com/cann/ops-transformer/issues/10192
   kind: gitcode_issue
-relations: []
+relations:
+- kind: cross
+  target: TRN-1107
 original:
   mechanism: 'cann/ops-transformer issues #10191 与 #10192（均 open）：910B、master 851fbac9 的 attention/recurrent_gated_delta_rule/op_kernel/arch22/recurrent_gated_delta_rule_arch22.h 在状态更新中存在两处运算顺序问题。#10191：β=1/64、状态每行 64 个元素相同、key 全 1 时应精确抵消原状态，但实现先对 S·k 做归约再乘 β，中间量溢出，state 全为 -Inf、输出全 NaN（line 293；e=121 正常、e=122 失败）。#10192：query/key 仅第 0 维为 1，value 与该项等幅反号，β=0.5 时本应抵消状态第 0 列，但实现先算异号大数之差再乘 β，该列 -Inf、输出 NaN（line 295；e=126 正常、e=127 失败）。'
   source: 2026-12-22 每日扫描（NPU 共享批次）。https://gitcode.com/cann/ops-transformer/issues/10191 、https://gitcode.com/cann/ops-transformer/issues/10192 （均 open）
@@ -41,3 +44,25 @@ original:
 migration:
   method: scan
   scanned: '2026-12-22'
+  updates:
+  - date: '2026-12-23'
+    fields:
+    - relations
+  audit:
+    round: daily-audit-2026-12-23
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    corrected:
+      effect:
+        from: 隐状态
+        to: KV状态
+    rewritten:
+    - behavior
+    uncertain:
+    - detail

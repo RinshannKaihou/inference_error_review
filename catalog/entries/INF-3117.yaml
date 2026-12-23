@@ -4,7 +4,7 @@ slug: sglang_splitk_decode_lse_head_stride
 aliases: []
 title: Triton split-K decode 忽略 LSE head stride
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 算子/内核
@@ -32,6 +32,7 @@ evidence:
 relations:
 - kind: var
   target: INF-2733
+pattern: PAT-INF-0270
 original:
   mechanism: 'SGLang PR #60460（open）：调用方可给 decode_attention_fwd 传二维 LSE 输出视图（如 storage[..., 1]，最后一维 stride=2）。_fwd_kernel_stage2 的 Triton 写出按相邻头连续布局计算偏移，未接收 LSE head stride，导致部分请求值未写、同时覆盖相邻列（哨兵值）内存；标准连续输出路径正常。修复将 LSE head stride 传入 stage2 并用于头偏移，新增 MHA/GQA 测试（全零 score，期望 LSE log(3)/log(5)，检查邻列哨兵）。与 INF-2733（DCP LSE combine 用错 out_lse stride 越界）同属 LSE 输出 stride 未传递导致错槽/越写，本条发生在 split-K decode stage2。'
   source: 2026-12-22 每日扫描（GitHub 七仓 7 日窗口）。https://github.com/sgl-project/sglang/pull/60460 （open）
@@ -41,3 +42,19 @@ original:
 migration:
   method: scan
   scanned: '2026-12-22'
+  updates:
+  - date: '2026-12-23'
+    fields:
+    - pattern
+  audit:
+    round: daily-audit-2026-12-23
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    uncertain:
+    - behavior

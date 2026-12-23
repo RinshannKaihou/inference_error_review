@@ -4,7 +4,7 @@ slug: ops_nn_relu_v3_tque_barriers
 aliases: []
 title: relu_v3 TQue 深度失配、缺屏障与单核除零
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 算子/内核
@@ -15,7 +15,7 @@ effect:
   objects:
   - 数值结果
   - 输出内容
-  detail: relu_v3 双缓冲/WAR 竞争可致静默错值，1 核平台 tiling 把 block_dim 截成 0 触发除零；BF16/FP16/FP32/INT8 均受影响，无运行时告警。
+  detail: Ascend 910B/CANN 9.x执行relu_v3：多tile/高并发路径可能输出值静默错误而接口正常，普通小规模单tile可能看不出来；1核平台kernel launch触发除零崩溃。FP16/BF16/FP32/INT32/INT8受影响。
   visibility: 静默错误
 mitigation:
   detect: 待定
@@ -42,7 +42,7 @@ migration:
   method: scan
   scanned: '2026-12-21'
   audit:
-    round: daily-audit-2026-12-22
+    round: daily-audit-2026-12-23
     base:
     - glm-5.3-flash
     - deepseek-v4.1-flash
@@ -51,7 +51,5 @@ migration:
     - kimi-k3.1-pro
     - glm-5.3
     - qwen3.8-max
-    issue_unfixed:
+    rewritten:
     - detail
-    held:
-    - issue_unfixed

@@ -4,7 +4,7 @@ slug: megamoe_combine_dedup_dispatch_ub_race
 aliases: []
 title: MegaMoe Combine 去重与下轮 Dispatch 复用 UB
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 算子/内核
@@ -15,8 +15,8 @@ effect:
   objects:
   - 数值结果
   - 输出内容
-  detail: 950 8 卡 A8W8 prefill 同图 50 次重放 6 次失败，单 token 某列起 BF16 输出变极大值（与描述符 0x7ef0 一致），专家计数正确；无报错。
-  visibility: 静默错误
+  detail: 950 8卡 A8W8 MTE prefill、ACL Graph 重放、combine_comm_mode=1 开启 Combine 去重时，同图50次重放6次精度失败；单个 token 部分 BF16 输出变极大值，专家计数仍正确。
+  visibility: 不可复现
 mitigation:
   detect: 待定
   fix: 修复 PR https://gitcode.com/cann/ops-transformer/merge_requests/20359 （9.3.0）与 https://gitcode.com/cann/ops-transformer/merge_requests/20375 （master），open；合入/发布未核实
@@ -41,3 +41,19 @@ original:
 migration:
   method: scan
   scanned: '2026-12-22'
+  audit:
+    round: daily-audit-2026-12-23
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    corrected:
+      visibility:
+        from: 静默错误
+        to: 不可复现
+    rewritten:
+    - detail

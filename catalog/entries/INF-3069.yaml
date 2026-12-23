@@ -4,18 +4,18 @@ slug: ops_math_erf_last_core_oob
 aliases: []
 title: erf 末核判断恒真致越界与尾核长度错
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 算子/内核
     stack: cann
     component: erf kernel/tiling
-  behavior: if(coreNum != coreNum-1) 恒真使末核走大核分支、SCH_MODE_1 越界读写；tileNum=0 时 uint32 loopCount-1 回绕；尾核用 tileDataNum 代替 processDataNum。
+  behavior: coreNum!=coreNum-1恒真，末核不选小核数据量；SCH_MODE_1且小核数据量<大核数据量时按大核数据量处理；tileNum==0时loopCount-1回绕；尾核用tileDataNum代替processDataNum。
 effect:
   objects:
   - 数值结果
   - 输出内容
-  detail: erf 在末核/空闲核和尾块 shape 上可能越界读写并算错尾块元素，无报错；host tiling 还忽略 CalculateTilingData 返回状态。
+  detail: Ascend910B/CANN9.x执行experimental erf，最后几个核处理数据长度与其它核不同，可能越过张量末尾读写；尾块元素可能用错长度算错；空闲核/空张量进入极长回绕循环；无显式报错。触发：多核且末核数据量小于大核、SCH_MODE_1、尾块长度不等于tileDataNum。
   visibility: 静默错误
 mitigation:
   detect: 待定
@@ -42,7 +42,7 @@ migration:
   method: scan
   scanned: '2026-12-21'
   audit:
-    round: daily-audit-2026-12-22
+    round: daily-audit-2026-12-23
     base:
     - glm-5.3-flash
     - deepseek-v4.1-flash
@@ -51,8 +51,6 @@ migration:
     - kimi-k3.1-pro
     - glm-5.3
     - qwen3.8-max
-    issue_unfixed:
+    rewritten:
     - behavior
     - detail
-    held:
-    - issue_unfixed

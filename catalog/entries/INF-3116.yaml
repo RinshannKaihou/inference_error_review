@@ -4,7 +4,7 @@ slug: vllm_lora_target_filter_fused_qkv_pack
 aliases: []
 title: LoRA target_modules 过滤漏到 fused QKV slice
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 权重/检查点
@@ -32,6 +32,7 @@ evidence:
 relations:
 - kind: var
   target: INF-1146
+pattern: PAT-INF-0069
 original:
   mechanism: 'vLLM issue #76798（open）：DeepSeek MLA adapter 同时含 q_a_proj 与 kv_a_proj_with_mqa 权重时，设置 --lora-target-modules q_a_proj 仍把两者更新一起打包进 fused_qkv_a_proj；KV-A slice 得到非零 LoRA 更新，尽管它不符合 target 过滤。只选 KV-A 时反向同样把 q_a_proj 带上。文档把 --lora-target-modules 描述为显式 allowlist，期望未选 slice 保持基座输出。复现仅用 LoRA manager 的打包步骤与 DeepSeek mapping（vllm/model_executor/models/deepseek_v2.py:1838-1845），合成 rank-8 权重即可看到未选 slice 输出非零。与 INF-1146（LoRA 校验与应用过滤器不一致致静默服务基模型）同属 target_modules 过滤未贯穿 LoRA 路径，本条为 fused QKV 打包侧过应用。'
   source: 2026-12-22 每日扫描（GitHub 七仓 7 日窗口 created:>=2026-12-15）。https://github.com/vllm-project/vllm/issues/76798 （open）
@@ -41,3 +42,20 @@ original:
 migration:
   method: scan
   scanned: '2026-12-22'
+  updates:
+  - date: '2026-12-23'
+    fields:
+    - pattern
+  audit:
+    round: daily-audit-2026-12-23
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    uncertain:
+    - effect
+    - detail
