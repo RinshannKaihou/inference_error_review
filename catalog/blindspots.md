@@ -214,6 +214,14 @@
 
 [ops-cv #880](https://gitcode.com/cann/ops-cv/issues/880) · [ops-cv !1487](https://gitcode.com/cann/ops-cv/merge_requests/1487) · [ops-cv !1488](https://gitcode.com/cann/ops-cv/merge_requests/1488) · [ops-cv !1489](https://gitcode.com/cann/ops-cv/merge_requests/1489) · [ops-cv !1490](https://gitcode.com/cann/ops-cv/merge_requests/1490) · [ops-cv #1980](https://gitcode.com/cann/ops-cv/issues/1980) · [ops-cv !2827](https://gitcode.com/cann/ops-cv/merge_requests/2827) · [ops-cv #1982](https://gitcode.com/cann/ops-cv/issues/1982) · [ops-cv !2831](https://gitcode.com/cann/ops-cv/merge_requests/2831) · [ops-cv #1984](https://gitcode.com/cann/ops-cv/issues/1984) · [ops-cv !2829](https://gitcode.com/cann/ops-cv/merge_requests/2829) · [ops-cv #1985](https://gitcode.com/cann/ops-cv/issues/1985) · [ops-cv !2832](https://gitcode.com/cann/ops-cv/merge_requests/2832) · [ops-cv #1986](https://gitcode.com/cann/ops-cv/issues/1986) · [ops-cv !2833](https://gitcode.com/cann/ops-cv/merge_requests/2833) · [ops-cv #1987](https://gitcode.com/cann/ops-cv/issues/1987) · [ops-cv !2834](https://gitcode.com/cann/ops-cv/merge_requests/2834) · [ops-cv #1988](https://gitcode.com/cann/ops-cv/issues/1988) · [ops-cv !2835](https://gitcode.com/cann/ops-cv/merge_requests/2835) · [ops-cv #1989](https://gitcode.com/cann/ops-cv/issues/1989) · [ops-cv !2836](https://gitcode.com/cann/ops-cv/merge_requests/2836) · [ops-cv #1990](https://gitcode.com/cann/ops-cv/issues/1990) · [ops-cv !2837](https://gitcode.com/cann/ops-cv/merge_requests/2837) · [ops-cv #1991](https://gitcode.com/cann/ops-cv/issues/1991) · [ops-cv !2838](https://gitcode.com/cann/ops-cv/merge_requests/2838) · [ops-cv #1992](https://gitcode.com/cann/ops-cv/issues/1992) · [ops-cv !2839](https://gitcode.com/cann/ops-cv/merge_requests/2839) · [ops-cv #1993](https://gitcode.com/cann/ops-cv/issues/1993) · [ops-cv !2840](https://gitcode.com/cann/ops-cv/merge_requests/2840) · [ops-cv #1994](https://gitcode.com/cann/ops-cv/issues/1994) · [ops-cv !2841](https://gitcode.com/cann/ops-cv/merge_requests/2841) · [ops-cv #1995](https://gitcode.com/cann/ops-cv/issues/1995) · [ops-cv !2842](https://gitcode.com/cann/ops-cv/merge_requests/2842) · [ops-cv #1996](https://gitcode.com/cann/ops-cv/issues/1996) · [ops-cv !2843](https://gitcode.com/cann/ops-cv/merge_requests/2843) · [ops-cv #1997](https://gitcode.com/cann/ops-cv/issues/1997) · [ops-cv !2844](https://gitcode.com/cann/ops-cv/merge_requests/2844) · [ops-cv #1998](https://gitcode.com/cann/ops-cv/issues/1998) · [ops-cv !2845](https://gitcode.com/cann/ops-cv/merge_requests/2845)
 
+**补充复核（2026-12-23）**　#1788 报告两条内核单测未传递比较脚本的失败状态，文件未配对或元素数不同也可能误过。!2495 已合入，另含索引位宽修复。 比较器的失败结果必须传递到单测断言。该问题与 #880 同因。 令一份输出数值错误，再分别删除一份文件和截断一个元素，断言脚本及上层单测均失败。
+
+[ops-cv #1788](https://gitcode.com/cann/ops-cv/issues/1788) · [ops-cv !2495](https://gitcode.com/cann/ops-cv/merge_requests/2495)
+
+**补充复核（2026-12-23）**　!3487 从实际 CLI 提取入口并替换比较函数，说明比较失败未反映在退出状态。该提案已关闭。 与 #880 的脚本层丢弃比较结果同因。 分别令比较函数返回真和假，断言进程退出码及调用方断言一致。
+
+[ops-cv !3487](https://gitcode.com/cann/ops-cv/merge_requests/3487)
+
 ## 测试盲区 · 池化值与索引输出参数传反，测试未检查任一缓冲（2026-12-23）
 
 公开跟进核实 RoiPoolingWithArgMax 的测试实参与 kernel 形参顺序相反。!1494 提案已关闭。 输出数据和索引分别使用浮点、整数缓冲，两个槽位次序错误且均无数值检查，运行成功不能发现写错目标。
@@ -230,6 +238,10 @@ Fast Kernel Launch pytest 只输出 torch.allclose 布尔值。!1992 已合入�
 
 [ops-cv #1211](https://gitcode.com/cann/ops-cv/issues/1211) · [ops-cv !1992](https://gitcode.com/cann/ops-cv/merge_requests/1992) · [ops-cv #1485](https://gitcode.com/cann/ops-cv/issues/1485) · [ops-cv !2320](https://gitcode.com/cann/ops-cv/merge_requests/2320) · [代码 test_upsamplenearest3d.py](https://gitcode.com/cann/ops-cv/blob/ddd12ed53e65a7cf39db84c61fe4ba52ed4eb5f2/examples/fast_kernel_launch_example/tests/upsample_nearest3d/test_upsamplenearest3d.py)
 
+**补充复核（2026-12-23）**　GEIR 示例运行图并导出结果后打印精度通过，未展示参考计算或数值核对。!3314 关闭未合入。 与 #1211 同属把执行成功写成精度通过。 注入错误结果，确认示例明确报告未校验或比较失败。
+
+[ops-cv #2449](https://gitcode.com/cann/ops-cv/issues/2449) · [ops-cv !3314](https://gitcode.com/cann/ops-cv/merge_requests/3314)
+
 ## 测试盲区 · 误差阈值比较放过有限值与 NaN 或无穷的差异（2026-12-23）
 
 共享 AICPU CompareResult 和两个 FP16 样例均有报告。!2597 已合入非有限值分支和回归。!1989、!2810 关闭未合入，#1240 涉及的旧实验目录另有下线说明。 比较器只在误差大于阈值时判错，NaN 与阈值的有序比较为假。相对误差还可能因参考为无穷而生成 NaN。AICPU 共享实现还涉及复数分量。
@@ -245,6 +257,10 @@ Yuv444ToYuv422 的两个旧参考对 0.5 和 2.5 给出 0、2，设备 roundf �
 选择恰好半整数及两侧相邻可表示数，核对舍入、裁剪和转整顺序。
 
 [ops-cv #1241](https://gitcode.com/cann/ops-cv/issues/1241) · [ops-cv !1990](https://gitcode.com/cann/ops-cv/merge_requests/1990)
+
+**补充复核（2026-12-23）**　!3950 已合入，报告 950 上原有 2.5 转为 3，改为与 910B 一致的半值取偶，15 个 L0 用例逐字节一致。 与 #1241 同属半整数规则分歧，但这里是 YUV4442YUV422 的设备侧修改。不能据此判断原实验目录的 Yuv444ToYuv422 已修复。 分别对两个实现核对半整数及其左右值，再按奇偶图宽分开验证色度通道。
+
+[ops-cv !3950](https://gitcode.com/cann/ops-cv/merge_requests/3950)
 
 ## 测试盲区 · 把 ND 存储格式当作图像通道布局（2026-12-23）
 
@@ -277,6 +293,14 @@ Crop 的 golden 与 Torch third_party 都经 _normalize 构造尺寸。!2325 关
 显式指定非常用布局和设备，观察第三方实现收到的实参及运行后端。核对实际发现的用例清单和独立参考输出。
 
 [ops-cv #1520](https://gitcode.com/cann/ops-cv/issues/1520) · [ops-cv !2350](https://gitcode.com/cann/ops-cv/merge_requests/2350) · [ops-cv #1599](https://gitcode.com/cann/ops-cv/issues/1599) · [ops-cv !2442](https://gitcode.com/cann/ops-cv/merge_requests/2442)
+
+**补充复核（2026-12-23）**　Dilation2DBackpropInput 的 TF 参考因 pads 等参数发生 GOLDEN_FAILURE。!3172、!3173 已合入，作者报告在 CPU 服务端补适配后各 4 例拿到三方输出，未做真实 950 与 GPU 对照。 同 #1520，测试框架参数不能直接作为三方接口的实参。 分别运行 VALID 和 SAME，检查第三方参考确实返回，并记录实际参与交叉比较的参数。
+
+[ops-cv #2312](https://gitcode.com/cann/ops-cv/issues/2312) · [ops-cv !3172](https://gitcode.com/cann/ops-cv/merge_requests/3172) · [ops-cv !3173](https://gitcode.com/cann/ops-cv/merge_requests/3173)
+
+**补充复核（2026-12-23）**　!3538 说明服务端按位置传张量、按名称传标量且不下发纯输出，旧逻辑读取 aligned 等参数时触发 IndexError，进而返回 GOLDEN_FAILURE。!3538 尚未合入，!3709 已关闭。 同 #1520，适配器与实际第三方参数绑定方式不一致。 分别用位置和按名方式传参，检查同值等价、缺失必填参数时明确失败。
+
+[ops-cv !3538](https://gitcode.com/cann/ops-cv/merge_requests/3538) · [ops-cv !3709](https://gitcode.com/cann/ops-cv/merge_requests/3709)
 
 ## 测试盲区 · 相近比例的对数公式用于极小正比值时产生负无穷（2026-12-23）
 
@@ -446,6 +470,10 @@ ConnectedComponentsWithStats 的 ST 在 -O 下跳过 assert 内的 cc_init，却
 
 [ops-cv !3641](https://gitcode.com/cann/ops-cv/merge_requests/3641) · [ops-cv !4034](https://gitcode.com/cann/ops-cv/merge_requests/4034)
 
+**补充复核（2026-12-23）**　#2677 原报告把误差归于 FP16 累加。!3641 按该算子的归约注记将验收标准从 1 ULP 调整到 2 ULP，已合入。 同 !3641 的判据案例。仅凭原阈值下的失败率无法判定输出超出规定容差。 保留相同输入和高精参考，同时记录 1 ULP 与 2 ULP 的覆盖率及超过规定边界的样本。
+
+[ops-cv #2677](https://gitcode.com/cann/ops-cv/issues/2677)
+
 ## 测试盲区 · 符号零注入覆盖多行输入，错误采样索引仍能通过（2026-12-23）
 
 UpsampleNearest3D 和 ResizeNearestNeighborV2 的 ST 都有此现象。!3704、!3778 已合入，!3851 回合至 9.3.0 分支。!3701 关闭。 输入钩子将每行前两列都覆写为同样的符号零。输出只采首列的用例中，选对或选错高度索引都会得到相同结果。修订后只改开头两个位置。
@@ -453,6 +481,14 @@ UpsampleNearest3D 和 ResizeNearestNeighborV2 的 ST 都有此现象。!3704、!
 让各行、通道和深度可区分，分别变更采样索引，确认错误结果会导致失败，同时保留符号零覆盖。
 
 [ops-cv !3701](https://gitcode.com/cann/ops-cv/merge_requests/3701) · [ops-cv !3704](https://gitcode.com/cann/ops-cv/merge_requests/3704) · [ops-cv !3778](https://gitcode.com/cann/ops-cv/merge_requests/3778) · [ops-cv !3851](https://gitcode.com/cann/ops-cv/merge_requests/3851)
+
+**补充复核（2026-12-23）**　#2714 第五项记录测试输入钩子使高度采样错误无法被检测。对应 !3704 已合入。 与 !3701 相同，特殊值覆盖多个候选行会让错误取点产生相同输出。 给不同高度设置独立行标识，并确认特殊值注入后各候选行仍能区分。
+
+[ops-cv #2714](https://gitcode.com/cann/ops-cv/issues/2714)
+
+**补充复核（2026-12-23）**　#2798 对 UpsampleNearest2D 与 1D 提供了补充验证。设备导出结果能区分第 0 和第 7 行的采样值，修改后两组 ST 各 5 例通过。 与 !3701 相同，向多行同一列写入相同的符号零会削弱错行检测能力。 同时验证符号位和行号。将正确采样行替换为另一行，确保错误结果无法通过。
+
+[ops-cv #2798](https://gitcode.com/cann/ops-cv/issues/2798)
 
 ## 测试盲区 · 非精确最近邻的反向标杆误用 nearest-exact（2026-12-23）
 
@@ -526,6 +562,10 @@ UpsampleNearest UT 把 NHWC 转为 NCHW 调用 PyTorch，写参考文件前漏�
 
 [ops-test-kit #47](https://gitcode.com/cann/ops-test-kit/issues/47) · [ops-test-kit #171](https://gitcode.com/cann/ops-test-kit/issues/171) · [ops-test-kit #475](https://gitcode.com/cann/ops-test-kit/issues/475) · [ops-test-kit #539](https://gitcode.com/cann/ops-test-kit/issues/539) · [ops-test-kit !56](https://gitcode.com/cann/ops-test-kit/merge_requests/56) · [ops-test-kit !65](https://gitcode.com/cann/ops-test-kit/merge_requests/65) · [ops-test-kit !245](https://gitcode.com/cann/ops-test-kit/merge_requests/245) · [ops-test-kit !548](https://gitcode.com/cann/ops-test-kit/merge_requests/548) · [ops-test-kit !558](https://gitcode.com/cann/ops-test-kit/merge_requests/558) · [ops-test-kit !635](https://gitcode.com/cann/ops-test-kit/merge_requests/635)
 
+**补充复核（2026-12-23）**　#136 报告原地预热改变性能采样数据，!200 已合入，!201 已关闭。 与已有原地输入跨轮污染同因，材料主要覆盖性能采集。 分别记录预热前后与正式采样的原地输入值。
+
+[ops-test-kit !201](https://gitcode.com/cann/ops-test-kit/merge_requests/201) · [ops-test-kit #136](https://gitcode.com/cann/ops-test-kit/issues/136) · [ops-test-kit !200](https://gitcode.com/cann/ops-test-kit/merge_requests/200)
+
 ## 测试盲区 · 余弦比较未处理零范数，窄类型点积先溢出（2026-12-23）
 
 #57 的第 3 项和 !110 的 130 个 int8 127 均可复现相同向量失败。!402 已改为分块 FP64 累积并明确双零、单侧零规则。 点积和范数的中间结果会先于最终相似度失真。
@@ -549,6 +589,10 @@ UpsampleNearest UT 把 NHWC 转为 NCHW 调用 PyTorch，写参考文件前漏�
 用奇偶元素数、非连续输出和屏蔽槽，分别核对存储长度、解包长度及有效项。
 
 [ops-test-kit #65](https://gitcode.com/cann/ops-test-kit/issues/65) · [ops-test-kit #163](https://gitcode.com/cann/ops-test-kit/issues/163) · [ops-test-kit #676](https://gitcode.com/cann/ops-test-kit/issues/676) · [ops-test-kit !74](https://gitcode.com/cann/ops-test-kit/merge_requests/74) · [ops-test-kit !177](https://gitcode.com/cann/ops-test-kit/merge_requests/177) · [ops-test-kit !198](https://gitcode.com/cann/ops-test-kit/merge_requests/198) · [ops-test-kit !250](https://gitcode.com/cann/ops-test-kit/merge_requests/250) · [ops-test-kit !667](https://gitcode.com/cann/ops-test-kit/merge_requests/667) · [ops-test-kit !807](https://gitcode.com/cann/ops-test-kit/merge_requests/807)
+
+**补充复核（2026-12-23）**　!158 明确关联 #65，!173 对多条通路提出按实际字节长度解包四位输出。 同一输出回读问题的补充资料。 核对奇偶长度、载体字节数和实际解包值。
+
+[ops-test-kit !158](https://gitcode.com/cann/ops-test-kit/merge_requests/158) · [ops-test-kit !173](https://gitcode.com/cann/ops-test-kit/merge_requests/173)
 
 ## 测试盲区 · stat_rel_err 的固定近零地板放大相消残差（2026-12-23）
 
@@ -654,6 +698,10 @@ UpsampleNearest UT 把 NHWC 转为 NCHW 调用 PyTorch，写参考文件前漏�
 
 [ops-test-kit #141](https://gitcode.com/cann/ops-test-kit/issues/141) · [ops-test-kit #567](https://gitcode.com/cann/ops-test-kit/issues/567) · [ops-test-kit #537](https://gitcode.com/cann/ops-test-kit/issues/537) · [ops-test-kit !355](https://gitcode.com/cann/ops-test-kit/merge_requests/355) · [ops-test-kit !672](https://gitcode.com/cann/ops-test-kit/merge_requests/672) · [ops-test-kit !635](https://gitcode.com/cann/ops-test-kit/merge_requests/635) · [ops-test-kit !404](https://gitcode.com/cann/ops-test-kit/merge_requests/404)
 
+**补充复核（2026-12-23）**　!633 关联 #537，双身份槽被当作纯输出剔除，!635 已处理相关问题。 与 #141 的实参索引错配同组。 记录 self、纯输出与三方输入各槽位的映射。
+
+[ops-test-kit !633](https://gitcode.com/cann/ops-test-kit/merge_requests/633)
+
 ## 测试盲区 · FRACTAL_Z_C04 备数时通道补齐和分块排布错误（2026-12-23）
 
 #142 的权重转换问题由 !421 重写，公开报告用 GE 参考对拍十组。 预期权重和设备读取顺序可能不同。
@@ -670,6 +718,14 @@ UpsampleNearest UT 把 NHWC 转为 NCHW 调用 PyTorch，写参考文件前漏�
 
 [ops-test-kit #147](https://gitcode.com/cann/ops-test-kit/issues/147) · [ops-test-kit #634](https://gitcode.com/cann/ops-test-kit/issues/634) · [ops-test-kit !209](https://gitcode.com/cann/ops-test-kit/merge_requests/209) · [ops-test-kit !510](https://gitcode.com/cann/ops-test-kit/merge_requests/510)
 
+**补充复核（2026-12-23）**　#48 的 BroadcastGradientArgs 在精度比对时报错。已合入的 !138 在输出形状未知时按扩充后的输出类型重新解析判据。 动态输出实际槽位与Golden生成前的比较计划可能错位，表现为比较中断。 用多个动态输出逐项核对计算后的形状、类型、元数据槽和判据个数。
+
+[ops-test-kit !138](https://gitcode.com/cann/ops-test-kit/merge_requests/138) · [ops-test-kit #48](https://gitcode.com/cann/ops-test-kit/issues/48)
+
+**补充复核（2026-12-23）**　!424 描述 NonZero 追加形状槽后仍使用原判据，方案已关闭，主线 !510 另行修正。 属于 #147 和 #634 已有故障，其他示例改动不作为设备算错证据。 核对声明与运行时 dtype，验证形状槽的独立判据。
+
+[ops-test-kit !424](https://gitcode.com/cann/ops-test-kit/merge_requests/424)
+
 ## 测试盲区 · TF E2E 零维标量转换成一维张量（2026-12-23）
 
 #152 的标量经 ascontiguousarray 后成为长度 1 的向量，!218 修正零维传递。 被测算子收到的入参阶数与声明不同。
@@ -677,6 +733,10 @@ UpsampleNearest UT 把 NHWC 转为 NCHW 调用 PyTorch，写参考文件前漏�
 对同一输入分别声明 () 和 (1,)，逐步核对 NumPy、TF 与图签名。
 
 [ops-test-kit #152](https://gitcode.com/cann/ops-test-kit/issues/152) · [ops-test-kit !218](https://gitcode.com/cann/ops-test-kit/merge_requests/218)
+
+**补充复核（2026-12-23）**　#608 在 Torch 的 DATA 与 PERF 通路中复现 ascontiguousarray 将两种 FP8 标量升为 (1,)，!704 提议跳过标量整理。 !704 补充 Ascend 950PR 的 DATA 和 PERF 实测，六组对照中标量由 (1,) 恢复为零维。 与 #152 相同的零维转换机制，影响范围扩展到远端 Torch 参考。 比较原始标量、传输字节与 torch.clone 返回的形状和位模式。
+
+[ops-test-kit #608](https://gitcode.com/cann/ops-test-kit/issues/608) · [ops-test-kit !704](https://gitcode.com/cann/ops-test-kit/merge_requests/704)
 
 ## 测试盲区 · 命令和用例模式错配时静默切换测试通路（2026-12-23）
 
@@ -774,6 +834,10 @@ UpsampleNearest UT 把 NHWC 转为 NCHW 调用 PyTorch，写参考文件前漏�
 
 [ops-test-kit #202](https://gitcode.com/cann/ops-test-kit/issues/202) · [ops-test-kit #203](https://gitcode.com/cann/ops-test-kit/issues/203) · [ops-test-kit !305](https://gitcode.com/cann/ops-test-kit/merge_requests/305) · [ops-test-kit !288](https://gitcode.com/cann/ops-test-kit/merge_requests/288) · [ops-test-kit !393](https://gitcode.com/cann/ops-test-kit/merge_requests/393)
 
+**补充复核（2026-12-23）**　!381 已合入，补齐前序缺省参数占位防止后续实参左移。 与 #202 同一绑定缺陷。 跳过一个有默认值的参数，观察后续值绑定对象。
+
+[ops-test-kit !381](https://gitcode.com/cann/ops-test-kit/merge_requests/381)
+
 ## 测试盲区 · ACLGraph 或 SuperKernel 编译失败回退后仍报通过（2026-12-23）
 
 #215 给出 QFA 编译失败后调用现有实现，#230 涉及普通 ACLGraph。!299、!320 已把要求的在线编译失败传递给判定。 正确结果可能来自未指定的另一条路径。
@@ -837,6 +901,10 @@ UpsampleNearest UT 把 NHWC 转为 NCHW 调用 PyTorch，写参考文件前漏�
 在首、中、末三处插空，每个成员设置不同范围再检查实际值。
 
 [ops-test-kit #245](https://gitcode.com/cann/ops-test-kit/issues/245) · [ops-test-kit #402](https://gitcode.com/cann/ops-test-kit/issues/402) · [ops-test-kit !423](https://gitcode.com/cann/ops-test-kit/merge_requests/423) · [ops-test-kit !496](https://gitcode.com/cann/ops-test-kit/merge_requests/496)
+
+**补充复核（2026-12-23）**　!329 对 #245 同类的首槽为空场景追加测试。 主线 !423 已包含相关生产修复。 交叉变换首槽与末槽为空的位置，检查成员边界。
+
+[ops-test-kit !329](https://gitcode.com/cann/ops-test-kit/merge_requests/329)
 
 ## 测试盲区 · E8M0 编码辅助函数把指数码再次当数值转换（2026-12-23）
 
@@ -974,6 +1042,10 @@ UpsampleNearest UT 把 NHWC 转为 NCHW 调用 PyTorch，写参考文件前漏�
 
 [ops-test-kit #380](https://gitcode.com/cann/ops-test-kit/issues/380) · [ops-test-kit #381](https://gitcode.com/cann/ops-test-kit/issues/381) · [ops-test-kit #532](https://gitcode.com/cann/ops-test-kit/issues/532) · [ops-test-kit !522](https://gitcode.com/cann/ops-test-kit/merge_requests/522) · [ops-test-kit !619](https://gitcode.com/cann/ops-test-kit/merge_requests/619)
 
+**补充复核（2026-12-23）**　!598 的回归构造 x、weight、空 bias、scale 和 group_list，补丁要求空槽占位并按原下标绑定后两项。提案已关闭。 补充同类空槽压缩风险，未证实线上运行结果发生错位。 给 scale 和 group_list 使用不同哨兵值，对照空位前后的实参身份。
+
+[ops-test-kit !598](https://gitcode.com/cann/ops-test-kit/merge_requests/598)
+
 ## 测试盲区 · XPU 参考按物理存储而非逻辑视图取数（2026-12-23）
 
 #382 的非连续输入缺少有效比对，!507 将 transpose、slice、as_strided 和 broadcast 还原成算子消费的逻辑视图再派发。 同一份底层字节可代表不同逻辑输入。
@@ -1110,6 +1182,10 @@ UpsampleNearest UT 把 NHWC 转为 NCHW 调用 PyTorch，写参考文件前漏�
 
 [ops-test-kit #524](https://gitcode.com/cann/ops-test-kit/issues/524) · [ops-test-kit !614](https://gitcode.com/cann/ops-test-kit/merge_requests/614)
 
+**补充复核（2026-12-23）**　!275 已合入。补丁为超出已声明张量形状范围的 raw_ops 参数显式按名传递标量属性，同时将非零维值依赖常量以 Python 列表传入。 补充 #524 的不同传参环节，需同时核对本地与三方实际绑定值。 核对非默认 scalar 属性以及图中 Const 与 Placeholder 的区别。
+
+[ops-test-kit !275](https://gitcode.com/cann/ops-test-kit/merge_requests/275)
+
 ## 测试盲区 · NZ 权重转换丢失转置视图或恢复错单例轴（2026-12-23）
 
 #525 的 MX 权重与 scale 布局不一致，!756 支持非连续 NZ。#670 等步长单例轴顺序错误，由 !801 修正。 布局转换改变矩阵逻辑方向，可能误测或拒绝合法图。
@@ -1117,6 +1193,10 @@ UpsampleNearest UT 把 NHWC 转为 NCHW 调用 PyTorch，写参考文件前漏�
 保留大小为 1 的批维，对照基底转置、显式物化及真实图输入。
 
 [ops-test-kit #525](https://gitcode.com/cann/ops-test-kit/issues/525) · [ops-test-kit #670](https://gitcode.com/cann/ops-test-kit/issues/670) · [ops-test-kit !634](https://gitcode.com/cann/ops-test-kit/merge_requests/634) · [ops-test-kit !733](https://gitcode.com/cann/ops-test-kit/merge_requests/733) · [ops-test-kit !740](https://gitcode.com/cann/ops-test-kit/merge_requests/740) · [ops-test-kit !756](https://gitcode.com/cann/ops-test-kit/merge_requests/756) · [ops-test-kit !801](https://gitcode.com/cann/ops-test-kit/merge_requests/801)
+
+**补充复核（2026-12-23）**　!565 记录部分 Torch MXFP8 转置组合在 ScaleNZ 下通过，但转换后 B 已连续化。按 KN 构造的 20 条通过也不代表转置覆盖。 与 #525 同属 NZ 变换后转置视图丢失。 在转换前后记录 B 与 scale 的形状、步长和实际转置标志，分开统计转置覆盖。
+
+[ops-test-kit !565](https://gitcode.com/cann/ops-test-kit/merge_requests/565)
 
 ## 测试盲区 · Kernel 用有效输出长度代替预留容量，比较插件拿不到实际 shape（2026-12-23）
 
@@ -1133,6 +1213,10 @@ UpsampleNearest UT 把 NHWC 转为 NCHW 调用 PyTorch，写参考文件前漏�
 只改最后一个成员，覆盖多列表和原地输出，核对读回与比对数量。
 
 [ops-test-kit #531](https://gitcode.com/cann/ops-test-kit/issues/531) · [ops-test-kit !595](https://gitcode.com/cann/ops-test-kit/merge_requests/595) · [ops-test-kit !624](https://gitcode.com/cann/ops-test-kit/merge_requests/624)
+
+**补充复核（2026-12-23）**　!617 的变更涉及列表输出回读，方案已关闭，!624 已合入逐成员处理。 与 #531 相同的输出展开问题。 只修改最后一个成员的值，检查比较是否失败。
+
+[ops-test-kit !617](https://gitcode.com/cann/ops-test-kit/merge_requests/617)
 
 ## 测试盲区 · 未声明输出槽时 E2E 错选 Golden 升档策略（2026-12-23）
 
@@ -1318,6 +1402,10 @@ UpsampleNearest UT 把 NHWC 转为 NCHW 调用 PyTorch，写参考文件前漏�
 
 [ops-test-kit #659](https://gitcode.com/cann/ops-test-kit/issues/659) · [ops-test-kit !781](https://gitcode.com/cann/ops-test-kit/merge_requests/781)
 
+**补充复核（2026-12-23）**　#529 报告 compressor 省略 cmp_ratio 时触发 MISSING_REQUIRED_ATTR，维护者确认算子未执行。!781 只处理必选张量，仍校验必填属性。 与 #659 的异常用例覆盖缺口相关，不能将必选张量修复视为属性路径也已解决。 分别省略张量和非张量属性，核对报错阶段、实际执行记录及设备错误来源。
+
+[ops-test-kit #529](https://gitcode.com/cann/ops-test-kit/issues/529)
+
 ## 测试盲区 · TensorFlow 的 Promote 转换将 FP32 次正规数冲为零（2026-12-23）
 
 #669 给出 tf.cast 把非零次正规输入升到 FP64 时变成带符号零的链路。!799 对 Xdivy 分子次正规、分母为零的样本给出回归，仍待合并。 升精度改变了参考的运算输入，除法等路径因此出现非有限值。
@@ -1390,6 +1478,10 @@ UpsampleNearest UT 把 NHWC 转为 NCHW 调用 PyTorch，写参考文件前漏�
 
 [ops-test-kit #696](https://gitcode.com/cann/ops-test-kit/issues/696) · [ops-test-kit !768](https://gitcode.com/cann/ops-test-kit/merge_requests/768)
 
+**补充复核（2026-12-23）**　#617 报告 BOM 和 GB18030 清单无法读取，!726 指出结果读取路径也存在编码不一致。 作者与维护者确认，复现依赖手工另存文件，现有 CI 清单为普通 UTF-8，未证明常规流水线出现误判。 补充 #696 的读取失败边界，尚不能证明编码错误一定导致误判。 使用三种编码写入内容一致的清单与结果，核对列名、数值及错误分类。
+
+[ops-test-kit #617](https://gitcode.com/cann/ops-test-kit/issues/617) · [ops-test-kit !726](https://gitcode.com/cann/ops-test-kit/merge_requests/726)
+
 ## 测试盲区 · binary 以整元素 NaN 豁免掩盖复数另一分量差异（2026-12-23）
 
 !803 的回归样本中，实部同为 NaN 而虚部有限值不同。补丁对实部和虚部分别检查字节或同位 NaN。 整元素 isnan 会同时豁免另一个不相等的分量。
@@ -1421,6 +1513,10 @@ UpsampleNearest UT 把 NHWC 转为 NCHW 调用 PyTorch，写参考文件前漏�
 显式声明 NCHW，检查 Data 及中间张量描述和最终融合记录。
 
 [ops-test-kit !830](https://gitcode.com/cann/ops-test-kit/merge_requests/830)
+
+**补充复核（2026-12-23）**　#538 的 conv3d 过滤器 DHWCN 未注册，!658 补齐枚举并纠正回退。#681、!812 追踪 Pad 至卷积之间的描述传播，后续由 !830 修正。 同属建图丢失格式，影响图推导和融合覆盖。 核对 Data 与中间层的格式，检视最终命中融合的图。
+
+[ops-test-kit #538](https://gitcode.com/cann/ops-test-kit/issues/538) · [ops-test-kit !658](https://gitcode.com/cann/ops-test-kit/merge_requests/658) · [ops-test-kit #681](https://gitcode.com/cann/ops-test-kit/issues/681) · [ops-test-kit !812](https://gitcode.com/cann/ops-test-kit/merge_requests/812)
 
 ## 测试盲区 · CI 仅按手动验证状态跳过精度复测（2026-12-23）
 
@@ -1485,6 +1581,14 @@ A2、A5 跨 ATK 版本时，进程退出码可为 0 而任务汇总或精度未�
 注入空报告、失败汇总和未启动目标内核三种场景，要求每种场景均判失败。
 
 [flash-linear-attention-npu #365](https://github.com/flashserve/flash-linear-attention-npu/issues/365) · [flash-linear-attention-npu PR #376](https://github.com/flashserve/flash-linear-attention-npu/pull/376)
+
+**补充复核（2026-12-23）**　#701 记录 ATK 曾跳过缺失报告。#961 的 preprocess backward 在基线和修订版均有五次目标内核异常结束，但 ATK 表格显示 memory Pass，新门禁正确拒绝。 汇总结果未完整反映目标内核是否执行完毕，属于 #365 所述公共运行器判定问题。 将异常结束、目标缺失与报告缺失分别作为失败条件，逐项比对原始日志、汇总和退出码。
+
+[flash-linear-attention-npu PR #701](https://github.com/flashserve/flash-linear-attention-npu/pull/701) · [flash-linear-attention-npu PR #961](https://github.com/flashserve/flash-linear-attention-npu/pull/961)
+
+**补充复核（2026-12-23）**　A2、CANN 9.2.0、ATK 26.9.8。同一用例在普通包下跳过 racecheck，汇总仍显示通过。插桩包的同一检查能区分已知失败与修订版。另两项检查因连接中断未核实。 与公共运行器汇总掩盖未执行项的情况一致。提案仅统一日志和验收方法，未更改原退出码。 按目标内核逐一核实检测起止、跳过与告警记录。
+
+[flash-linear-attention-npu PR #1576](https://github.com/flashserve/flash-linear-attention-npu/pull/1576)
 
 ## 测试盲区 · ATK 多种参考路径和结果校验口径并存（2026-12-23）
 
@@ -1613,3 +1717,387 @@ PR 记录同一 wheel 的 5 组、11 条单轮超差在定向复测中全部通�
 保留首轮样本、种子、环境和两轮指标，分别统计首次失败与复测仍失败的用例。
 
 [flash-linear-attention-npu PR #1698](https://github.com/flashserve/flash-linear-attention-npu/pull/1698)
+
+## 测试盲区 · 测试源码未加入构建，已有断言也未实际运行（2026-12-23）
+
+#547 列出六个 Resize 算子的 950 tiling 单测源码引入被注释。!2358 合入了 #1501 的部分修复，补齐 ThreeInterpolateBackward 的空 CMakeList 并恢复工作区返回值断言。 !1018 对应 #547，恢复六个 Resize 算子的 Ascend 950 tiling 测试源码引入，给四个算子新增 14 条用例并报告通过。!2487 对应 #1501，恢复 Col2Im 被注释的断言。两项均已合入。 测试文件存在无法证明用例已链接进测试程序。即使程序执行成功，缺失的套件和禁用的断言也不会报错。
+
+逐芯片核对预期用例和可执行文件列出的用例。注入工作区返回值异常，确认对应断言确实失败。
+
+[ops-cv #547](https://gitcode.com/cann/ops-cv/issues/547) · [ops-cv #1501](https://gitcode.com/cann/ops-cv/issues/1501) · [ops-cv !2358](https://gitcode.com/cann/ops-cv/merge_requests/2358) · [ops-cv !1018](https://gitcode.com/cann/ops-cv/merge_requests/1018) · [ops-cv !2487](https://gitcode.com/cann/ops-cv/merge_requests/2487)
+
+## 测试盲区 · 宽松的整体误差阈值掩盖旋转角通道超差（2026-12-23）
+
+RotatedBoxDecode 原单测使用阈值 0.1 的 stat_rel_err，改为 cross_check L1 后暴露 FP32 角度通道超差。!1429 针对计算误差的修复已合入。 不同输出分量的误差量级和公式不同。仅按宽松的整体阈值判定，可能放过特定通道的明显精度偏差。
+
+按坐标和角度分量分别计算误差，对同一组常规和极端样本比较旧判据与独立参考，记录新增失败的通道。
+
+[ops-cv #841](https://gitcode.com/cann/ops-cv/issues/841) · [ops-cv !1429](https://gitcode.com/cann/ops-cv/merge_requests/1429)
+
+## 测试盲区 · 混合精度提升改变取整前的位置，标杆选错采样点（2026-12-23）
+
+GridUnnormal 的 #1376 和已合入的 !2167 说明标杆的 position 在整数边界受混合类型提升影响，修正为按算子约定用 FP32 计算再执行 floor。 微小的中间精度差异可把坐标分到整数边界两侧，导致离散下标相差一。只核对最终输出类型无法发现此偏差。
+
+给相邻点赋不同值，在整数及其两侧取相邻可表示数。逐步核对 position 数据类型、floor 下标和最终值。
+
+[ops-cv #1376](https://gitcode.com/cann/ops-cv/issues/1376) · [ops-cv !2167](https://gitcode.com/cann/ops-cv/merge_requests/2167)
+
+## 测试盲区 · 内核单测用相对路径拷贝数据失败，未运行仿真仍结束成功（2026-12-23）
+
+!1510 指出本地构建下四层相对路径越出仓库，拷贝及造数失败，部分用例快速结束。作者称修复路径后每例约需 22 秒仿真。提案缩减至 9 个文件并关闭，未合入。 准备阶段的失败未被消费，后续步骤没有验证输入存在和实际调用次数。快结束不能证明已跑过内核。
+
+分别在源码目录和独立构建目录运行，记录内核调用数。让拷贝失败或缺失输入，确认测试在执行前明确失败。
+
+[ops-cv !1510](https://gitcode.com/cann/ops-cv/merge_requests/1510)
+
+## 测试盲区 · 标杆把零维标量当作一维数组读取，合法输入无法生成参考值（2026-12-23）
+
+SortedNMS 支持 max_output_size 和两个阈值以零维或 [1] 传入。报告中，原 CPU 标杆在 320 组对照中出现 280 次 IndexError，修改工作版通过全部 320 组。未运行设备内核。 !2353 修订三处参数读取，已合入。320 组接口对照原有 280 次 IndexError，另 128 组造数到标杆的全流程有 112 次。修订后两组独立对照全部通过。 标杆直接使用下标 0 提取首元素。零维标量有值，但没有可按下标访问的轴。
+
+对三项参数独立组合零维与 [1]，用数值完全相同的输入对照选框索引。另验证空数组和多元素数组仍被正确拒绝。
+
+[ops-cv #1522](https://gitcode.com/cann/ops-cv/issues/1522) · [ops-cv !2353](https://gitcode.com/cann/ops-cv/merge_requests/2353)
+
+## 测试盲区 · CSV 汇总未转义包含逗号的路径，状态字段错位（2026-12-23）
+
+报告用 result,run.csv 汇总一条通过和一条失败记录。表头为 8 列，数据行被拆为 9 列，打印的统计把两条都算作失败。 写出端直接拼接分隔符，读取端按标准 CSV 规则解析。合法的字段内逗号被错误识别成列边界。
+
+让路径和备注分别包含逗号、双引号及换行。用标准读取器核对每行恰有 8 列，再核对通过、失败和总例数。
+
+[ops-cv #1523](https://gitcode.com/cann/ops-cv/issues/1523)
+
+## 测试盲区 · 标杆仅检查全局行号，批内非法索引也能读到有效数据（2026-12-23）
+
+StackGroupPoints 的 #1551 记录交付标杆的两处错误，!2396 已合入。负索引和超过本批长度的索引可能取到非零值，极端索引的 32 位乘法还会回绕成合法行号。 !2023 同步调整设备和标杆的批内边界校验。A3 实测第二批的非法局部索引 2 原来读出下一批的 30，修订后为 0。合法索引对照不变，A5 未实测。 加上批起点后，全局行号可能落入相邻批次。整数计算若在窄类型中回绕，仅在最后检查行号也不可靠。
+
+为相邻批次填不同非零值。用 −1、本批长度和极端索引，先按宽类型独立验算，再逐项核对无效位置与合法边界。
+
+[ops-cv #1551](https://gitcode.com/cann/ops-cv/issues/1551) · [ops-cv !2396](https://gitcode.com/cann/ops-cv/merge_requests/2396) · [ops-cv !2023](https://gitcode.com/cann/ops-cv/merge_requests/2023) · [ops-cv #1256](https://gitcode.com/cann/ops-cv/issues/1256)
+
+## 测试盲区 · 示例把单精度缓冲直接声明为半精度掩码（2026-12-23）
+
+BackgroundReplace 示例用 8 个 FP32 的 1 构造标记为 FP16 的掩码。报告在主机侧确认 32 字节与预期 16 字节不符，按半精度读到 0 和 1.875 交替，未做 NPU 运行。 !3389 和 #2524 指出，在小端主机选择 FP16 时，示例中的 FP32 常量 2.0 被写成半精度零。原默认 FP32 路径不受影响。仅改示例的提案关闭未合入。 示例只改变张量类型声明，原样复制的字节没有完成浮点类型转换。错误输入会使对照样例无法验证预期行为。
+
+构造全一与交替掩码，核对主机缓冲类型、元素数及字节数。回读并逐元素核对数值，再运行算子。
+
+[ops-cv #1559](https://gitcode.com/cann/ops-cv/issues/1559) · [ops-cv !3389](https://gitcode.com/cann/ops-cv/merge_requests/3389) · [ops-cv #2524](https://gitcode.com/cann/ops-cv/issues/2524)
+
+## 测试盲区 · 无序检测框比较未强制一一对应，漏框和错类也能通过（2026-12-23）
+
+BatchMultiClassNonMaxSuppression 的 !1646 已合入，将标杆改为严格的一对一无序匹配，指出旧比较会放过缺框、错类别和明显分数偏差。!1647 已合入，!1679 关闭。 输出顺序可变不代表结果可以少一项或重复使用同一候选。坐标相近也无法证明类别和分数正确。
+
+仅打乱顺序应通过。依次删除一个框、复制一个框替换另一个、修改类别和分数，均应失败。
+
+[ops-cv !1646](https://gitcode.com/cann/ops-cv/merge_requests/1646) · [ops-cv !1647](https://gitcode.com/cann/ops-cv/merge_requests/1647) · [ops-cv !1679](https://gitcode.com/cann/ops-cv/merge_requests/1679) · [ops-cv #973](https://gitcode.com/cann/ops-cv/issues/973)
+
+## 测试盲区 · 缺少精度状态列的非空记录被跳过，其他记录通过便返回成功（2026-12-23）
+
+#1875 与 !2733 用十组人工 CSV 调用实际检查命令。缺状态的短记录放在 PASS 前后均能触发问题，拟议改动后均返回失败。提案关闭，未报告真实设备 ST。 按列数直接跳过短记录会将未完成的用例排除出失败统计。该问题在非空报告中也能出现，与 #2640 仅有表头的情况区分。
+
+分别构造 PASS 前后缺列、空状态、空行和合法带换行的引号字段。非空短行必须进入失败统计，并核对用例总数。
+
+[ops-cv #1875](https://gitcode.com/cann/ops-cv/issues/1875) · [ops-cv !2733](https://gitcode.com/cann/ops-cv/merge_requests/2733) · [ops-cv #2640](https://gitcode.com/cann/ops-cv/issues/2640)
+
+## 测试盲区 · ROIAlign 的 GPU 标杆因布尔字面量拼写错误中断（2026-12-23）
+
+!1889 提案已关闭。!1919 合入后使用 False。作者替换 RoIAlign 为桩，核实 aligned 参数和调用返回，未报告实际 GPU 与 NPU 的精度对照。 Python 执行器用未定义的小写 false 构造 torchvision.ops.RoIAlign。进入 GPU 参考分支时会在得到标杆值之前触发 NameError。
+
+分别强制走 GPU 和其他参考分支。要求成功生成参考张量并记录逐项比较次数，不能把未执行计作精度覆盖。
+
+[ops-cv !1919](https://gitcode.com/cann/ops-cv/merge_requests/1919) · [ops-cv !1889](https://gitcode.com/cann/ops-cv/merge_requests/1889) · [ops-cv #1142](https://gitcode.com/cann/ops-cv/issues/1142)
+
+## 测试盲区 · 旋转 ROI 造数未保存坐标缩放结果，且张量导出失败（2026-12-23）
+
+ROIAlignRotated 及其反向的两个脚本都报告坐标除以 spatial_scale 后未写回，还直接调用了张量不提供的 tofile 方法，导致 AttributeError。 导出失败会使测试资产缺失。即使单独修复序列化，丢弃的比例变换仍会使实际坐标不符合用例设计。
+
+使用非一比例和已知坐标，分别回读正反向造数文件，核对文件存在、字节数正确且坐标恰好缩放一次。
+
+[ops-cv #2031](https://gitcode.com/cann/ops-cv/issues/2031) · [ops-cv #2033](https://gitcode.com/cann/ops-cv/issues/2033)
+
+## 测试盲区 · 一维上采样测试将单元素元组遗漏在尺寸转换之外（2026-12-23）
+
+五个 ST 执行器均报告传入 size=(8,) 时 outputSize_int 保持 [0]，原 size 参数也未移除。对应提案报告了本地前后对照，均已关闭。 !2924 对应 #2077，原输入 size=[8] 得到 [[8]]，本地修订后为 [8]，元组及标量控制不变。该提案已关闭未合入。 标量尺寸走了转换分支，单元素元组或列表却未写入调用参数，测试可能根本没有覆盖目标尺寸。
+
+对 8、(8,) 和 [8] 分别记录传入接口的最终尺寸，断言均为 [8]。检查正反向执行器都移除了旧参数。
+
+[ops-cv #2054](https://gitcode.com/cann/ops-cv/issues/2054) · [ops-cv #2055](https://gitcode.com/cann/ops-cv/issues/2055) · [ops-cv #2056](https://gitcode.com/cann/ops-cv/issues/2056) · [ops-cv #2057](https://gitcode.com/cann/ops-cv/issues/2057) · [ops-cv #2060](https://gitcode.com/cann/ops-cv/issues/2060) · [ops-cv !2901](https://gitcode.com/cann/ops-cv/merge_requests/2901) · [ops-cv !2902](https://gitcode.com/cann/ops-cv/merge_requests/2902) · [ops-cv !2903](https://gitcode.com/cann/ops-cv/merge_requests/2903) · [ops-cv !2904](https://gitcode.com/cann/ops-cv/merge_requests/2904) · [ops-cv !2907](https://gitcode.com/cann/ops-cv/merge_requests/2907) · [ops-cv !2924](https://gitcode.com/cann/ops-cv/merge_requests/2924) · [ops-cv #2077](https://gitcode.com/cann/ops-cv/issues/2077)
+
+## 测试盲区 · 测试切分参数生成器把未知类型静默当作 FP16（2026-12-23）
+
+StackGroupPoints 的 !2922 描述直接向生成函数传入未知 dtype 时得到 FP16 切分参数。提案记录本地改动后明确报错，已关闭未合入。 BackgroundReplace 的造数脚本接受无效类型与通道数并返回 0。ThreeInterpolateBackward 的核验脚本将未知类型编号 9 按 FP32 处理。两份报告均提供本地正常和异常对照。 生成器的默认类型会把错误的用例配置变成合法但非预期的另一组测试参数。
+
+分别传入全部支持类型和拼错的类型，校验产物中的实际类型。未知类型应失败且不得产生可供下游读取的新文件。
+
+[ops-cv #2075](https://gitcode.com/cann/ops-cv/issues/2075) · [ops-cv !2922](https://gitcode.com/cann/ops-cv/merge_requests/2922) · [ops-cv #2005](https://gitcode.com/cann/ops-cv/issues/2005) · [ops-cv #2026](https://gitcode.com/cann/ops-cv/issues/2026)
+
+## 测试盲区 · 测试执行器直接改写调用方的缩放参数（2026-12-23）
+
+Resize 的 #2076 记录执行器原地修改 kwargs 中的 scales 列表。!2923 报告本地修改后不再影响调用方，提案已关闭。 复用同一输入字典时，后面的参考或测试可能读取已改过的参数。原帖未报告因此造成的具体误判。
+
+保存调用前的参数快照，分别按设备先行和参考先行的顺序复用同一份输入，确认调用后参数不变。
+
+[ops-cv #2076](https://gitcode.com/cann/ops-cv/issues/2076) · [ops-cv !2923](https://gitcode.com/cann/ops-cv/merge_requests/2923)
+
+## 测试盲区 · 增量单测漏掉仅改头文件或仅删除实现的算子（2026-12-23）
+
+#2291 的维护者复核确认只改 .hpp 不会触发对应单测。#2293 指出，删除实现文件时即使算子目录仍在也可能停止选测。!3141 和 !3143 均关闭未合入。 Col2ImV2 的造数与比较脚本由 C++ 单测调用。报告用同一目录下的文件对照，仅修改 Python 文件得到空集合，修改 C++ 用例则选中 OP_KERNEL_UT。 !2319 已合入。原版只改 Col2ImV2 的造数或比较脚本时未选中单测。修订版通过四组命令行回归，包含普通与实验路径、原有 C++ 文件和无关文件对照。 识别变更时使用不全的扩展名白名单，或要求变更前的文件在当前目录仍存在，都会遗漏实际受影响的目标。
+
+分别仅改 .hpp、仅删实现文件、修改普通 .cpp，核对同一算子的单测均入选并执行。
+
+[ops-cv #2291](https://gitcode.com/cann/ops-cv/issues/2291) · [ops-cv !3141](https://gitcode.com/cann/ops-cv/merge_requests/3141) · [ops-cv #2293](https://gitcode.com/cann/ops-cv/issues/2293) · [ops-cv !3143](https://gitcode.com/cann/ops-cv/merge_requests/3143) · [ops-cv #1492](https://gitcode.com/cann/ops-cv/issues/1492) · [ops-cv !2319](https://gitcode.com/cann/ops-cv/merge_requests/2319)
+
+## 测试盲区 · 未选中的实验算子变更缩小了标准单测的芯片范围（2026-12-23）
+
+维护者确认标准 API 单测与实验目录 arch35 文件同列时，标准选测会被限制到 950。!3167 关闭未合入。 先根据整个清单推断芯片再过滤实验文件，会使无关变更影响标准用例覆盖范围。
+
+给同一标准 API 变更增删一条无关实验目录路径，两次标准单测的芯片集合应一致。
+
+[ops-cv #2309](https://gitcode.com/cann/ops-cv/issues/2309) · [ops-cv !3167](https://gitcode.com/cann/ops-cv/merge_requests/3167)
+
+## 测试盲区 · 只读退出码会把告警模式下的失败当作精度通过（2026-12-23）
+
+A5 冒烟策略明确要求 ST 执行失败和精度检查失败仅告警。!3633 已合入，保留告警和汇总，两类失败均返回 0。 这是允许流水线继续的显式策略。下游若只读退出码，会丢失实际执行或比较失败的信息。没有证据证明下游已误报。
+
+分别模拟执行失败、精度失败和通过。流水线可继续，但报表应从结果汇总读取状态并区分三种结果。
+
+[ops-cv #2673](https://gitcode.com/cann/ops-cv/issues/2673) · [ops-cv !3633](https://gitcode.com/cann/ops-cv/merge_requests/3633)
+
+## 测试盲区 · 重放工具按八字节整块复制，遗漏算子切分参数末尾字段（2026-12-23）
+
+!2722 报告 BackgroundReplace 的 4 字节全部缺失，ResizeLinear 的 44 字节丢失末 4 字节，IouV2 的 52 字节也不完整。按结构完整长度复制后三组主机逐字节对照通过，8 字节对照不变。提案尚未合入。 主机初始化代码只复制长度中完整的八字节块，导致重放输入与原始切分参数不同。
+
+保留原始结构体字节序列，按 4、8、44、52 字节逐项核对重放初始化结果。另查生成头文件前后的对齐设置。
+
+[ops-cv !2722](https://gitcode.com/cann/ops-cv/merge_requests/2722)
+
+## 测试盲区 · 标杆与设备同用低精度中心相减，可能一起丢失边框偏移（2026-12-23）
+
+Ascend 950PR 上，锚框和目标框共同平移 8388608 后，两个 FP32 中心偏移从 0.25 和 −0.25 变为 0。!3788 提议将 CPU 标杆改为双精度并报告独立对照，快照时尚未合入。 大坐标中心计算先舍去低位再相减，会丢失小位移。若参考也用相同中间精度，常规对比可能漏检。未据此认定旧测试曾误过。
+
+对同一对框共同平移和反向平移，保持偏移不变。用双精度独立计算中心差并对照设备四个分量。
+
+[ops-cv #2748](https://gitcode.com/cann/ops-cv/issues/2748) · [ops-cv !3788](https://gitcode.com/cann/ops-cv/merge_requests/3788)
+
+## 测试盲区 · 形状检查提前拒绝负向用例，未触达预期的长度校验（2026-12-23）
+
+!2786 的静态审查指出 ImgRawDecodePostHandle 测试在 ValidateImgSizeShape 已返回。提案改用声明长度 2、实际只有一个元素的缓冲区，仅验证了最小编译样本，完整单测未执行。提案关闭未合入。 测试工具只按声明形状推导张量大小。旧用例用长度 1 的形状触发更早的检查，返回失败就满足断言，即使后续大小校验缺失也无法发现。
+
+为两处校验分别构造只违反一个条件的用例，核对错误来源或分支覆盖率。移除目标校验时，对应用例应当失败。
+
+[ops-cv !2786](https://gitcode.com/cann/ops-cv/merge_requests/2786)
+
+## 测试盲区 · 变更清单读取失败被当作无需执行测试（2026-12-23）
+
+两份报告分别给出 pr_filelist.txt 缺失或不可读时，编译及 UT 脚本误走文档跳过分支，样例、内核 UT 和单算子检查也可能以 0 退出。!3924、!3926 均关闭未合入。 脚本未检查读取命令的状态，把读取失败造成的空列表当作有效空集合。
+
+分别提供缺失、不可读、仅文档及含真实算子变更的清单。前两者应报错或明确启动全量验证。
+
+[ops-cv #2836](https://gitcode.com/cann/ops-cv/issues/2836) · [ops-cv !3924](https://gitcode.com/cann/ops-cv/merge_requests/3924) · [ops-cv #2837](https://gitcode.com/cann/ops-cv/issues/2837) · [ops-cv !3926](https://gitcode.com/cann/ops-cv/merge_requests/3926)
+
+## 测试盲区 · 比较脚本按 FP32 解读半精度二进制文件（2026-12-23）
+
+UpsampleBicubic2dAA 的 FP16 和 BF16 内核用例给比较脚本传入 float32。#2912 和 !4028 还指出脚本及上层单测未传递失败状态。快照时提案仍开放。 裸二进制没有类型信息，按每元素四字节读取两字节数据会改变元素个数与值，比较结果不能反映原张量精度。
+
+分别生成 FP16、BF16 和 FP32 的已知序列，核对字节数、元素数和解码值。令一个半精度元素变化并确认上层单测失败。
+
+[ops-cv #2912](https://gitcode.com/cann/ops-cv/issues/2912) · [ops-cv !4028](https://gitcode.com/cann/ops-cv/merge_requests/4028)
+
+## 测试盲区 · 构建目录含多个安装包时，实验样例检查被跳过（2026-12-23）
+
+!3490 报告脚本用单文件条件测试匹配到的安装包。实验中两个文件使旧条件返回 2，检查块未执行。提案尚未合入，未做完整流水线回归。 单文件判断接收多个展开路径时发生参数错误。脚本将错误当作条件不成立，实际略过实验样例检查。
+
+分别构造零个、一个和两个安装包，记录检查器调用数、所选包以及最终状态。多包时显式选择或报错。
+
+[ops-cv !3490](https://gitcode.com/cann/ops-cv/merge_requests/3490)
+
+## 测试盲区 · 半精度造数超出表示范围，导致第三方采样停滞（2026-12-23）
+
+DeformableRoiPool 两份提案指出，声明范围超过 65504 时，FP16 造数可能变成无穷，第三方采样将上界换算为极大整数，远程计算无法及时结束。两份提案均已关闭。 生成前的范围校验不能替代转换后的有限性检查。若只对某一方替换非有限值，又可能改变多方输入的一致性。
+
+测试 65504 附近有限值和转换后溢出的情形。核对三方收到的实际张量，并对非有限坐标明确拒绝或统一处理。
+
+[ops-cv !3513](https://gitcode.com/cann/ops-cv/merge_requests/3513) · [ops-cv !3514](https://gitcode.com/cann/ops-cv/merge_requests/3514)
+
+## 测试盲区 · 全量单测共享错误捕获状态，后续用例读不到预期错误（2026-12-23）
+
+!3804 已合入。报告指出 GridUnnormal 与其他编译单元的同名辅助函数发生链接冲突，导致错误捕获模式持续开启。#2737 至 #2741 均报告原始错误队列为空，尚未逐例证明与该修复同因。 !3684 已合入。Ascend 950 全仓 Host 单测中，Dilation2DBackpropInput 的形状和切分负向用例虽返回失败，错误队列却为空。移除全局桩后，2572 条单测的失败数从 69 降至 5，剩余为基线其他问题。 测试侧拦截了后续算子的错误上报，依赖 ErrorManager 首错的负向断言可能在全量运行时失败。
+
+对比单套件、全量和随机顺序运行。每个用例退出时还原捕获状态，分别检查队列条数和首个错误码。
+
+[ops-cv !3804](https://gitcode.com/cann/ops-cv/merge_requests/3804) · [ops-cv #2737](https://gitcode.com/cann/ops-cv/issues/2737) · [ops-cv #2738](https://gitcode.com/cann/ops-cv/issues/2738) · [ops-cv #2739](https://gitcode.com/cann/ops-cv/issues/2739) · [ops-cv #2740](https://gitcode.com/cann/ops-cv/issues/2740) · [ops-cv #2741](https://gitcode.com/cann/ops-cv/issues/2741) · [ops-cv !3684](https://gitcode.com/cann/ops-cv/merge_requests/3684) · [ops-cv #2689](https://gitcode.com/cann/ops-cv/issues/2689) · [ops-cv #2690](https://gitcode.com/cann/ops-cv/issues/2690) · [ops-cv #2691](https://gitcode.com/cann/ops-cv/issues/2691)
+
+## 测试盲区 · 清理程序与运行时不共享 ErrorManager，残留错误干扰后续 tiling（2026-12-23）
+
+!6 引入错误清理，#29 仍报告并发时偶现 OPTILING_FAILURE。!212 定位为清理扩展与运行时各加载一份错误状态，已合入共享实例修复。 清理未作用于真实运行状态，后续用例可能继承上次错误。
+
+同进程先失败后成功，单独运行第二例并对照清理日志与 tiling 状态。
+
+[ops-test-kit !6](https://gitcode.com/cann/ops-test-kit/merge_requests/6) · [ops-test-kit #29](https://gitcode.com/cann/ops-test-kit/issues/29) · [ops-test-kit !212](https://gitcode.com/cann/ops-test-kit/merge_requests/212)
+
+## 测试盲区 · 自定义算子包未生效，实际执行其他实现仍可能通过（2026-12-23）
+
+#44 报告目标包未在加载优先级中时会使用内置实现，结果仍为 PASS，旧包优先也会改变执行结果。!142 支持自定义安装路径，!415 新增可选的 --expect-impl-source 来源校验，默认未启用。 数值比较通过只能证明被加载实现的结果，目标包可能没有接受验证。
+
+让内置实现与两个同名包共存，逐个核对解析路径和预期来源，再确认不匹配时报告 IMPL_SOURCE_MISMATCH。
+
+[ops-test-kit #44](https://gitcode.com/cann/ops-test-kit/issues/44) · [ops-test-kit !415](https://gitcode.com/cann/ops-test-kit/merge_requests/415) · [ops-test-kit !142](https://gitcode.com/cann/ops-test-kit/merge_requests/142)
+
+## 测试盲区 · ACLNN 解引用视图存储时丢失四位类型，跳过打包（2026-12-23）
+
+!71 已合入。as_strided 的 DummyArray 经 numpy.asarray 变成普通字节载体，后续无法识别 FP4 或 INT4，补丁按原张量 dtype 恢复视图。 按元素存储的主机输入未转换成设备要求的双元素字节布局。
+
+用相邻编码不同的视图检查送入 ACLNN 的字节长度、半字节顺序和解包值。
+
+[ops-test-kit !71](https://gitcode.com/cann/ops-test-kit/merge_requests/71)
+
+## 测试盲区 · GEIR 建图缺少 dtype 映射，执行精度与回读类型不一致（2026-12-23）
+
+#96 的 Mul 将 double 落成 DT_FLOAT，回读按 8 字节解释 3,668 字节，只得到 458 项，预期 917 项。!117 已补 DT_DOUBLE。#83 的复数 Add 只读出 2,048 项，预期 4,096 项，!140 已补复数映射和读回处理。 类型映射或字节长度失配可使验证框架报精度失败，原报告没有证明设备计算错误。
+
+对照 double 和 float64 的图描述、实际输入输出字节数与元素数。复数另核对实部、虚部及对应形状。
+
+[ops-test-kit #96](https://gitcode.com/cann/ops-test-kit/issues/96) · [ops-test-kit !117](https://gitcode.com/cann/ops-test-kit/merge_requests/117) · [ops-test-kit #83](https://gitcode.com/cann/ops-test-kit/issues/83) · [ops-test-kit !140](https://gitcode.com/cann/ops-test-kit/merge_requests/140) · [ops-test-kit !118](https://gitcode.com/cann/ops-test-kit/merge_requests/118)
+
+## 测试盲区 · Torch 签名解析未识别可选类型参数，显式 BF16 设置回落 FP8（2026-12-23）
+
+#112 报告 q_out_dtype 采用 Optional[torch.dtype] 注解时，CSV 指定 bfloat16 仍使用默认 float8_e4m3fn。!161 已合入，单测覆盖普通及可选 dtype 注解，未提供设备输出日志。 参数名称正确仍可能执行不同精度的测试，无法据此确认 BF16 路径。
+
+分别用 torch.dtype 和 Optional[torch.dtype] 声明同名参数，对照默认值、CSV 解析值与接口实际收到的 dtype。
+
+[ops-test-kit #112](https://gitcode.com/cann/ops-test-kit/issues/112) · [ops-test-kit !161](https://gitcode.com/cann/ops-test-kit/merge_requests/161) · [ops-test-kit !160](https://gitcode.com/cann/ops-test-kit/merge_requests/160)
+
+## 测试盲区 · 逗号分隔的用例名保留空格，漏选后续条目（2026-12-23）
+
+#196 复现输入 case_a, case_b 后第二个名称包含前导空格，精确匹配遗漏。!278 已合入去除空白的修复。 #295 复现在 --op 和 --no-op 中，逗号后带空格会漏选或漏排第二个算子。维护者确认 !393 已修复。#189、!270 涉及预览通路。 #195 和已合入的 !277 复现 --rerun 的第二项 timeout 带前导空白，未匹配应重跑的失败。 实际选中用例可能少于请求数量。
+
+比较带空白、不带空白和尾逗号场景选出的用例标识。
+
+[ops-test-kit #196](https://gitcode.com/cann/ops-test-kit/issues/196) · [ops-test-kit !278](https://gitcode.com/cann/ops-test-kit/merge_requests/278) · [ops-test-kit #295](https://gitcode.com/cann/ops-test-kit/issues/295) · [ops-test-kit !384](https://gitcode.com/cann/ops-test-kit/merge_requests/384) · [ops-test-kit #189](https://gitcode.com/cann/ops-test-kit/issues/189) · [ops-test-kit !270](https://gitcode.com/cann/ops-test-kit/merge_requests/270) · [ops-test-kit !393](https://gitcode.com/cann/ops-test-kit/merge_requests/393) · [ops-test-kit #195](https://gitcode.com/cann/ops-test-kit/issues/195) · [ops-test-kit !277](https://gitcode.com/cann/ops-test-kit/merge_requests/277)
+
+## 测试盲区 · TensorList 二次折叠使第三方参考收到错位实参（2026-12-23）
+
+!225 记录 ScatterList 的 var 额外收进 indice，后续参数依次错位，服务返回 500。binary_equal 仍能依据两方结果通过，该提案已关闭。 三方参考实际缺席，单看两方成功容易高估验证范围。
+
+核对叶子展平后再分组的槽位，用不同值标识各输入，分别检查第三方调用记录和最终判据。
+
+[ops-test-kit !225](https://gitcode.com/cann/ops-test-kit/merge_requests/225)
+
+## 测试盲区 · CSV 属性命名与接口不符时自动沿用默认值（2026-12-23）
+
+!239 记录 AddRmsNormDynamicMxQuantV2 的 dstType 未匹配 dst_type，指定的 35 退回默认 40，转入 FP4 路径并触发 EZ0009。告警提案已关闭。 实际测试的数据类型可能与用例要求不同，形状错误会掩盖绑定问题。
+
+分别输入两种命名方式，核对未匹配属性和最终绑定的类型、舍入模式。
+
+[ops-test-kit !239](https://gitcode.com/cann/ops-test-kit/merge_requests/239)
+
+## 测试盲区 · 自定义 Golden 模块名被误认成框架命名空间（2026-12-23）
+
+#250 复现 torchair、tf_helpers 等相似包名因裸前缀判断被归入框架，!423 已按根包名及点分隔边界修正。 参考函数可能收到被过滤的属性或强制转换后的输入，偏离原自定义标杆。
+
+让同一参考函数分别注册到相似前缀与普通包，比较调度分支和收到的实参。
+
+[ops-test-kit #250](https://gitcode.com/cann/ops-test-kit/issues/250) · [ops-test-kit !423](https://gitcode.com/cann/ops-test-kit/merge_requests/423)
+
+## 测试盲区 · 插件扫描遗漏合法模块声明或误收局部同名字典（2026-12-23）
+
+#255 的带注解或链式赋值返回空映射，#261 的函数或类内字典误注册 Add。!423、!431 已分别合入主机端修复。 插件选择可能偏离声明，实际使用默认或无关的标杆和输入函数。
+
+对普通、带注解、链式和局部同名声明分别检查注册表与最终调用函数。
+
+[ops-test-kit #255](https://gitcode.com/cann/ops-test-kit/issues/255) · [ops-test-kit !338](https://gitcode.com/cann/ops-test-kit/merge_requests/338) · [ops-test-kit #261](https://gitcode.com/cann/ops-test-kit/issues/261) · [ops-test-kit !342](https://gitcode.com/cann/ops-test-kit/merge_requests/342) · [ops-test-kit !423](https://gitcode.com/cann/ops-test-kit/merge_requests/423) · [ops-test-kit !431](https://gitcode.com/cann/ops-test-kit/merge_requests/431)
+
+## 测试盲区 · 汇总仅按已载入用例统计，掩盖读入阶段漏测（2026-12-23）
+
+!287 记录三批各丢弃 36、203 和 8 个用例，仅看通过率仍是满分。已合入变更增加投喂、载入和丢弃数量。 #350 在历史基线复现两份 CSV，一条禁用、一条运行通过，最终汇总只有 1 条通过。维护者确认 !287 曾增加的 FED 和 DROPPED 载入统计已随重构移除，当前汇总不再承诺该统计。!443 已关闭。 通过率的分母未反映计划覆盖量，部分用例在派发前已被排除。
+
+加入一条无法载入的用例，逐项对照用例清单、已载入项、被丢弃项与最终结果。
+
+[ops-test-kit !287](https://gitcode.com/cann/ops-test-kit/merge_requests/287) · [ops-test-kit #350](https://gitcode.com/cann/ops-test-kit/issues/350) · [ops-test-kit !443](https://gitcode.com/cann/ops-test-kit/merge_requests/443)
+
+## 测试盲区 · 追加带 BOM 的结果表时覆盖历史行（2026-12-23）
+
+#361、!453 复现 UTF-8 BOM 进入首列名后，追加逻辑把已有表头判为不匹配并重建文件。!468 已合入修复。 历史失败行可能消失。!468 的整数采样与退出状态已有 #265 和 #303 分别记录。
+
+向带与不带 BOM 的同表头结果追加一条成功记录，检查原失败行及总行数保留。
+
+[ops-test-kit !468](https://gitcode.com/cann/ops-test-kit/merge_requests/468) · [ops-test-kit #361](https://gitcode.com/cann/ops-test-kit/issues/361) · [ops-test-kit !453](https://gitcode.com/cann/ops-test-kit/merge_requests/453) · [ops-test-kit #265](https://gitcode.com/cann/ops-test-kit/issues/265) · [ops-test-kit #303](https://gitcode.com/cann/ops-test-kit/issues/303)
+
+## 测试盲区 · GEIR 常驻进程未释放性能采集会话，掩盖下一例的真实错误（2026-12-23）
+
+#473 的两条 AccumulateNV2 负向用例独立执行均报 E89999，在同一进程顺序执行时后一条报 EK9999。!551 已合入，另在 910B3 验证前例失败后可重新初始化采集。 报告中的后一例失败源自上次遗留的采集状态，无法据此验证算子的参数检查。
+
+先各自执行两条异常用例，再同进程串行，分别核对运行时错误、算子错误和采集状态。
+
+[ops-test-kit #473](https://gitcode.com/cann/ops-test-kit/issues/473) · [ops-test-kit !551](https://gitcode.com/cann/ops-test-kit/merge_requests/551)
+
+## 测试盲区 · MC2 标杆将布尔掩码转成浮点后多算无效行（2026-12-23）
+
+!572 报告 MoE 分发和合并测试中，插件按 dtype 识别掩码，转为浮点后把 mask=False 的行也算入参考，整体错位约 50%。基线在本卡转换和跨卡收集两个位置均转为浮点，修订版在本卡保留布尔类型、收集时保留原类型。提案已关闭，未核实发布。 标杆选择了错误的有效行，不能由此判断设备算错。数值来自提案者报告，未独立复现。
+
+固定掩码为交替真假，检查各 rank 在分发前后收到的类型、有效行号及独立参考。
+
+[ops-test-kit !572](https://gitcode.com/cann/ops-test-kit/merge_requests/572) · [代码 multi_device.py#L1005](https://gitcode.com/cann/ops-test-kit/blob/e7e0c92427133513942d334facce034456b82028/ttk/core_modules/framework_api/torch/multi_device.py#L1005) · [代码 multi_device.py#L1205](https://gitcode.com/cann/ops-test-kit/blob/e7e0c92427133513942d334facce034456b82028/ttk/core_modules/framework_api/torch/multi_device.py#L1205) · [代码 multi_device.py#L1842-L1849](https://gitcode.com/cann/ops-test-kit/blob/0344bff14943e111675ac9a94466c30dd65e2545/ttk/core_modules/framework_api/torch/multi_device.py#L1842-L1849) · [代码 multi_device.py#L2123-L2125](https://gitcode.com/cann/ops-test-kit/blob/0344bff14943e111675ac9a94466c30dd65e2545/ttk/core_modules/framework_api/torch/multi_device.py#L2123-L2125)
+
+## 测试盲区 · ACLGraph 限核遗漏捕获前的 eager 伴随算子（2026-12-23）
+
+#598 请求 28 个 AIC 和 56 个 AIV，metadata 执行仍读到整卡 64 和 64。维护者确认 !805 已将流限额扩展到 eager 和 metadata。 !241 处理 Kernel 的 tiling 限核，!268 引入 ACLGraph 设备级限核，!322 调整为流和图作用域。#598 后续仍报告部分版本的伴随算子获取了整卡资源，已由 !805 进一步处理。 测试声明的资源约束未覆盖整条执行路径，主算子可能按 28 和 56 的核数读取基于 64 和 64 编排的调度数据。
+
+逐段记录捕获前、捕获内和 metadata 实际线程与流上的核数，对照整卡和限核两次运行。
+
+[ops-test-kit #598](https://gitcode.com/cann/ops-test-kit/issues/598) · [ops-test-kit !805](https://gitcode.com/cann/ops-test-kit/merge_requests/805) · [ops-test-kit !241](https://gitcode.com/cann/ops-test-kit/merge_requests/241) · [ops-test-kit !268](https://gitcode.com/cann/ops-test-kit/merge_requests/268) · [ops-test-kit !322](https://gitcode.com/cann/ops-test-kit/merge_requests/322)
+
+## 测试盲区 · 三方参考服务漏识别昇腾设备，实际使用 CPU 后端（2026-12-23）
+
+#658 记录主机存在 davinci 设备节点，但探测仅配置 GPU 和 MLU，告警后回退 CPU。维护者确认 !784 已合入，八卡探测从 CPU 变为 NPU 0 至 7，未报告完整端到端回归。 预期验证的 NPU 参考路径可能没有执行，不能据此断定数值结果有误。
+
+同时记录预期后端、探测结果和执行设备，在有卡与无卡环境各验证一次实际参考来源。
+
+[ops-test-kit #658](https://gitcode.com/cann/ops-test-kit/issues/658) · [ops-test-kit !783](https://gitcode.com/cann/ops-test-kit/merge_requests/783) · [ops-test-kit !784](https://gitcode.com/cann/ops-test-kit/merge_requests/784)
+
+## 测试盲区 · 混合通路同名用例的首条成功记录掩盖后续失败（2026-12-23）
+
+!798 报告检查脚本读到 A 通过、B 通过、A 失败时退出 0，调换 A 的顺序后退出 1。提案提供主机对照，尚未合并。 同一组精度结果仅因写入顺序不同就改变批次结论。
+
+交换同名通过和失败两行的顺序，另测全部相同的成功别名，检查冲突状态与退出码。
+
+[ops-test-kit !798](https://gitcode.com/cann/ops-test-kit/merge_requests/798)
+
+## 测试盲区 · 小输入值域使错误结果也可能满足绝对容差（2026-12-23）
+
+#298 的评审及 #469 明确提出扫描输入值域、比较正确输出与代表性错误输出。修订范围限于验证方法，未指向具体算子的已知假通过样本。 测试指南原先缺少检出能力校准，CT 分析与混合容差还可能给出两套判定。
+
+用相同的代表性错误输出检查不同输入幅度的检出率。保留已确定的混合容差为最终判据，另列 CT 误差形态。
+
+[flash-linear-attention-npu #298](https://github.com/flashserve/flash-linear-attention-npu/issues/298) · [flash-linear-attention-npu PR #469](https://github.com/flashserve/flash-linear-attention-npu/pull/469) · [#298 讨论](https://github.com/flashserve/flash-linear-attention-npu/issues/298#issuecomment-5552303489)
+
+## 测试盲区 · ATK 用例只换种子和类型，未覆盖不同形状（2026-12-23）
+
+#336 评审指出，原 200 条配置中局部前缀和始终为 B=H=1、T=16、块长 8，KKT 始终为 B=HK=HV=1、K=T=块长=16。A5 两组各 50 条通过。后续多形状内存检查不能替代早期精度覆盖。 早期生成器为每个算子只定义一个 PROFILES 形状，按序号取模后维度始终相同。
+
+分别统计不含种子、数据类型的唯一形状，核对实际运行的头数、序列长度、整块与短尾组合。
+
+[flash-linear-attention-npu PR #336](https://github.com/flashserve/flash-linear-attention-npu/pull/336) · [#336 讨论](https://github.com/flashserve/flash-linear-attention-npu/pull/336#issuecomment-5338322679) · [#336 讨论](https://github.com/flashserve/flash-linear-attention-npu/pull/336#issuecomment-5449298766)
+
+## 测试盲区 · GDN 前向测试在 FP16 可表达范围外要求输出有限（2026-12-23）
+
+A5 变长 case90 连续三次出现非有限 O。FP64 递推绝对值最大约 351068.65，回转 FP16 有 192 个 Inf。另有 case78、112、94 的 A 输出 RMSE 比值 1.7408、4.9278、1.8922，均超过 1.5，原因未明。 #725 进一步说明，原 A5 验收在使用 g 和 beta 前分别执行缩放的负 sigmoid 和 sigmoid，仓内矩阵直接使用随机数。原验收的两套 500 例全部通过，不足以排除仓内失败。 B=1、Hk=2、Hv=4、T=191、BT=64。97792 个 FP64 输出均有限，最大绝对值 351068.645。转换为 FP16 出现 192 个 Inf。独立工程的输入值域不同，不能以全部通过替代此用例。 执行器要求全部有限，但原样本的 FP64 参考下转 FP16 也会出现非有限值。
+
+先检查参考值回转目标类型后是否有限。保留全量原样本，单列非有限值、提前退出未执行项和三个独立 A 输出超差。
+
+[flash-linear-attention-npu PR #726](https://github.com/flashserve/flash-linear-attention-npu/pull/726) · [flash-linear-attention-npu #725](https://github.com/flashserve/flash-linear-attention-npu/issues/725) · [flash-linear-attention-npu #904](https://github.com/flashserve/flash-linear-attention-npu/issues/904) · [flash-linear-attention-npu PR #906](https://github.com/flashserve/flash-linear-attention-npu/pull/906)
+
+## 测试盲区 · GDN Prepare 测试配置被丢弃，开关用例走了默认分支（2026-12-23）
+
+#990 撤销旧 18 例作为开关覆盖的证据，在测试侧把传参元数据改为 string。另有 90004 的 beta 输出类型与 CPU 参考契约未统一，#1004 发布分支记录也保留了该限制。 ATK 未保留 non_param 类型的 case_spec，实际执行退回默认配置。
+
+在调用前逐条保存并核对五个开关的期望值与实参。配置缺失时标记未覆盖，独立检查 beta 输出类型。
+
+[flash-linear-attention-npu PR #990](https://github.com/flashserve/flash-linear-attention-npu/pull/990) · [flash-linear-attention-npu PR #1004](https://github.com/flashserve/flash-linear-attention-npu/pull/1004)
+
+## 测试盲区 · A2 SolveTri 的 26.11.0 双标杆回归仅保留块长 64（2026-12-23）
+
+208 条减少至 58 条，块长 16、32、128 各移出 50 条，其中 142 条曾超差，8 条曾通过。保留的 58 条两轮通过。A5 和独立 ATK 扩展集未随之删减。 分支按 chunk_size 过滤，默认看护不再反映其余块长的历史结果。
+
+按发布分支的支持矩阵分别统计保留、移出和历史失败，先复测明确支持的低精度 128。
+
+[flash-linear-attention-npu PR #1651](https://github.com/flashserve/flash-linear-attention-npu/pull/1651) · [代码 gen_solve_tri.py](https://github.com/flashserve/flash-linear-attention-npu/blob/5419654776f36e26faef3b6665d37beabd2e649a/tests/atk/smoke/cases/solve_tri/gen_solve_tri.py) · [代码 README_A2.md](https://github.com/flashserve/flash-linear-attention-npu/blob/5419654776f36e26faef3b6665d37beabd2e649a/tests/atk/solve_tri/README_A2.md)
