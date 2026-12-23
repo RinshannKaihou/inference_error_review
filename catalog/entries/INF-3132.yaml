@@ -33,6 +33,10 @@ evidence:
   kind: other
 - url: https://github.com/flashserve/flash-linear-attention-npu/blob/f589e5b4f8bbd2c5f2cc51d8b33128eceb22e4bf/fla/ops/ascendc/gdn/chunk_gdn_fwd/chunk_gated_delta_rule_fwd_h/op_kernel/arch35/epilogue/block/block_epilogue_gdn_fwdh_update_preload.hpp#L205-L269
   kind: other
+- url: https://github.com/flashserve/flash-linear-attention-npu/pull/1395
+  kind: github_pr
+- url: https://github.com/flashserve/flash-linear-attention-npu/pull/1396
+  kind: github_pr
 relations: []
 original:
   mechanism: 'flashserve/flash-linear-attention-npu #1568（Ascend 950PR，CANN 9.2.1，torch_npu 2.12.0，源码基线 f589e5b4f8）：ChunkGatedDeltaRuleFwdH 在 useGk=false、V=128 的 Preload 分支中，先将 initial_state 转为低精度并写入 gmH。后续从该缓冲区读出用于状态更新时，升到 FP32 已无法还原原始尾数。报告的 T=1 单块用例排除了跨块迭代误差。对初态写回精度的消融为离线模型分析，未实测修改后的内核。'
@@ -40,6 +44,13 @@ original:
   behavior: 第 761 例为 T=1、V=128 的普通标量门控输入，终态匹配率为 0.6489。维护者另在 A5 测试零更新情形，高精度和分阶段参考均完整保留 FP32 初态，设备终态却有额外 BF16 精度损失。维护者未列出这组复测的具体形状。
   trigger_surface: Ascend 950PR arch35，ChunkGatedDeltaRuleFwdH，BF16 输入，useGk=false、V=128 走 Preload，FP32 初态含 BF16 不可表示的数值。
   discovery: 2026-12-23 NPU 定向补查
+  notes:
+  - '2026-12-23 A5 的 #1395 和 #1396 均提议让 Preload 直接读取 FP32 初态及上一块的 FP32 状态，使终态开关只控制可选输出。两份方案仍在评审，同时还涉及尾块同步，未证实已合入或发布。'
 migration:
   method: scan
   scanned: '2026-12-23'
+  updates:
+  - date: '2026-12-23'
+    fields:
+    - evidence
+    - original.notes
