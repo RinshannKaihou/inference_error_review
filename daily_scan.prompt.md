@@ -4,7 +4,8 @@
 
 ## 1. 搜索与来源复核
 
-- **新增 NPU 来源（必须执行）：**先读 `NPU_SCAN.md` 和 `tools/scan/npu/sources.json`；使用 Cron 前置脚本给出的共享采集批次，按 inference scope 扫描全部新增来源。缺少摘要时按该文件显式运行前置入口。原 GitHub 7 仓与 arXiv 不取消；新增来源失败或未完整评估必须报告，NPU 不是拒收理由。
+- **新增 NPU 来源（必须执行）：**先读 `NPU_SCAN.md` 和 `tools/scan/npu/sources.json`；使用 Cron 前置脚本给出的共享采集批次，按 inference 的 `delta_candidates` 评估，核对 `coverage` 和 `failures`。缺少摘要时按该文件显式运行前置入口。原 GitHub 7 仓与 arXiv 不取消；新增来源失败或未完整评估必须报告，NPU 不是拒收理由。
+- Git 或注册表检查失败立即停止。`complete=false` 仅在前置入口成功且明确返回 `partial=true`、唯一缺口为 `opencann/operator-artifacts` HTTP 403 时可继续。评估所有已到达的增量，包括失败仓已取回的页面和迟到旧记录，日报和摘要注明缺口。其余失败停止并报告。
 
 - GitHub 优先 vllm-project/vllm、sgl-project/sglang、huggingface/transformers、NVIDIA/TensorRT-LLM、triton-lang/triton、tenstorrent/tt-metal、flashinfer-ai/flashinfer。先以 UTC 计算 `cutoff=$(date -u -d '7 days ago' +%F)`；每组实际发出的 GitHub 请求都必须带 `created:>=$cutoff`（不得只在日报中宣称 7 日），覆盖 correctness、silent wrong output、KV、量化、内核数值、SDC 等。逐项核对实际查询的仓库、起始日、分页及 HTTP 结果；窗口缩短、分页未完或请求无效时补查，未补齐就列出未覆盖范围，不能宣称完整扫描。GitHub 未认证 Search API 按响应头限速，约 ≥7 秒间隔。**如已配置环境变量 `GITHUB_TOKEN`**（`[ -n "$GITHUB_TOKEN" ]` 判断），所有 GitHub API 请求加 `-H "Authorization: Bearer $GITHUB_TOKEN"`（认证后 core 5000 次/小时、Search 30 次/分钟，间隔 ≥2 秒即可），并在日报注明“已认证”；未配置就按未认证限额执行。token 只通过环境变量引用，不得写进日报、摘要、提交或命令回显（不要 `set -x`、`curl -v`、`echo $GITHUB_TOKEN`）。
 - arXiv 搜索推理 SDC、bit flip、KV 损坏、数值正确性；使用 `curl -fsSL` 跟随重定向，检查是否实际返回有效论文。限流时明确未覆盖及补查窗口，不得把请求失败写成无新发现。
@@ -26,7 +27,8 @@
 
 - **扫描前置检查：**仅在 `/workspace/inference_error_review` 操作。确认当前分支为 `main` 且上游为 `origin/main`，`git status --porcelain -uall` 为空；运行 `git fetch origin main` 后确认 `HEAD` 与 `origin/main` 相同。已有脏文件、暂存变更、本地待推提交、远程领先或 fetch 失败时，不要扫描、更不要覆盖/暂存/推送这些存量；立即报告阻塞及 Git 状态，等待人工整理。不得 `git pull`、`reset`、`push --force`。
 - **验证通过后：**即使没有新条目也要写当日有效扫描日报。检查本次 diff，只定向暂存本轮实际变更的 `catalog/entries/`（新增或修改的 YAML）、`catalog/id_registry.tsv`、`catalog/rejected.md`、`catalog/blindspots.md`、`views/CATALOG.zh.md`、`views/fault_catalog.csv`、`views/fault_catalog.xlsx`、`daily/reports/daily_scan_YYYY-MM-DD.md`。核对暂存文件清单与内容；对 Markdown/源码运行 `git diff --cached --check -- . ':!*.csv' ':!*.xlsx'`；无变更则注明无需提交，不造空提交。
-- 有暂存变更时 `git commit -m "daily scan YYYY-MM-DD: inference"`，然后 `git push origin HEAD:main`；用 `git ls-remote origin refs/heads/main` 核对远程 SHA 与本地 `HEAD` 一致。推送核验成功后，运行 `/usr/bin/python3 /root/.hermes/profiles/third/scripts/fault_scan_sources/collect.py ack --scope inference --until <本批次generated_at>` 推进推理侧独立消费水位（未完成评估或推送失败不得推进水位）。提交失败或推送/核验失败必须报告本地 commit ID、错误及远程未同步事实，不得宣称已完成同步或强推；不要在失败后继续追加一份重复提交。Git 操作在最终摘要前完成。
+- 有暂存变更时 `git commit -m "daily scan YYYY-MM-DD: inference"`，然后 `git push origin HEAD:main`；用 `git ls-remote origin refs/heads/main` 核对远程 SHA 与本地 `HEAD` 一致。提交失败或推送/核验失败必须报告本地 commit ID、错误及远程未同步事实，不得宣称已完成同步或强推；不要在失败后继续追加一份重复提交。Git 操作在最终摘要前完成。
+- 仅在全部可用增量已评估、缺口已记录且远端推送核验成功后，按前置批次字段选择一次确认命令。含 `scope_window` 的 Hermes 版用 `/usr/bin/python3 /root/.hermes/profiles/third/scripts/fault_scan_sources/collect.py mark-consumed --scope inference --until "<scope_window.until>"`。含 `scope_since` 的上游版用 `/usr/bin/python3 /root/.hermes/profiles/third/scripts/fault_scan_sources/collect.py ack --scope inference --until "<generated_at>"`。时间戳须原样替换，保留小数位。字段不明、批次不可交付或确认失败时报告，不混用两版命令或缓存，不回拨水位。
 
 ## 4. 最终交付
 

@@ -1,0 +1,42 @@
+id: INF-3130
+legacy_ids: []
+slug: fla_kda_cumsum_square_layout_ambiguity
+aliases: []
+title: KDA 独立累加接口在头数等于序列长时错读布局
+kind: 故障
+status: pending_audit
+cause:
+  objects:
+  - subsystem: 算子/内核
+    stack: cann
+    component: KdaGateCumsum
+  behavior: 独立接口未把布局传给 tiling，改用形状推定序列优先。H=T>1 时两种布局同形，头优先的门控值被按序列优先寻址。
+effect:
+  objects:
+  - 数值结果
+  detail: 头优先输入的 gk 沿错误的轴累加。报告中 66 个方阵用例有 65 例超差、1 例被容差放过。维护者在 H=T=4 复现。
+  visibility: 静默错误
+mitigation:
+  detect: 独立接口取 FP32 头优先输入，关闭 use_gate_in_kernel，H=T=4。对比 g/ln(2) 沿时间轴的前缀和与交换头轴和时间轴后同算的参考，以 H=4、T=5 作对照。
+  fix: 维护者建议迁移到 npu_chunk_kda_fwd 并显式传 BNSD 或 BSND，两种布局在对照用例中均与参考匹配。原接口按弃用计划关单，未核实独立实现修复。
+labels:
+  stage: N/A
+  confidence: documented
+  coverage: NEW
+  discovered: '2026-12-23'
+remarks: ''
+evidence:
+- url: https://github.com/flashserve/flash-linear-attention-npu/issues/1551
+  kind: github_issue
+- url: https://github.com/flashserve/flash-linear-attention-npu/blob/f589e5b4f8bbd2c5f2cc51d8b33128eceb22e4bf/fla/ops/ascendc/kda/kda_gate_cumsum/op_host/kda_gate_cumsum_tiling.cpp#L51-L105
+  kind: other
+relations: []
+original:
+  mechanism: 'flashserve/flash-linear-attention-npu #1551（Ascend 950PR，CANN 9.2.1，torch_npu 2.12.0，源码基线 f589e5b4f8）：在独立 npu_kda_gate_cumsum 路径中，L0 算子属性遗漏了布局，tiling 将 g 的形状与序列优先的预期形状作比较。H 和 T 相等时，这个条件不足以区分输入，inputSequenceMajor 被置为真，InputOffset 交换了头轴与时间轴的含义。'
+  source: 2026-12-23 NPU 定向补查。https://github.com/flashserve/flash-linear-attention-npu/issues/1551 https://github.com/flashserve/flash-linear-attention-npu/blob/f589e5b4f8bbd2c5f2cc51d8b33128eceb22e4bf/fla/ops/ascendc/kda/kda_gate_cumsum/op_host/kda_gate_cumsum_tiling.cpp#L51-L105
+  behavior: 对头优先的门控张量调用独立接口，结果维度正确且没有异常，但 gk 的逐元素值偏离按时间累加的参考。报告中形状为 (1,64,64,128) 的第 931 例最大绝对误差约 260.45。维护者用显式布局的融合接口对照，两种布局均匹配参考。
+  trigger_surface: 独立 npu_kda_gate_cumsum，头优先布局，H=T>1，门控输入沿头轴和时间轴的取值不对称。关闭 use_gate_in_kernel 时以 g/ln(2) 沿时间轴的前缀和作参考。
+  discovery: 2026-12-23 NPU 定向补查
+migration:
+  method: scan
+  scanned: '2026-12-23'
