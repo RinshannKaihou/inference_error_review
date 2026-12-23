@@ -24,7 +24,7 @@ labels:
   confidence: documented
   coverage: NEW
   discovered: '2026-12-23'
-remarks: 只涉及空段自身的末状态。INF-3153 涉及 KDA 后续非空段的调度。组合反向未请求此输出，不能据此推断梯度异常。
+remarks: 报告在 CANN 9.2.1 上验证开发提交 cd7e3dd3，Python 对照使用 1f3f8069。下列源码链接固定到 PR 快照，受影响的正式发布版本未核实。只涉及空段自身的末状态。INF-3153 涉及 KDA 后续非空段的调度。组合反向未请求此输出，不能据此推断梯度异常。
 evidence:
 - url: https://github.com/flashserve/flash-linear-attention-npu/pull/1688
   kind: github_pr
@@ -50,3 +50,7 @@ original:
 migration:
   method: scan
   scanned: '2026-12-23'
+  updates:
+  - date: '2026-12-23'
+    fields:
+    - remarks
