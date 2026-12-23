@@ -3,12 +3,12 @@
 > 本文件由 `python3 tools/catalog_tool.py build` 从 `catalog/entries/*.yaml` 生成，**不要手改**。
 > 字段说明见 `catalog/SCHEMA.md`，受控词表见 `catalog/vocab.yaml`。
 
-共 3160 条；状态：active 3051、merged 15、pending_audit 34、retired 60
+共 3163 条；状态：active 3051、merged 15、pending_audit 37、retired 60
 
 | 原因子系统 | 条数 |
 |---|---|
 | 硬件 | 23 |
-| 算子/内核 | 1079 |
+| 算子/内核 | 1082 |
 | 编译器 | 236 |
 | 运行时/执行 | 153 |
 | 集合通信 | 56 |
@@ -12449,6 +12449,39 @@
 - **改进措施**：检测 在相同负载下以同一分段重复单流和八流调用，保留短尾前一满块的 u 与 w，逐位比较并核对输出。；修复 为 C7 操作数独立分配工作区和每头 L1 区域，补齐 MTE1→MTE2 交接。#869 已合入 main，#871 回移到 v26.9.1。#860 和 #865 是未合入的试验方案，实际安装包仍需核实。
 - **来源**：https://github.com/flashserve/flash-linear-attention-npu/issues/870；https://github.com/flashserve/flash-linear-attention-npu/issues/859；https://github.com/flashserve/flash-linear-attention-npu/pull/869；https://github.com/flashserve/flash-linear-attention-npu/pull/871；https://github.com/flashserve/flash-linear-attention-npu/pull/865；https://github.com/flashserve/flash-linear-attention-npu/pull/860；https://github.com/flashserve/flash-linear-attention-npu/blob/684bd31884b751b22f0f21fee9ca49983dbf9f8d/fla/ops/ascendc/kda/chunk_kda_fwd_prepare/op_kernel/arch22/chunk_kda_fwd_prepare_cube.h；https://github.com/flashserve/flash-linear-attention-npu/blob/684bd31884b751b22f0f21fee9ca49983dbf9f8d/fla/ops/ascendc/kda/chunk_kda_fwd_prepare/op_kernel/chunk_kda_fwd_prepare_policy.h；https://github.com/flashserve/flash-linear-attention-npu/issues/859#issuecomment-6124515195
 - **关联**：cross:TRN-1145
+
+### INF-3161 `gdn_a2_raw_score_cross_group_sync` GDN 前向重排跨组读取未写完的分数导致同输入结果不稳定
+
+`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-23
+
+- **原因对象**：算子/内核 / cann / GDN Fwd arch22 Front
+- **原因行为**：A2 旧布局的 Front 重排会从其他核组读取 score。原本只等本组矩阵核完成 KKT 写回，无法保证其他组的分数已就绪。
+- **影响对象**：数值结果（静默错误）
+- **影响详情**：旧布局 raw_g_layout=0 下，两组变长输入在重复执行时产生不同结果。新 main 候选包 56 次定向调用均稳定，raw0 和 raw1 的四个有效输出逐位一致。
+- **改进措施**：检测 冻结输入，分别复测两组序列边界 [0,194,195,196,197] 与 [0,514,515,516,517,518]，记录实际 tiling key，逐轮逐位比较两种布局。；修复 在原组内通知之前增加全部矩阵核的模式 0 同步，空闲核也参与。https://github.com/flashserve/flash-linear-attention-npu/pull/838 和 #1001 于 2026-11-02 分别合入 main 和 v26.10.0。未核实正式发布范围。
+- **来源**：https://github.com/flashserve/flash-linear-attention-npu/issues/837；https://github.com/flashserve/flash-linear-attention-npu/pull/838；https://github.com/flashserve/flash-linear-attention-npu/pull/1001；https://github.com/flashserve/flash-linear-attention-npu/blob/50a5122c5f7421058315c8c6e471c1c4ae5e3cc9/fla/ops/ascendc/gdn/chunk_gdn_fwd/chunk_gated_delta_rule_fwd/op_kernel/internal/arch22/chunk_gated_delta_rule_fwd_arch22.cpp；https://github.com/flashserve/flash-linear-attention-npu/blob/50a5122c5f7421058315c8c6e471c1c4ae5e3cc9/tests/atk/chunk_gated_delta_rule_fwd/README.md；https://github.com/flashserve/flash-linear-attention-npu/blob/38c7f3997ec23d99f069fd16cfc392402c5cefae/fla/ops/ascendc/gdn/chunk_gdn_fwd/chunk_gated_delta_rule_fwd/op_kernel/internal/arch22/chunk_gated_delta_rule_fwd_arch22.cpp
+
+### INF-3162 `gdn_chunk_fwd_h_empty_sequence_final_state` GDN 前向跳过零块序列后漏写该序列的末状态
+
+`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-23
+
+- **原因对象**：算子/内核 / cann / GDN ChunkFwdH
+- **原因行为**：相邻偏移相等时序列长度和块数均为零。两种架构的向量核均跳过零块工作单元，没有为该序列写回初态或默认零值。
+- **影响对象**：隐状态（静默错误）
+- **影响详情**：ChunkFwdH 对 CPU 参考在 A2 通过 113/128，在 A5 通过 112/128。差异集中于空序列的末状态行。两台设备上，Python 与直调分别复测，各为 0/108。
+- **改进措施**：检测 在批首、批中、批尾加入空段，分别传入非零初态和省略初态。以哨兵预填末状态，逐行检查空段返回初态或零，同时对照非空段的结果。；修复 在返回末状态时单独初始化空段对应的行，或分派到能正确处理空段的路径。https://github.com/flashserve/flash-linear-attention-npu/pull/1688 复用既有内核，仅报告问题，未修改该内核。未核实已发布的修复。
+- **来源**：https://github.com/flashserve/flash-linear-attention-npu/pull/1688；https://github.com/flashserve/flash-linear-attention-npu/blob/e2c0e87a968aaae669980f4313f1c7a0ea6f8dce/fla/ops/ascendc/gdn/chunk_gdn_fwd/chunk_fwd_h/README.md#L103；https://github.com/flashserve/flash-linear-attention-npu/blob/e2c0e87a968aaae669980f4313f1c7a0ea6f8dce/fla/ops/ascendc/gdn/chunk_gdn_fwd/chunk_fwd_h/op_kernel/chunk_fwd_h_utils.h#L64-L74；https://github.com/flashserve/flash-linear-attention-npu/blob/e2c0e87a968aaae669980f4313f1c7a0ea6f8dce/fla/ops/ascendc/gdn/chunk_gdn_fwd/chunk_fwd_h/op_kernel/arch22/chunk_fwd_h_vec.h#L91-L101；https://github.com/flashserve/flash-linear-attention-npu/blob/e2c0e87a968aaae669980f4313f1c7a0ea6f8dce/fla/ops/ascendc/gdn/chunk_gdn_fwd/chunk_fwd_h/op_kernel/arch35/chunk_fwd_h_vec.h#L370-L380；https://github.com/flashserve/flash-linear-attention-npu/blob/e2c0e87a968aaae669980f4313f1c7a0ea6f8dce/examples/fast_kernel_launch_example/tests/chunk_fwd_h/cpu_reference.py#L447-L516；https://github.com/flashserve/flash-linear-attention-npu/pull/1583
+
+### INF-3163 `kda_fp16_external_beta_cache_dispatch` KDA 前向按门控计算位置选择不同缓存精度导致终态超差
+
+`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-23
+
+- **原因对象**：算子/内核 / cann / KDA forward Stable ABI
+- **原因行为**：预激活 gate、FP16 且 K=V=64 时，外部计算 beta 走 V1，核内 sigmoid 走 V2。两条等价路径使用不同精度的矩阵缓存，累积后终态不一致。
+- **影响对象**：隐状态；数值结果（静默错误）
+- **影响详情**：等价调用的最终状态 ht 相对误差达 3.82344e−4，超过既定 1e−4 阈值。统一矩阵缓存精度后，误差降至 3.65564e−8。
+- **改进措施**：检测 冻结输入和初态，对照外部计算与核内 sigmoid，分别检查每块缓存类型、输出和终态。固定 1e−4 阈值并覆盖允许负特征值的分支。；修复 https://github.com/flashserve/flash-linear-attention-npu/pull/1701 同步调整 Python 封装和 Stable ABI，使该组合两路都使用 V2 的 FP32 缓存。2026-12-20 合入 feat/fla-compat，未核实进入 main。
+- **来源**：https://github.com/flashserve/flash-linear-attention-npu/pull/1701；https://github.com/flashserve/flash-linear-attention-npu/blob/a1ed41b79ea095d5c6206c6d564c62116f60f5f9/torch_custom/fla_npu/csrc/src/stable_chunk_kda_fwd.cpp；https://github.com/flashserve/flash-linear-attention-npu/blob/a1ed41b79ea095d5c6206c6d564c62116f60f5f9/torch_custom/fla_npu/fla_npu/ops/ascendc/_stable.py；https://github.com/fla-org/flash-linear-attention/blob/7107d5467188a21455b0cedc0157436e6c0e463d/tests/ops/test_kda.py#L711-L769；https://github.com/flashserve/flash-linear-attention-npu/pull/1656
 
 ## 编译器
 
