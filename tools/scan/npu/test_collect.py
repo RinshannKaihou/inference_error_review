@@ -268,6 +268,18 @@ class StateTests(unittest.TestCase):
         self.assertEqual(run('inference', '2026-12-31')[1], [])
         self.assertEqual(run('training', '2026-12-31')[1], [restricted['repo']])
 
+    def test_no_restricted_exception_for_rate_limits_or_other_repos(self):
+        import collect as c
+        source = dict(platform='gitcode', repo='opencann/operator-artifacts', allow_partial_on_403=True)
+        for repo, headers, reason in [
+            ('cann/ops-cv', {}, 'Forbidden'),
+            (source['repo'], {'Retry-After': '30'}, 'Forbidden'),
+            (source['repo'], {}, 'Rate limit exceeded'),
+            (source['repo'], {}, 'Invalid token'),
+        ]:
+            error = urllib.error.HTTPError('https://api.gitcode.com/', 403, reason, headers, None)
+            self.assertFalse(c.restricted_access(dict(source, repo=repo), error))
+
     def test_partial_exit_requires_explicit_flag_and_only_restricted_failures(self):
         from io import StringIO
         c = self.collect
@@ -278,6 +290,7 @@ class StateTests(unittest.TestCase):
             (opts, [restricted], True, 0),
             (opts, [restricted], False, 2),
             (opts, [restricted, dict(http_status=503)], True, 2),
+            (opts, [restricted, restricted], True, 2),
             (opts, [dict(http_status=403)], True, 2),
             (opts + ['--only', 'opencann/operator-artifacts'], [restricted], False, 2),
         ]:
@@ -457,9 +470,15 @@ class LiveTracer(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
         summary = json.loads(result.stdout)
         self.assertEqual(summary['number'], '620')
-        self.assertEqual(summary['comment_count'], 2)
         self.assertTrue(Path(summary['body_path']).is_file())
-        self.assertEqual(len(Path(summary['comments']).read_text().splitlines()), 2)
+        comments = [json.loads(row) for row in Path(summary['comments']).read_text().splitlines()]
+        # The public thread can grow. Check the API total and unique IDs, not a frozen count.
+        raw = Path(summary['comments']).parent / 'raw' / 'issues-620-comments-1.json'
+        total = int(json.loads(raw.read_text())['headers']['total_count'])
+        self.assertGreaterEqual(total, 2)
+        self.assertEqual(summary['comment_count'], total)
+        self.assertEqual(len(comments), total)
+        self.assertEqual(len({item['id'] for item in comments}), total)
     @unittest.skipUnless(os.environ.get('NPU_LIVE') == '1', '显式启用真实网络测试')
     def test_failed_pull_endpoint_does_not_advance_repository(self):
         import collect

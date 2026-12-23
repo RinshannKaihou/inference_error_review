@@ -31,7 +31,8 @@
 - `--only owner/repo`：只测试 registry 中这个仓。即使 output-dir 相同，也不能读取/污染全仓 state。
 - 仅使用 Python 3.10+ 标准库，不安装依赖、不调用 git、不修改 cron、编目或扫描日报。
 - 合法调用 stdout 只有一行紧凑 JSON。默认成功退出 `0`，采集不完整退出 `2`。参数使用错误由 argparse 写 stderr。
-- 全仓前置脚本传入 `--allow-restricted-403`。仅当有成功仓且所有失败均为注册表显式标注 `allow_partial_on_403=true` 的仓返回 HTTP 403 时，可退出 `0` 交付可用候选，输出 `partial=true, complete=false` 及失败明细。目前只标注 `opencann/operator-artifacts`。此例外不适用于 `--only`、`detail`、其他错误或 Git 前置检查。日报必须列出缺口。
+- 全仓前置脚本传入 `--allow-restricted-403`。仅当其他仓都成功，唯一失败是显式标注 `allow_partial_on_403=true` 的 `opencann/operator-artifacts` 访问受限 HTTP 403（不含限流或认证失效）时，可退出 `0` 交付可用候选，输出 `partial=true, complete=false` 及失败明细。目前只标注 `opencann/operator-artifacts`。此例外不适用于 `--only`、`detail`、其他错误或 Git 前置检查。日报必须列出缺口。
+- `tools/fault_sync_main.sh` 与训练库同路径及 fault_review 的 `normalize/cutover/hermes_scripts/fault_sync_main.sh` 应逐字节一致。生产只安装 Hermes 兼容版入口和采集器及该检查脚本。干净 main 必须跟踪 origin/main；在互斥锁内 fetch origin main，相同继续，仅落后用 `git merge --ff-only --no-autostash --no-overwrite-ignore <已核验的 origin/main SHA>` 快进，复核分支、HEAD 和干净状态。脏树（含暂存、未跟踪）、本地领先、分叉、锁冲突、fetch/复核失败一律停止报告。
 - 部署时保持推理、训练和运行目录的注册表文件一致，配套更新采集器及入口。入口在 Git 前置检查后逐字节核对本侧注册表和运行目录 `sources.json`，缺失、不可读或不一致即报 `BLOCKED`。当前两套实现均无 GitCode 认证回退。
 
 ## 确认增量消费

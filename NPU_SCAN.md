@@ -5,9 +5,9 @@
 现有每日扫描新增 NPU 来源，不替代原 GitHub 仓库与 arXiv。两个任务共用同一采集器，分开判定训练与推理影响；时间、模型与投递不变。
 
 - 运行时共享采集器：`/root/.hermes/profiles/third/scripts/fault_scan_sources/collect.py`。
-- 采集代码、测试与来源注册表在推理库 `tools/scan/npu/` 版本化保存；部署副本位于上述 profile 脚本目录。训练库的 `tools/scan/npu_sources.json` 保留相同来源注册表。
+- 注册表在推理库 `tools/scan/npu/` 版本化。生产入口、`fault_sync_main.sh` 和采集器取自 fault_review 的 `normalize/cutover/hermes_scripts/`；禁止用上游 ack 版操作生产缓存。训练库的 `tools/scan/npu_sources.json` 保留相同来源注册表。
 - 公共缓存、原始响应与水位：`/root/.hermes/profiles/third/cache/fault_scan_sources`，不写入两个编目仓库、不加入 Git。
-- Cron 前置脚本 `fault_scan_npu_inference.sh` / `fault_scan_npu_training.sh` 先执行对应库 Git 检查（干净 main、origin/main、fetch 成功、HEAD 一致），再采集。Git 检查或前置脚本失败则停下，不处理存量。明确返回部分批次时按下方规则评估。
+- Cron 前置脚本 `fault_scan_npu_inference.sh` / `fault_scan_npu_training.sh` 先执行对应库 Git 检查（干净 main 必须跟踪 origin/main；在互斥锁内 fetch origin main，相同继续，仅落后用 `git merge --ff-only --no-autostash --no-overwrite-ignore <已核验的 origin/main SHA>` 快进，复核分支、HEAD 和干净状态。脏树（含暂存、未跟踪）、本地领先、分叉、锁冲突、fetch/复核失败一律停止报告。），再采集。Git 检查或前置脚本失败则停下，不处理存量。明确返回部分批次时按下方规则评估。
 - 扫描 agent 先读本文件和前置脚本输出的真实批次摘要；按摘要路径读该 scope 的候选索引、逐仓覆盖账本和按需正文。采集失败不等于无发现。
 
 若无前置脚本摘要，先显式运行对应入口并记录实际结果：
@@ -61,7 +61,8 @@ bash /root/.hermes/profiles/third/scripts/fault_scan_npu_training.sh
 - 部署时核对推理库、训练库和 Hermes 运行目录中的三份注册表逐字节一致，同时更新采集器和前置脚本。入口在 Git 检查后逐字节比较本侧与运行目录的注册表，缺失或不一致时阻断。2026-12-23 接入核对时，`flashserve/flash-linear-attention-npu`、`cann/ops-test-kit` 和 `cann/ops-cv` 列表可访问。`opencann/operator-artifacts` 匿名列表及单条接口返回 HTTP 403。实际覆盖以本批 `coverage` 为准。
 - 当其他仓全部成功，仅 `opencann/operator-artifacts` 返回 403 时，前置入口可成功交付 `partial=true, complete=false` 的批次。日报和摘要列出受限仓、失败端点、页码、时间窗口和状态码。必须评估所有已到达的增量。第 2 页返回 403 时也要评估第 1 页已交付的候选。受限仓采集水位保持不变，首次失败保留最初起点，恢复后重试。不得以当前无访问权推断无问题，私有材料不得写入公开编目。
 - 仅在可交付批次中全部可用增量已评估、缺口已记录且远程推送核验成功后确认本侧消费。Hermes 兼容版返回 `scope_window`，用 `mark-consumed` 确认 `scope_window.until`，状态字段为 `scope_cursors`。上游版返回 `scope_since`，用 `ack` 确认 `generated_at`，状态字段为 `scope_watermarks`。保留时间戳原始小数位，仅运行对应版本的命令。两种版本不能交替使用同一缓存。遇到 `BLOCKED` 时报告并停止，不删除缓存或修改游标。
-- 增量以 `delta_candidates` 为准。新仓和恢复仓会补入本侧上次确认后才发现的旧更新（`observed_at`），不要再按创建日或 `updated_at` 过滤。七日首采覆盖不到的历史清单单独按完整 URL 逐条运行 `collect.py detail`，记录每条判定、关联证据及未访问原因，不回拨生产水位。
+- 四仓均查 issue、PR/MR、关联讨论、修复及必要源码。operator-artifacts 查 golden.py、Promote、回写降精、第三方参考溢出、FP16/BF16/FP32/FP64、输入构造和语义差异；flash-linear-attention-npu 查 KDA/GDN 前反向、recurrent/initial_state/final_state、截断、溢出/下溢、NaN/Inf、布局尾块、同步与非确定性及 ATK；ops-test-kit 查 TTK、cross_check、混精、dtype promotion、RMSE/ULP、绝对/相对误差、容差、COMPARE_FAILURE 和假绿；ops-cv 查舍入顺序、边界、语义、数值稳定性及可迁移机制。区分预期舍入、参考偏差和合法输入下静默错算、状态/梯度或精度契约损坏。
+- 增量以 `delta_candidates` 为准。新仓和恢复仓会补入本侧上次确认后才发现的旧更新（`observed_at`），不要再按创建日或 `updated_at` 过滤。七日首采覆盖不到的历史全量清单由本地回填 Agent 单独按完整 URL 逐条运行 `collect.py detail`，记录每条判定、关联证据及未访问原因，不回拨生产水位。
 - Flash Linear Attention 的 KDA/GDN 等先分清前向、反向及实际调用路径。重点查错读、状态清零或归零、缺失屏障、跨次非确定性和误差超限。对照相同输入和容差下的分阶段精度与高精参考，区分预期舍入和额外错算。维护者未复现时保留证据分歧，因接口弃用而关闭不等于修复。
 - `operator-artifacts`、`ops-test-kit` 和各仓测试目录同时查 `golden.py`、`Promote`、`COMPARE_FAILURE`、`DTypePromotionError`、升型、截断、标杆、比较器、容差、误报、假绿等。测试参考和判据缺陷按机制归并到 `catalog/blindspots.md`，每条保留规范 URL。只有实际计算故障另有证据时才评估主库。`ops-cv` 先核实大模型触发路径，纯 CV 依原有边界处理。
 
