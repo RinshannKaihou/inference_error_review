@@ -574,6 +574,18 @@ def cmd_update(a):
             pass
         set_path(e, k, v)
         changed.append(k)
+    if a.correct_original:
+        if (not (a.note or '').strip() or e['status'] not in ('pending_audit', 'active')
+                or any(s.partition('=')[0] == 'status' for s in a.set or [])):
+            out({'ok': False, 'errors': ['勘误须附 --note，仅限在用或待审条目，禁止指定状态']}, 2)
+        for item in a.correct_original:
+            field, sep, text = item.partition('=')
+            if field not in ('mechanism', 'behavior', 'trigger_surface') or not sep or not text.strip():
+                out({'ok': False, 'errors': ['仅允许勘误 mechanism/behavior/trigger_surface=非空正文']}, 2)
+            e['original'][field] = text
+            changed.append('original.' + field)
+        e['status'] = 'pending_audit'
+        changed.append('status')
     shown = {}
     if a.relation or a.drop_relation or any(k.split(".")[0] == "relations" for k in changed):
         entries, registry = load_entries(), load_registry()
@@ -1115,6 +1127,7 @@ def main():
     p.add_argument("id")
     p.add_argument("--add-evidence", action="append")
     p.add_argument("--note")
+    p.add_argument("--correct-original", action="append", metavar="FIELD=TEXT", help="原始说明勘误，附 --note 并自动送审")
     p.add_argument("--set", action="append")
     p.add_argument("--relation", action="append", metavar="KIND:REF",
                    help="add var:/cross: relation; REF = current id or old number (4.28), echoed with its title")

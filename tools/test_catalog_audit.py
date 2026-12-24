@@ -28,6 +28,12 @@ import catalog_audit as A
 script, used, lock = json.load(open(sys.argv[1])), {}, threading.Lock()
 def call(model, system, user, key):
     task = "C" if "分类审核员" in system else "F" if "忠实性审核员" in system else "fix"
+    if "来源核验员" in system:
+        assert "source-data" in user and "mitigation" in user
+        if "expected_component" in script:
+            claim = json.loads(user.split("待核验条目：", 1)[1])
+            assert claim["component"] == script["expected_component"], claim
+        task = "S"
     k = f"{model}|{task}"
     with lock:
         n = used[k] = used.get(k, 0) + 1
@@ -35,6 +41,11 @@ def call(model, system, user, key):
     r = replies[min(n, len(replies)) - 1]
     return (r["content"], None) if "content" in r else (None, r["err"])
 A.call = call
+def collect(entry):
+    if script.get('external') == 'error':
+        raise ValueError('incomplete')
+    return script.get('external')
+A.S.collect = collect
 sys.argv = ["catalog_audit.py", *sys.argv[2:]]
 A.main()
 '''
@@ -63,7 +74,7 @@ class AuditRunTest(unittest.TestCase):
         self.tmp = tempfile.mkdtemp()
         os.makedirs(os.path.join(self.tmp, "tools"))
         os.makedirs(os.path.join(self.tmp, "catalog", "entries"))
-        for f in ("catalog_tool.py", "catalog_audit.py"):
+        for f in ("catalog_tool.py", "catalog_audit.py", "audit_sources.py"):
             shutil.copy(os.path.join(HERE, f), os.path.join(self.tmp, "tools"))
         with open(os.path.join(self.tmp, "tools", "stub_run.py"), "w") as fh:
             fh.write(STUB)
@@ -101,6 +112,105 @@ class AuditRunTest(unittest.TestCase):
         path = os.path.join(self.tmp, "catalog", "audit", self.day, "votes.jsonl")
         with open(path) as fh:
             return {r["job"]: r for r in map(json.loads, fh)}
+
+    def test_external_check_unavailable_or_void_cannot_activate(self):
+        script = {"external": "source-data", "*|C": [reply(CAT_OK)], "*|F": [reply(F_OK)],
+                  "*|S": [reply({"ok": True, "reason": "实验对照符合"})],
+                  "glm-5.3|S": [{"err": "timeout"}]}
+        for evidence, held in [("source-data", "source_disputed"), ("error", "source_unavailable")]:
+            code, res = self.audit(dict(script, external=evidence))
+            self.assertEqual(code, 0, res)
+            self.assertEqual(self.entry()['status'], 'pending_audit')
+            self.assertIn(held, self.entry()['migration']['audit']['held'])
+        del script['glm-5.3|S']
+        code, res = self.audit(script)
+        self.assertEqual(code, 0, res)
+        self.assertEqual(self.entry()['status'], 'active')
+
+    def test_github_timeline_finds_unlisted_pr_but_not_other_repos(self):
+        from unittest.mock import patch
+        url = 'https://github.com/o/r/issues/1'
+        link = 'https://github.com/o/r/pull/2'
+        data = {'o/r': {'visibility': 'public', 'full_name': 'o/r'},
+                'o/r/issues/1': {'html_url': url, 'comments': 1},
+                'o/r/issues/1/timeline': [{'event': 'commented', 'body': '未验证', 'html_url': url+'#issuecomment-2'}] +
+                [{'event': 'cross-referenced', 'source': {'issue': {'html_url': href, 'pull_request': {'url': href}}}}
+                 for href in [link, 'https://github.com/x/y/pull/3']],
+                'o/r/pulls/2': {'html_url': link, 'state': 'open', 'comments': 0, 'review_comments': 1},
+                'o/r/issues/2/timeline': [],
+                'o/r/pulls/2/reviews': [{'html_url': link+'#review', 'state': 'CHANGES_REQUESTED', 'body': '缺少对照'}],
+                'o/r/pulls/2/comments': [{'html_url': link+'#discussion', 'path': 'op.py', 'body': '精度有误'}]}
+        with patch.object(A.S, 'gh', side_effect=data.__getitem__):
+            entry = {'evidence': [{'kind': 'github_issue', 'url': url}]}
+            text = A.S.collect(entry)
+            assert text is not None
+            docs = json.loads(text)
+            self.assertEqual(set(docs), {url, link})
+            self.assertEqual(docs[link]['state'], 'open')
+            self.assertIn('未验证', str(docs[url]['comments']))
+            self.assertIn('CHANGES_REQUESTED', str(docs[link]['reviews']))
+            self.assertIn('缺少对照', str(docs[link]['reviews']))
+            self.assertIn('op.py', str(docs[link]['review_comments']))
+            self.assertIn('精度有误', str(docs[link]['review_comments']))
+            data['o/r/pulls/2']['review_comments'] = 2
+            with self.assertRaises(ValueError):
+                A.S.collect(entry)
+            data['o/r/pulls/2']['review_comments'] = 1
+            data['o/r']['visibility'] = 'private'
+            with self.assertRaises(ValueError):
+                A.S.collect(entry)
+
+    def test_source_sees_original_components_when_rewrite_cannot_apply(self):
+        e = self.entry()
+        objs = e['cause']['objects']
+        objs.append(dict(objs[0], component='second'))
+        with open(os.path.join(self.tmp, 'catalog', 'entries', f'{self.eid}.yaml'), 'w') as fh:
+            yaml.safe_dump(e, fh, allow_unicode=True)
+        bad = dict(F_OK, component={'ok': False, 'problem': 'unsupported', 'quote': 'second'})
+        script = {'external': 'source-data', 'expected_component': A.text_fields(e)['component'],
+                  '*|C': [reply(CAT_OK)], '*|F': [reply(bad)], '*|fix': [reply({'component': 'only one'})],
+                  '*|S': [reply({'ok': True, 'reason': 'ok'})]}
+        for model in A.VERIFIERS:
+            script[f'{model}|F'] = [reply(F_OK)]
+        code, res = self.audit(script)
+        self.assertEqual(code, 0, res)
+        self.assertEqual(A.text_fields(self.entry())['component'], script['expected_component'])
+        self.assertEqual(self.entry()['migration']['audit']['issue_unfixed'], ['component'])
+
+    def test_active_reaudit_holds_unfixed_issue(self):
+        script = {'*|C': [reply(CAT_OK)], '*|F': [reply(F_OK)]}
+        self.assertEqual(self.audit(script)[0], 0)
+        bad = dict(F_OK, title={'ok': False, 'problem': 'unsupported', 'quote': self.entry()['title']})
+        script.update({'*|F': [reply(bad)], '*|fix': [{'err': 'timeout'}]})
+        code, res = self.audit(script, '--ids', self.eid)
+        self.assertEqual(code, 0, res)
+        self.assertEqual(self.entry()['status'], 'pending_audit')
+        self.assertIn('issue_unfixed', self.entry()['migration']['audit']['held'])
+
+    def test_held_retries_keep_active_history_and_only_last_hold(self):
+        script = {'*|C': [reply(CAT_OK)], '*|F': [reply(F_OK)]}
+        self.assertEqual(self.audit(script)[0], 0)
+        self.assertEqual(self.audit(script, '--ids', self.eid)[0], 0)
+        active = self.entry()['migration']['audit']
+        self.assertIn('previous', active)
+        self.assertEqual(self.audit(dict(script, external='error'), '--ids', self.eid)[0], 0)
+        disputed = dict(script, external='source-data')
+        disputed['*|S'] = [reply({'ok': False, 'reason': 'disputed'})]
+        self.assertEqual(self.audit(disputed)[0], 0)
+        last = self.entry()['migration']['audit']
+        self.assertEqual(last['held'], ['source_disputed'])
+        self.assertEqual(last['previous'], active)
+        self.assertEqual(self.audit(script)[0], 0)
+        self.assertEqual(self.entry()['status'], 'active')
+        self.assertEqual(self.entry()['migration']['audit']['previous'], last)
+
+    def test_external_disagreement_holds_even_when_summary_passes(self):
+        script = {"external": "source-data", "*|C": [reply(CAT_OK)], "*|F": [reply(F_OK)],
+                  "*|S": [reply({"ok": False, "reason": "BF16误作FP32"})]}
+        code, res = self.audit(script)
+        self.assertEqual(code, 0, res)
+        self.assertEqual(self.entry()['status'], 'pending_audit')
+        self.assertIn('source_disputed', self.entry()['migration']['audit']['held'])
 
     def test_void_replies_retried_archived_and_counted_short(self):
         code, res = self.audit({

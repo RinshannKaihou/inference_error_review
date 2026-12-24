@@ -33530,16 +33530,16 @@
 - **改进措施**：检测 待定；修复 待定（issue closed；修复 PR/发布未核实，关闭不等于修复）
 - **来源**：https://atomgit.com/mindspore/mindspore/issues/30012
 
-### INF-3197 `vllm_partial_reload_step5_megamoe_checkpoint_layout` partial update 遗留 MegaMoE 检查点布局权重
+### INF-3197 `vllm_partial_reload_step5_megamoe_checkpoint_layout` 部分直接重载后遗漏模块的权重布局未恢复
 
 `故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-23
 
 - **原因对象**：权重/检查点 / vllm / direct reload MegaMoE
-- **原因行为**：partial update 省略 routed_experts，_keep_left_out 忽略非 Linear/FusedMoE 模块，prepare_weights 因 ready 早退，Step5 MegaMoE 停检查点布局。
-- **影响对象**：模型权重；数值结果（静默错误）
-- **影响详情**：Step5 + deep_gemm_mega_moe（SM100、EP）、direct reload、allow_partial_updates=true：省略 routed_experts 后 finish_direct_reload 成功，但专家权重停检查点布局，推理静默算错且无报错。
-- **改进措施**：检测 待定；修复 待定（issue open，未见修复 PR）
-- **来源**：https://github.com/vllm-project/vllm/issues/77087
+- **原因行为**：_keep_left_out 只恢复 Linear/FusedMoE 两类方法；省略直接继承 QuantizeMethodBase 的模块时，若 prepare_weights 因 ready 早退，权重会留在检查点布局。
+- **影响对象**：模型权重（静默错误）
+- **影响详情**：L1 简化模块实验中，允许部分直接重载且省略整个专家模块时，finish_direct_reload 成功但权重仍为检查点布局。SM100 上 Step5 MegaMoE 的端到端推理影响未验证。
+- **改进措施**：检测 在 L1 用例中省略整个模块，比较重载前后权重布局、内容及地址；SM100 上另行验证 Step5 端到端输出。；修复 #77120 提议按 QuantizeMethodBase 恢复被完整省略的模块。作者仅做轻量验证，未跑 SM100 端到端测试；截至 2026-12-24 未合入。
+- **来源**：https://github.com/vllm-project/vllm/issues/77087；https://github.com/vllm-project/vllm/pull/77120
 
 ## 数据管线
 
@@ -34441,10 +34441,10 @@
 
 - **原因对象**：MoE路由 / vllm-ascend / AllGather dispatcher
 - **原因行为**：apply_router_weight_on_input=True 的 top-1 AllGather MoE 在输入端乘一次 router weight，unpermute 又保留同 probs 再乘一次，专家输出变成 w×F(w×x)。
-- **影响对象**：数值结果；输出内容（静默错误）
+- **影响对象**：数值结果（静默错误）
 - **影响详情**：Ascend 910B3、CANN 9.2.1、vLLM/vllm-ascend 0.30.0：x=4、weights [0.5,0.25,0.75,1] 时观察 2,0.25,6.75,16（应 4,1,9,16）；输出偏小/错值，无报错。
-- **改进措施**：检测 待定；修复 待定（issue open，未见修复 PR）
-- **来源**：https://github.com/vllm-project/vllm-ascend/issues/27828
+- **改进措施**：检测 固定 F(x)=x²、x=4、w=[0.5,0.25,0.75,1]，仅切换 apply_router_weight_on_input，分别核对 F(w×x) 和 w×F(x)。；修复 截至 2026-12-24，#27869、#27887 均为未合入的修复 PR。输入已加权时避免 combine 重乘，保留本地专家掩码。作者分别报告 910B 和 910B4-1 验证，不代表已发布。
+- **来源**：https://github.com/vllm-project/vllm-ascend/issues/27828；https://github.com/vllm-project/vllm-ascend/pull/27869；https://github.com/vllm-project/vllm-ascend/pull/27887
 - **关联**：var:INF-3054
 
 ### INF-3193 `trtllm_llama4_minlatency_moe_negative_logit_score` LLaMA4 min-latency MoE 负 logit 路由分错

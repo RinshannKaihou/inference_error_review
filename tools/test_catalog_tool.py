@@ -226,6 +226,21 @@ class CatalogToolTest(unittest.TestCase):
         _, res = self.run_tool("find", "vllm-project/vllm#60421")
         self.assertEqual(len(res["hits"]), 1)
 
+    def test_correct_original_requires_note_and_requeues(self):
+        sid = f"{self.ns}-0008"
+        before = self.entry(sid)
+        change = 'mechanism=' + before['original']['mechanism'] + '。待实机验证。'
+        for args in [('--correct-original', change), ('--correct-original', 'source=x', '--note', '核查'),
+                     ('--set', 'original.' + change)]:
+            self.assertNotEqual(self.run_tool('update', sid, *args)[0], 0)
+            self.assertEqual(self.entry(sid), before)
+        rc, res = self.run_tool('update', sid, '--correct-original', change, '--note', '更正证据等级')
+        self.assertEqual(rc, 0, res)
+        after = self.entry(sid)
+        self.assertEqual(after['original']['mechanism'], change.split('=', 1)[1])
+        self.assertEqual(after['status'], 'pending_audit')
+        self.assertIn('original.mechanism', after['migration']['updates'][-1]['fields'])
+
     def test_update_find_and_validate(self):
         sid = f"{self.ns}-0008"
         code, res = self.run_tool("update", sid, "--add-evidence", "https://github.com/o/r/pull/2", "--note", "回访：已修复",

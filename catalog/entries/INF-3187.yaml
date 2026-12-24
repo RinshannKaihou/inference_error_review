@@ -14,12 +14,11 @@ cause:
 effect:
   objects:
   - 数值结果
-  - 输出内容
   detail: Ascend 910B3、CANN 9.2.1、vLLM/vllm-ascend 0.30.0：x=4、weights [0.5,0.25,0.75,1] 时观察 2,0.25,6.75,16（应 4,1,9,16）；输出偏小/错值，无报错。
   visibility: 静默错误
 mitigation:
-  detect: 待定
-  fix: 待定（issue open，未见修复 PR）
+  detect: 固定 F(x)=x²、x=4、w=[0.5,0.25,0.75,1]，仅切换 apply_router_weight_on_input，分别核对 F(w×x) 和 w×F(x)。
+  fix: 截至 2026-12-24，#27869、#27887 均为未合入的修复 PR。输入已加权时避免 combine 重乘，保留本地专家掩码。作者分别报告 910B 和 910B4-1 验证，不代表已发布。
 labels:
   stage: N/A
   confidence: documented
@@ -29,15 +28,33 @@ remarks: ''
 evidence:
 - url: https://github.com/vllm-project/vllm-ascend/issues/27828
   kind: github_issue
+- url: https://github.com/vllm-project/vllm-ascend/pull/27869
+  kind: github_pr
+- url: https://github.com/vllm-project/vllm-ascend/pull/27887
+  kind: github_pr
 relations:
 - kind: var
   target: INF-3054
 original:
-  mechanism: 'vllm-project/vllm-ascend issue #27828（open，2026-12-23）：在 Ascend 910B3、CANN 9.2.1、PyTorch 2.10.0、torch-npu 2.10.0.post7、vLLM 0.30.0、vllm-ascend 0.30.0（c09d3e2）上复现；AllGather dispatcher 类（b9ebb7d）同运行时也复现。匹配 top-1 路由且 apply_router_weight_on_input=True 时，契约应返回 F(w*x)，关闭时返回 w*F(x)（见 vLLM #76793）。实际 Dispatch（vllm_ascend/ops/fused_moe/token_dispatcher.py:407-481）在输入端先乘 w，同时仍把相同 probabilities 交给 unpermute 再乘一次，得到 w*F(w*x)。方形专家、x=4、weights [0.5,0.25,0.75,1] 时 NPU 实测期望 4,1,9,16，实际 2,0.25,6.75,16（weights 只有 [0.5,0,0,0] 时 8,4,12,16 两边一致，说明非零权重被重复缩放）。'
+  mechanism: 'vllm-ascend #27828：Ascend 910B3、CANN 9.2.1、vLLM/vllm-ascend 0.30.0。top-1 AllGather MoE 的 TokenDispatcherWithAllGather 在 apply_router_weight_on_input=True 时先将输入乘 w，combine 又把同一权重作为 unpermute 的 probs，得到 w×F(w×x) 而不是 F(w×x)。固定平方专家 F(x)=x²、x=4、w=[0.5,0.25,0.75,1]，仅切换该开关。False 时 w×F(x) 预期与实测均为 [8,4,12,16]；True 时预期 [4,1,9,16]，实测 [2,0.25,6.75,16]。#27869 与 #27887 均提出跳过重复加权并保留本地专家掩码，报告了 NPU 对照；截至 2026-12-24 均未合入。'
   source: 2026-12-23 每日扫描（NPU 共享批次）。https://github.com/vllm-project/vllm-ascend/issues/27828 （open）
-  behavior: 在 Ascend 上运行 vLLM-Ascend 的 AllGather MoE，当 top-1 路由启用 apply_router_weight_on_input=True 时，专家结果会多乘一次 router weight：输入 x=4、权重 [0.5,0.25,0.75,1] 时输出变成 2,0.25,6.75,16 而非 4,1,9,16；服务无报错，生成质量静默下降。
-  trigger_surface: Ascend 910B3；CANN 9.2.1；vLLM/vllm-ascend 0.30.0；AllGather dispatcher（TokenDispatcherWithAllGather）；top-1 路由；apply_router_weight_on_input=True；非零 router weights。
+  behavior: Ascend 910B3 的 AllGather MoE 在 top-1 输入加权模式下返回错误专家输出，平方专家实验实测 [2,0.25,6.75,16]，预期 [4,1,9,16]。相同输入和权重下改为输出加权则符合预期。未测端到端生成质量。
+  trigger_surface: Ascend 910B3，CANN 9.2.1，vLLM/vllm-ascend 0.30.0，AllGather dispatcher，top-1，apply_router_weight_on_input=True；对照含非单位权重。
   discovery: 2026-12-23 每日扫描
+  notes:
+  - '2026-12-24 按 #27828 更正固定权重的开关对照，补充 #27869、#27887，限定实测影响为专家输出。'
 migration:
   method: scan
   scanned: '2026-12-24'
+  updates:
+  - date: '2026-12-24'
+    fields:
+    - effect.objects
+    - evidence
+    - mitigation.detect
+    - mitigation.fix
+    - original.behavior
+    - original.mechanism
+    - original.notes
+    - original.trigger_surface
+    - status
