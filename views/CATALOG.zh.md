@@ -3,17 +3,17 @@
 > 本文件由 `python3 tools/catalog_tool.py build` 从 `catalog/entries/*.yaml` 生成，**不要手改**。
 > 字段说明见 `catalog/SCHEMA.md`，受控词表见 `catalog/vocab.yaml`。
 
-共 3163 条；状态：active 3051、merged 15、pending_audit 37、retired 60
+共 3163 条；状态：active 3085、merged 15、pending_audit 3、retired 60
 
 | 原因子系统 | 条数 |
 |---|---|
 | 硬件 | 23 |
-| 算子/内核 | 1082 |
+| 算子/内核 | 1080 |
 | 编译器 | 236 |
 | 运行时/执行 | 153 |
 | 集合通信 | 56 |
 | 并行切分 | 35 |
-| KV缓存 | 447 |
+| KV缓存 | 449 |
 | 调度/服务 | 108 |
 | 输出解析 | 83 |
 | 解码/采样 | 184 |
@@ -10550,6 +10550,7 @@
 - **影响详情**：Ascend 3510 3D storage {2,32,64}->view {2,16,32} stride {2048,64,1} 同时切 M/K 走 slice 融合，精度比对失败；修复 PR !20252 增加 lastDimSliced 拒绝并回退 Contiguous。
 - **改进措施**：检测 构造 3D 左矩阵同时沿 M/K 切片且 K 满足 64B 但 M 不满足 16 对齐的视图送入 aclnnMatmul，与 contiguous/NumPy 参考逐元素比对；修复 修复 PR https://gitcode.com/cann/ops-nn/merge_requests/20252 （closed 2026-12-14，合入/发布未核实）：ValidateSliceParams 增加 lastDimSliced，M/K 同时切片时拒绝 slice 融合回退 Contiguous
 - **来源**：https://gitcode.com/cann/ops-nn/issues/12750；https://gitcode.com/cann/ops-nn/merge_requests/20252
+- **关联**：cross:TRN-1158
 
 ### INF-2815 `cann_scatter_nd_arch35_ub_queue_overflow` scatter_nd arch35 UB 索引队列预留不足越界写
 
@@ -12026,10 +12027,10 @@
 
 ### INF-3118 `sglang_draft_extend_pad_unpad_oob` draft-extend pad/unpad 越界写坏图缓冲
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-22
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-22
 
 - **原因对象**：算子/内核 / sglang / draft_extend pad/unpad
-- **原因行为**：pad/unpad draft_extend 假定 contiguous packed 且不校验目标容量；传入 undersized CUDA-graph buffer 或非连续 4D slice 时越界写、截断输出并破坏相邻缓存。
+- **原因行为**：draft_extend pad/unpad假定输入输出连续packed且未校验目标容量；CUDA-graph缓冲尺寸不足时eager ragged下unpad越界写并截断输出，非连续4D padded_q_buffer时破坏相邻切片。
 - **影响对象**：数值结果；输出内容（静默错误）
 - **影响详情**：eager ragged 或 CUDA graph 下 pad/unpad 写越界，非连续 padded_q_buffer 被破坏，attention 输出错或崩溃风险；静默时输出错值。
 - **改进措施**：检测 待定；修复 修复 PR https://github.com/sgl-project/sglang/pull/60478 （open；合入/发布未核实）
@@ -12096,7 +12097,7 @@
 `故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-23
 
 - **原因对象**：算子/内核 / cann / ChunkGatedDeltaRuleFwd
-- **原因行为**：arch35 的 chunk_size=32 路径把合法的 ±0.0 传给 FixpipeHalfBf16，命中只做类型转换的分支，跳过缩放乘法。
+- **原因行为**：前向分块长度32时，缩放值既作为接口数值参数，又在输出转换函数中充当无需缩放的标记；浮点比较对正零和负零均为真，两个合法输入都会漏乘。
 - **影响对象**：数值结果（静默错误）
 - **影响详情**：当缩放前结果非零时，显式 scale=±0.0 的输出 o 本应全零，实际与 scale=1 一致。正式 1000 例有 16 例失败，另有 4 例非零输出落在容差内。
 - **改进措施**：检测 固定同一组输入，确保 scale=1 时输出非零。分别传 +0.0、-0.0，逐元素检查 o 为零，再以单位、非单位及省略参数作对照。；修复 https://github.com/flashserve/flash-linear-attention-npu/pull/1537 已合入 main，https://github.com/flashserve/flash-linear-attention-npu/pull/1538 已回移 v26.11.0 分支。非单位缩放先做 FP32 乘法再转 BF16。正式发布待核。
@@ -12104,26 +12105,26 @@
 
 ### INF-3130 `fla_kda_cumsum_square_layout_ambiguity` KDA 独立累加接口在头数等于序列长时错读布局
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-23
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-23
 
 - **原因对象**：算子/内核 / cann / KdaGateCumsum
 - **原因行为**：独立接口未把布局传给 tiling，改用形状推定序列优先。H=T>1 时两种布局同形，头优先的门控值被按序列优先寻址。
 - **影响对象**：数值结果（静默错误）
-- **影响详情**：头优先输入的 gk 沿错误的轴累加。报告中 66 个方阵用例有 65 例超差、1 例被容差放过。维护者在 H=T=4 复现。
+- **影响详情**：头优先布局、H=T>1、门控输入沿头轴和时间轴不对称且关闭use_gate_in_kernel时，独立接口维度正确无异常，gk偏离g/ln(2)沿时间轴前缀和参考；形状(1,64,64,128)第931例最大绝对误差约260.45；显式布局融合接口对照两种布局均匹配参考。
 - **改进措施**：检测 独立接口取 FP32 头优先输入，关闭 use_gate_in_kernel，H=T=4。对比 g/ln(2) 沿时间轴的前缀和与交换头轴和时间轴后同算的参考，以 H=4、T=5 作对照。；修复 维护者建议迁移到 npu_chunk_kda_fwd 并显式传 BNSD 或 BSND，两种布局在对照用例中均与参考匹配。原接口按弃用计划关单，未核实独立实现修复。
 - **来源**：https://github.com/flashserve/flash-linear-attention-npu/issues/1551；https://github.com/flashserve/flash-linear-attention-npu/blob/f589e5b4f8bbd2c5f2cc51d8b33128eceb22e4bf/fla/ops/ascendc/kda/kda_gate_cumsum/op_host/kda_gate_cumsum_tiling.cpp#L51-L105；https://github.com/flashserve/flash-linear-attention-npu/issues/1690
 
 ### INF-3131 `fla_arch35_recurrent_raw_gate_softplus` A5 GDN 原始门控的朴素 softplus 破坏递归状态
 
-`故障` · `pending_audit` · `documented` · `var` · 发现 2026-12-23
+`故障` · `active` · `documented` · `var` · 发现 2026-12-23
 
 - **原因对象**：算子/内核 / cann / RecurrentGatedDeltaRule
 - **原因行为**：arch35 RAW_GATE 直接执行 Exp、加 1、Ln。大正输入令 Exp 溢出，大负输入使加法抹去小量，衰减系数随之失真。
 - **影响对象**：KV状态；隐状态（静默错误）
-- **影响详情**：正式 1000 例中 12 例只有 state 超差，正负端各 6 例，out 全通过。正端可能清空历史状态，负端放大舍入偏差，结果仍是有限值。
+- **影响详情**：门控值处于正负极端时，报告的12个超差用例集中在FP32状态；当前步输出可能完全察觉不到错误；历史状态可能意外清零，或保留比例偏离高精度参考。
 - **改进措施**：检测 在 RAW_GATE 下分别构造正负极值，使用稳定的高精度 softplus 算衰减系数，逐项比较 FP32 state 和 out。保留同形状正常值作对照。；修复 待定。维护者已在 A5 复现并计划核查 softplus，未核实本算子的修复合入或发布。
 - **来源**：https://github.com/flashserve/flash-linear-attention-npu/issues/1553；https://github.com/flashserve/flash-linear-attention-npu/blob/f589e5b4f8bbd2c5f2cc51d8b33128eceb22e4bf/fla/ops/ascendc/gdn/recurrent_gdn/recurrent_gated_delta_rule/op_kernel/arch35/recurrent_gated_delta_rule.h#L134-L193
-- **关联**：var:INF-2757
+- **关联**：var:INF-2757；cross:TRN-1163
 
 ### INF-3132 `fla_gdn_fwdh_preload_initial_state_bf16` GDN Preload 把 FP32 初态提前舍入为 BF16
 
@@ -12138,10 +12139,10 @@
 
 ### INF-3133 `fla_gdn_fwdh_arch35_epilogue_ub_overlap` GDN 前向尾处理缓冲复用使固定输入产生非有限值
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-23
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-23
 
 - **原因对象**：算子/内核 / cann / GDN FwdH epilogue
-- **原因行为**：arch35 的更新和 v_new 尾处理存在 UB 地址重叠、宽搬运缓冲区复用及行缩放时序问题，导致同一输入重复执行不一致。
+- **原因行为**：旧实现中，分块递推更新与 v_new 两条尾处理路径复用片上存储，门控数据地址与其他工作区重叠，宽搬运与行缩放交接未完整隔离。
 - **影响对象**：隐状态；数值结果（数值异常）
 - **影响详情**：在 A5 对同一输入重复执行，h 偶发 NaN 或 Inf，输出位模式也随运行变化。报告称 A3 同测未观察到该现象。
 - **改进措施**：检测 用相同的初态和序列分段重复运行 50 次。每轮同步，分别检查三个输出是否有限及逐位一致。；修复 分开门控缓冲区，修正宽搬运复用与行缩放的流水顺序。 PR 合入分支 237→main。正式发布范围待核。
@@ -12149,10 +12150,10 @@
 
 ### INF-3134 `fla_gdn_solve_tri_partial_diagonal_read` SolveTri 尾对角块越过有效区使求逆结果出现 NaN
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-23
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-23
 
 - **原因对象**：算子/内核 / cann / SolveTri LoadInputTile
-- **原因行为**：对角子块数量向上取整后，每个子块仍按完整 16×16 搬运。尾部无效数据参与求逆，非有限值扩散至有效输出。
+- **原因行为**：TND 末块有效长度非 16 的整数倍时，LoadInputTile 对完整子块和尾块使用相同搬运大小，尾块读取超出有效行列。
 - **影响对象**：数值结果（数值异常）
 - **影响详情**：总长度 32768、16 个头、末块长 39 时，重复运行偶发输出及梯度 NaN。报告在逻辑末尾放入 NaN 后，39×39 区域的 1521 个输出均非有限。
 - **改进措施**：检测 保持有效输入不变，将逻辑末尾填充从零改为 NaN，比较末块有效输出。用 32、39、48 三种有效长度对照。；修复 完整对角块沿用批量搬运，尾块按 validSize 的余数限制读取范围。 PR 合入分支 284→v26.6.0、286→main。正式发布范围待核。
@@ -12161,29 +12162,29 @@
 
 ### INF-3135 `fla_kda_finalize_mmad_local_term_twice` KDA 满块连续复用累加器使局部项重复计入
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-23
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-23
 
 - **原因对象**：算子/内核 / cann / ChunkKdaFwdFinalize
-- **原因行为**：连续两次 MMAD 复用 L0C 中的累加状态，状态项与局部项未隔离，局部贡献被重复计入 attn_out。
+- **原因行为**：手写满块路径中，历史状态的矩阵乘积和当前块的局部贡献共用累加器，第二次矩阵运算沿用已有值，后续合并又引入一次局部项。
 - **影响对象**：数值结果（静默错误）
 - **影响详情**：修复报告中 A5 的 BF16 满块输出约为标杆的两倍，采样拟合比例由约 1.9986 恢复到 0.99995。
 - **改进措施**：检测 分别使用零初态和非零初态，单独重算局部项与状态项。检查设备输出减去两项之和的残差是否近似局部项。；修复 两个 FP32 矩阵乘积分别写回，再合并一次。 PR 合入分支 254→main。正式发布范围待核。
 - **来源**：https://github.com/flashserve/flash-linear-attention-npu/pull/254；https://github.com/flashserve/flash-linear-attention-npu/blob/8503735a0768574f73321bf8af3c398ae59be0d9/fla/ops/ascendc/kda/chunk_kda_fwd_finalize/op_kernel/chunk_kda_fwd_finalize_kernel.hpp
 
-### INF-3136 `fla_kda_arch35_subblock_ack_buffer_reuse` KDA 跨核握手不完整导致后续块出现离群值
+### INF-3136 `fla_kda_arch35_subblock_ack_buffer_reuse` KDA 已定位交接错误致后续块离群值
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-23
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-23
 
 - **原因对象**：算子/内核 / cann / ChunkKdaFwd A5
-- **原因行为**：AIC 与两个 AIV 子块共用一次完成信号，无法分别确认读完。缓冲区可能提前复用，融合路径的 kg 写回还会覆盖仍在使用的 V。
-- **影响对象**：数值结果（静默错误）
+- **原因行为**：直接使用 UB 时单一握手信号覆盖不了两个消费者的完成状态；状态与 v_new 复用 L1 标志，融合分支存在重复通知与等待；QWKG 在 V 首次读取前写回 kg，会破坏仍存活的数据。
+- **影响对象**：数值结果（不可复现）
 - **影响详情**：报告在长序列前向中从第二个块起观察到头部离群值。相同输入反复执行可能得到不同结果，首块正常不能排除后续损坏。
 - **改进措施**：检测 对固定长序列逐块比较每个头的最大误差，分别检查首块和后续块。保持输入一致重复 100 次，加入变长分段对照。；修复 独立确认两个子块完成，分离交接信号并避免在 V 读完之前写回 kg。 PR 合入分支 300→main。正式发布范围待核。
 - **来源**：https://github.com/flashserve/flash-linear-attention-npu/pull/300；https://github.com/flashserve/flash-linear-attention-npu/blob/139b31a7d6ebfa87a81f6bb5a00c491fa90cf1ff/fla/ops/ascendc/kda/chunk_kda_fwd/op_kernel/arch35/chunk_kda_fwd_fwd_h.h；https://github.com/flashserve/flash-linear-attention-npu/blob/139b31a7d6ebfa87a81f6bb5a00c491fa90cf1ff/fla/ops/ascendc/kda/chunk_kda_fwd/op_kernel/arch35/chunk_kda_fwd_prepare.h
 
 ### INF-3137 `fla_gdn_fwdh_missing_init_state_output_dtype` GDN 未传初态时按 BF16 分配 FP32 终态缓冲区
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-23
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-23
 
 - **原因对象**：算子/内核 / cann / GDN FwdH Torch 适配
 - **原因行为**：主机端沿用 h_out 的 BF16 类型分配 final_state_out，内核按缺省 FP32 状态写回，输出缓冲区只有所需字节数的一半。
@@ -12194,10 +12195,10 @@
 
 ### INF-3138 `fla_gdn_a2_fwdh_wave_event_lifecycle` A2 分段重建同步资源使 GDN 变长尾块 v_new 错算
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-23
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-23
 
 - **原因对象**：算子/内核 / cann / GDN FwdH 调度
-- **原因行为**：将每核连续调度改为按 wave 重建 MMAD 和尾处理资源，事件与跨核标志在边界交接不完整，尾块 v_new 读取异常。
+- **原因行为**：A2 路径将同一核任务流在 wave 边界拆开，矩阵运算和尾处理使用的事件编号及跨核标志随资源重建而改变。
 - **影响对象**：数值结果（静默错误）
 - **影响详情**：在 12 段 TND 用例中，h 误差接近浮点噪声，但 v_new 在若干尾块显著偏离，最大绝对误差约 0.684，最终输出 o 也未通过。
 - **改进措施**：检测 混合 2049、1011、513、65、32 和 1 等长度，分段检查 h 与 v_new。尤其比较尾块和最终输出。；修复 恢复每核连续调度，完整维护矩阵计算和尾处理使用的事件及标志。 PR 合入分支 368→main。正式发布范围待核。
@@ -12205,10 +12206,10 @@
 
 ### INF-3139 `fla_kda_postwu_inplace_seed_race` KDA 变长尾块按行原地回写破坏其他核仍需的输入
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-23
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-23
 
 - **原因对象**：算子/内核 / cann / ChunkKdaFwd PostWU
-- **原因行为**：PostWU 的 preparedQG 种子与 w 共用同一段 GM。两个向量核分行写回时，后续行需要的低行输入可能已经被新值覆盖。
+- **原因行为**：下三角 Akk 的一行输出仍依赖多个较早的种子行；原地复用并按输出行分工，单个 AIV 内部的同步不能保护另一个 AIV 尚未完成的读取。
 - **影响对象**：数值结果（不可复现）
 - **影响详情**：A3 上使用 20 组随机种子，每组对同一输入和分段运行两次，11 组结果逐位不同。定长对照 20 组均一致。
 - **改进措施**：检测 克隆每轮输出和中间 w，反复回放变长分段，对照等总长度的定长输入，并检查不同核的原地写回范围。；修复 沿 K 维分工隔离种子读写，保留跨分支回归。 PR 合入分支 441→main、442→v26.9.0。正式发布范围待核。
@@ -12216,7 +12217,7 @@
 
 ### INF-3140 `fla_kda_dense_fast_path_missing_gated_key` A5 KDA 稠密快路径遗漏门控 K 的状态增量
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-23
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-23
 
 - **原因对象**：算子/内核 / cann / ChunkKdaFwd dense
 - **原因行为**：稠密快路径缺少供状态累加使用的门控 K，递推仅保留历史状态的衰减项，当前块对新状态的贡献丢失。
@@ -12227,10 +12228,10 @@
 
 ### INF-3141 `fla_kda_prepare_half_score_factor_range` KDA 半精度计分因子在大门控跨度下失去抵消
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-23
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-23
 
 - **原因对象**：算子/内核 / cann / KDA Prepare
-- **原因行为**：大跨度的指数因子先分别存入 FP16，再组合成分数。有限表示范围与舍入使本应相消的因子失配，Aqk 出现成块偏差。
+- **原因行为**：safe_gate=false 且内核计算门控时，门控累加值可能使指数因子超过 FP16 可用范围；查询与键两侧因子先各自转为低精度会改变组合后的结果。
 - **影响对象**：数值结果（静默错误）
 - **影响详情**：A2 上 FP16 变长 raw gate 用例的 Aqk 明显偏离参考。报告中该例修复后通过，其他门控值仍有超差记录。
 - **改进措施**：检测 保留原始 FP16 输入，分别对照高精与分阶段参考。检查两侧指数因子的有限性和 Aqk 的首个偏差位置，分开测 raw gate 与尾块。；修复 调整计分因子类型及夹取门限，单独保护门控临时区。 PR 合入分支 754→main、779→v26.9.1。正式发布范围待核。
@@ -12238,10 +12239,10 @@
 
 ### INF-3142 `fla_gdn_prepare_last_group_stage7_wait` GDN 单任务尾组漏等矩阵写回而复用旧 W/U
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-23
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-23
 
 - **原因对象**：算子/内核 / cann / GDN Fwd Prepare
-- **原因行为**：尾组只含一个任务时 AIV1 跳过早期阶段依赖，未等上一组 Stage7 的 Fixpipe 完成就写回了旧 W/U。
+- **原因行为**：单任务尾组时，AIV1 未经过 Stage1 和 Stage3 等待隐含的前一组矩阵写回依赖链，能够提前访问上一轮缓冲。
 - **影响对象**：数值结果（静默错误）
 - **影响详情**：融合前向用例出现精度偏差。修复记录在编号 8253 的用例中定位到两个旧 W/U 数据块，应用原补丁后这两个异常块消失。
 - **改进措施**：检测 按尾组任务数做对照，逐块保存 W/U 并与前一组和参考值比较。比较单任务和完整任务组的交接顺序。；修复 按相同的 NeedsStage7Wait 条件通知并等待矩阵写回。#1047 被 #1080 取代，后者合入 main。#1081、#1082 分别回移到 v26.9.1、v26.10.0，发布范围待核。
@@ -12249,10 +12250,10 @@
 
 ### INF-3143 `fla_kda_safe_gate_future_anchor_leak` KDA 安全门控按组取未来参考值改变因果前缀
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-23
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-23
 
 - **原因对象**：算子/内核 / cann / KDA ScoreRefToken
-- **原因行为**：32 行分组使用中点的累计 gate 作指数参考。较早行因此依赖未来 token，指数钳位和低精度舍入使参考量无法严格相消。
+- **原因行为**：旧 ScoreRefToken 在一组内共用中点参考；精确算术下查询和键的移位因子会抵消，但设备上的钳位与舍入发生在两者重新相乘前。
 - **影响对象**：数值结果（静默错误）
 - **影响详情**：在固定形状和前缀时，只修改后续 gate 就能改变已被消费的因果 Aqk 与前缀输出。独立归档样本的最大输出差约 1.53e-5，因果分数差约 4.88e-4。
 - **改进措施**：检测 冻结输入、初态及前缀，只扰动未来 gate。要求更早位置的输出与被消费的三角区分数保持不变，另测非安全门控路径。；修复 调整计分因子构造，使用历史门控作为参考。#1052 提供通用路径对照，#1345 补充 A5 实现并合入 main。正式发布范围待核。
@@ -12260,7 +12261,7 @@
 
 ### INF-3144 `fla_recurrent_kda_out_of_place_ignores_initial_state` KDA 非原位递推从未初始化的状态缓冲区起算
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-23
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-23
 
 - **原因对象**：算子/内核 / cann / RecurrentKda
 - **原因行为**：非原位入口为输出分配空缓冲区后，递推从该缓冲区读取首个状态，遗漏了调用方传入的 initial_state。
@@ -12271,10 +12272,10 @@
 
 ### INF-3145 `fla_kda_prepare_bf16_inverse_power_chain` KDA 低精度幂链求逆失稳使有限前向输入产生 NaN
 
-`故障` · `pending_audit` · `documented` · `var` · 发现 2026-12-23
+`故障` · `active` · `documented` · `var` · 发现 2026-12-23
 
 - **原因对象**：算子/内核 / cann / ChunkKdaFwd Prepare
-- **原因行为**：BF16 的 16 阶求逆幂链多次舍入。较大的中间项在抵消前丢失精度，错误的块逆矩阵经多块递推放大为非有限值。
+- **原因行为**：前向 Prepare 利用严格下三角系数构造块逆矩阵时，重复平方和合并中的 BF16 中间量可能远大于最后结果，抵消时有效位丢失。
 - **影响对象**：数值结果；KV状态（数值异常）
 - **影响详情**：真实调用的有限输入在 A3 单卡回放时，BF16 输出出现 522793 个 NaN 和 23 个 Inf，FP32 终态出现 16384 个 NaN。另一份训练报告定位到同一求逆修复。
 - **改进措施**：检测 保留真实相关输入，对照 FP64 的三角求解结果和各层块逆。逐块检查首个非有限值，以相同形状的独立随机键作对照。；修复 对有限且最大绝对值超过 1/32 的系数启用 FP32 前代与合并。A3 26.10.0 发布包已有原样本回归。 PR 合入分支 1212→main。 #1220 包含 #1212 的 v26.10.0 回移。
@@ -12283,7 +12284,7 @@
 
 ### INF-3146 `fla_gdn_arch22_gated_fp32_carry_roundtrip` GDN 分块递推借道 BF16 快照丢失 FP32 状态精度
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-23
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-23
 
 - **原因对象**：算子/内核 / cann / GDN FwdH gated
 - **原因行为**：块间携带状态经 h 工作区先转 BF16 再升回 FP32，下一块沿用已经舍入的历史值，量化噪声进入终态。
@@ -12294,7 +12295,7 @@
 
 ### INF-3147 `fla_kda_prepare_reduce_selection_unstable` KDA 分级归约后同一输入的块逆矩阵不稳定
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-23
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-23
 
 - **原因对象**：算子/内核 / cann / KDA Prepare 归约
 - **原因行为**：arch22 的两轮 WholeReduceMax 之间只等待异步写回，第二轮可能提前读到旧的分组最大值，令求逆分支判定不稳定。
@@ -12305,10 +12306,10 @@
 
 ### INF-3148 `fla_kda_split_stage2_premature_output_cast` KDA 分段前向过早降精度放大长序列输出误差
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-23
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-23
 
 - **原因对象**：算子/内核 / cann / ChunkKdaFwd stage2 工作区
-- **原因行为**：第二阶段按用户输出类型暂存局部结果，合成输出前就发生舍入，放大接近零的输出误差。
+- **原因行为**：第二阶段占用 u 槽的局部项 oLocalBnsd 及 oOutComputeBnsd 未改为 FP32，也未在进入布局转换或复制到用户输出时再按需转型。
 - **影响对象**：数值结果（静默错误）
 - **影响详情**：长序列下 o 的小值区出现相对误差离群点。
 - **改进措施**：检测 固定有效门控和长序列，保留 FP32 分阶段参考。在同一输入上对比局部项、合成前后及最终转型后的 o，并在小值区同时看绝对与相对误差。排除 CPU 与 NPU 同时非有限的无效输入。；修复 将第二阶段局部项和合成输出保留在 FP32 工作区，到最终输出边界再转型。#169 已合入 main。正式发布范围待核。
@@ -12316,10 +12317,10 @@
 
 ### INF-3149 `fla_kda_score_unshifted_gate_exponent_overflow` KDA 用绝对门控值分解指数使计分中间量溢出
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-23
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-23
 
-- **原因对象**：算子/内核 / cann / ChunkKdaFwd stage1 计分
-- **原因行为**：计分阶段分别计算 exp2(g) 和 exp2(-g)。即使有效行间门控差很小，其中一个指数也可能溢出，另一个下溢，乘积不再有限。
+- **原因对象**：算子/内核 / cann / chunk_kda_fwd 计分
+- **原因行为**：A2、FP16 或 BF16 且块内累积门控绝对值很大时，计分旧分解即使各行门控相同也可能需表达很大指数；如 g 全为−460 需表达 2 的 460 次方。
 - **影响对象**：数值结果（数值异常）
 - **影响详情**：分数中间量可出现 Inf 或 NaN。
 - **改进措施**：检测 固定行间差值，将整块门控从接近零整体平移到 −460，逐项检查两侧指数、有效下三角分数和主输出是否有限。另用大跨度用例独立检查 #519。；修复 按局部参考值平移指数输入，屏蔽无效列，并按末行门控差计算导出的 kg。#173 已合入 main。正式发布范围待核。
@@ -12327,30 +12328,18 @@
 
 ### INF-3150 `fla_solve_tri_ntd_varlen_row_stride` SolveTri 错用变长头优先布局的行步长和分块偏移
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-23
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-23
 
-- **原因对象**：算子/内核 / cann / SolveTriFp32Base 变长寻址
-- **原因行为**：NTD 的连续行被按跨头布局跳过 H×BT 个元素，且块起点和有效行数未按变长序列元数据计算。
+- **原因对象**：算子/内核 / cann / SolveTri NTD 变长布局
+- **原因行为**：NTD 变长布局 [H,total_T,BT] 下，行间步长应为 BT；SolveTri 的旧实现只为布局 2 绑定累积序列长度和块索引，布局 3 缺少按头、序列起点及序列内块号计算的分支。
 - **影响对象**：数值结果（静默错误）
 - **影响详情**：多头变长三角矩阵可能取错行或尾块边界，导致求解结果错误。
 - **改进措施**：检测 对多头不等长序列按头填入互异的三角矩阵，用 CPU 逐块求逆对照 NTD，转为 TND 后再转回比较。覆盖未对齐尾块，核对每个头的块首地址和有效长度。；修复 修正 NTD 行步长、块首偏移及尾块有效行数，绑定变长元数据。#481 合入 main，#606 合入 v26.9.1，#713 合入 v26.9.0。#605 和 #703 均未合并，与 #713 使用相同源提交。正式发布范围待核。
 - **来源**：https://github.com/flashserve/flash-linear-attention-npu/issues/554；https://github.com/flashserve/flash-linear-attention-npu/pull/481；https://github.com/flashserve/flash-linear-attention-npu/pull/605；https://github.com/flashserve/flash-linear-attention-npu/pull/606；https://github.com/flashserve/flash-linear-attention-npu/pull/703；https://github.com/flashserve/flash-linear-attention-npu/pull/713；https://github.com/flashserve/flash-linear-attention-npu/issues/554#issuecomment-5727513483；https://github.com/flashserve/flash-linear-attention-npu/blob/ee8929edc90d7495494e251ddfc8599c11065fca/fla/ops/ascendc/gdn/chunk_gdn_fwd/solve_tri/op_kernel/solve_tri_fp32.h
 
-### INF-3151 `fla_rgdr_state_writeback_index_mul_u32_wrap` GDN 大状态表回写偏移在扩位前发生 32 位回绕
-
-`故障` · `pending_audit` · `documented` · `var` · 发现 2026-12-23
-
-- **原因对象**：算子/内核 / cann / RGDR 状态回写
-- **原因行为**：回写表达式先用 uint32_t 步长乘 int32_t 状态槽号，低 32 位的乘积随后才转为 uint64_t，丢失高位。
-- **影响对象**：KV状态；数值结果（静默错误）
-- **影响详情**：按旧表达式推导，目标槽 8192 的更新会写到槽 0 的对应头和行，使两处状态均不符合预期。
-- **改进措施**：检测 先以 64 位参考核对槽 8191、8192 的地址。具备足够显存时在槽 0 和目标槽放置不同哨兵，仅请求目标槽，检查非目标槽不变和目标槽正确更新。；修复 在乘槽号前将状态步长提升到 uint64_t。#841 合入 main，#847 合入 v26.9.0，#848 合入 v26.9.1。正式发布范围待核。
-- **来源**：https://github.com/flashserve/flash-linear-attention-npu/pull/841；https://github.com/flashserve/flash-linear-attention-npu/pull/847；https://github.com/flashserve/flash-linear-attention-npu/pull/848；https://github.com/flashserve/flash-linear-attention-npu/blob/066f47e4f1c41f8a2227142f3114bc60c4554dee/fla/ops/ascendc/gdn/recurrent_gdn/recurrent_gated_delta_rule/README.md#L108-L125；https://github.com/flashserve/flash-linear-attention-npu/blob/066f47e4f1c41f8a2227142f3114bc60c4554dee/fla/ops/ascendc/gdn/recurrent_gdn/recurrent_gated_delta_rule/op_host/recurrent_gated_delta_rule_tiling_processor.h#L227-L246；https://github.com/flashserve/flash-linear-attention-npu/blob/066f47e4f1c41f8a2227142f3114bc60c4554dee/fla/ops/ascendc/gdn/recurrent_gdn/recurrent_gated_delta_rule/op_kernel/arch35/recurrent_gated_delta_rule.h#L550-L553；https://github.com/flashserve/flash-linear-attention-npu/blob/ddeceb3b2ca59d6e69bea81fb273fda3ce0c11d1/fla/ops/ascendc/gdn/recurrent_gdn/recurrent_gated_delta_rule/op_kernel/arch35/recurrent_gated_delta_rule.h#L550-L553；https://github.com/flashserve/flash-linear-attention-npu/blob/ddeceb3b2ca59d6e69bea81fb273fda3ce0c11d1/fla/ops/ascendc/gdn/recurrent_gdn/recurrent_gated_delta_rule/op_kernel/recurrent_gated_delta_rule.h
-- **关联**：var:INF-2940
-
 ### INF-3152 `fla_solve_tri_bf16_stage_requantization` SolveTri 分阶段反复舍入使求逆残差放大
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-23
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-23
 
 - **原因对象**：算子/内核 / cann / SolveTri 64×64 中间结果存储
 - **原因行为**：矩阵乘加在 FP32 完成后，各轮求逆结果又转为 BF16，舍入误差被后续依赖前序结果的阶段放大。
@@ -12361,7 +12350,7 @@
 
 ### INF-3153 `fla_kda_empty_sequence_ends_task_stream` KDA 前向把空序列误作任务流结束而漏算后续序列
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-23
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-23
 
 - **原因对象**：算子/内核 / cann / KDA FwdH 调度器
 - **原因行为**：AssignNextStream 取到零块序列便停用任务流，InitTasks 将它从活跃流计数中排除，导致同一流后续有效的序列和头被跳过。
@@ -12372,7 +12361,7 @@
 
 ### INF-3154 `fla_kda_postwu_scratch_ignores_tail_padding` KDA 按实际长度分配暂存区使补齐的尾块覆盖后续数据
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-23
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-23
 
 - **原因对象**：算子/内核 / cann / ChunkKdaFwd PostWU
 - **原因行为**：Host 按实际 token 数分配 post-Wu 暂存区，内核却按逐段补齐后的块数寻址。多个尾块写入相邻的 fwd_h 工作区和 uSeed。
@@ -12381,31 +12370,20 @@
 - **改进措施**：检测 固定总长度，改变分段和尾长，比较逐段向上取整后的总槽位与分配容量。分别检查 u、v_new、h、attn_out 和上游 w、Akk 是否仍为有限值。；修复 以 hChunkCount × vHeads × chunkSize × kDim 分配暂存空间。https://github.com/flashserve/flash-linear-attention-npu/pull/920 于 2026-10-19 合入 v26.10.0，同组 #889 合入 main，#888 合入 v26.9.1。正式发布范围未核实。
 - **来源**：https://github.com/flashserve/flash-linear-attention-npu/pull/920；https://github.com/flashserve/flash-linear-attention-npu/blob/1b1161d2107495b563a16e298c8707db35677e38/fla/ops/ascendc/kda/chunk_kda_fwd/op_host/chunk_kda_fwd_tiling.cpp
 
-### INF-3155 `fla_conv1d_explicit_none_filters_slot_zero` CausalConv1d 把显式关闭过滤误解为跳过缓存行零
-
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-23
-
-- **原因对象**：算子/内核 / cann / CausalConv1d Stable
-- **原因行为**：Stable 包装层把显式 null_block_id=None 与省略该参数都转为 0，丢失了调用方关闭空槽过滤的要求。
-- **影响对象**：KV状态；数值结果（静默错误）
-- **影响详情**：提供 [0,1] 缓存索引并显式关闭过滤时，FN 和 UPDATE 仍将有效行 0 对应的序列视为空槽。报告仅验证了 CPU 参数转发。
-- **改进措施**：检测 对 FN 和 UPDATE 分别覆盖省略参数、显式 None、0 和正整数，检查传给底层的值。用两个可区分的初态验证行 0 的输出与状态更新。；修复 显式 None 下传 -1，省略时保留默认 0。https://github.com/flashserve/flash-linear-attention-npu/pull/1031 于 2026-11-04 合入 main。正式发布范围未核实。
-- **来源**：https://github.com/flashserve/flash-linear-attention-npu/issues/1036；https://github.com/flashserve/flash-linear-attention-npu/pull/1031；https://github.com/flashserve/flash-linear-attention-npu/blob/d0773cad5b62534baadfd0c2010e9b5b504aef3e/torch_custom/fla_npu/fla_npu/ops/ascendc/_stable.py
-
 ### INF-3156 `fla_kda_chunk32_beta_eff_bf16_roundtrip` KDA 分块前向过早舍入门控系数使终态超差
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-23
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-23
 
 - **原因对象**：算子/内核 / cann / ChunkKdaFwdFused 32
 - **原因行为**：vec_v_corr 将 sigmoid 后的 beta_eff 从 FP32 压为 BF16，随后升回 FP32 做乘法，提前损失门控系数的有效位。
-- **影响对象**：KV状态；隐状态（静默错误）
+- **影响对象**：数值结果；KV状态；隐状态（静默错误）
 - **影响详情**：A5、chunk_size=32 时，原始 3000 例执行成功。17 条单轮超差经复检仅一组持续失败，T=64 的第 150 例 final_state 的 MARE 和 MERE 未通过。
 - **改进措施**：检测 对 T=64 样本保留逐项终态，按相同形状与输入范围多轮复检，分别比较提前量化和保留 FP32 的结果，并把单轮失败与稳定超差分开统计。；修复 FP32 广播加载 beta_eff，减乘后只在 v_corr 写回时转为 BF16。https://github.com/flashserve/flash-linear-attention-npu/pull/1328 于 2026-11-20 合入 main，#1528 于 2026-12-09 同步至 v26.11.0。正式发布范围未核实。
 - **来源**：https://github.com/flashserve/flash-linear-attention-npu/issues/1327；https://github.com/flashserve/flash-linear-attention-npu/pull/1328；https://github.com/flashserve/flash-linear-attention-npu/pull/1528；https://github.com/flashserve/flash-linear-attention-npu/blob/4252fd46011ab43733b347485de0772e8b96ec95/fla/ops/ascendc/kda/chunk_kda_fwd_fused/op_kernel/arch35/chunk_kda_fwd_fused/chunk_kda_fwd_32_vec.h
 
 ### INF-3157 `fla_kda_rejects_previous_accept_on_shrunk_query` KDA 按本轮查询长度校验上轮接受数导致状态漏写
 
-`故障` · `pending_audit` · `documented` · `var` · 发现 2026-12-23
+`故障` · `active` · `documented` · `var` · 发现 2026-12-23
 
 - **原因对象**：算子/内核 / cann / RecurrentKda 状态校验
 - **原因行为**：二维状态索引表保存上一轮的历史槽，设备侧却用本轮序列长度限制上一轮的接受数。查询缩短时，合法状态槽被拒绝，内核提前返回。
@@ -12417,11 +12395,11 @@
 
 ### INF-3158 `fla_gdn_arch22_chunk_h_uint32_wrap` GDN 分块状态 H 偏移在扩为 64 位前已回绕
 
-`故障` · `pending_audit` · `documented` · `var` · 发现 2026-12-23
+`故障` · `active` · `documented` · `var` · 发现 2026-12-23
 
 - **原因对象**：算子/内核 / cann / ChunkFwdH arch22
 - **原因行为**：gated preload 在 uint32_t 表达式中先计算 H 的全局元素偏移，结果再赋给 64 位变量。元素下标达到 2^32 时已经回绕。
-- **影响对象**：隐状态；数值结果（静默错误）
+- **影响对象**：数值结果；隐状态（静默错误）
 - **影响详情**：A2 旧基线两组大形状各含 5,368,709,120 个 H 元素，BNSD 与 TND 两条精度检查均失败。另 4 条定长、变长对照通过。
 - **改进措施**：检测 记录实际派发路径，在 H 元素偏移 2^32 的两侧与 64 位索引参考比较，分别传入 BF16 初始状态和省略初始状态。；修复 先将参与乘加的操作数扩为 64 位。https://github.com/flashserve/flash-linear-attention-npu/pull/1337 已关闭未合入。后续主线改变无初态分派，带 BF16 初态的路径及正式发布范围仍需验证。
 - **来源**：https://github.com/flashserve/flash-linear-attention-npu/pull/1337；https://github.com/flashserve/flash-linear-attention-npu/blob/51c3dc7c3a7c0f98aa313f14c79ab90cc8a6f50e/fla/ops/ascendc/gdn/chunk_gdn_fwd/chunk_fwd_h/op_kernel/arch22/chunk_fwd_h_utils.h
@@ -12429,10 +12407,10 @@
 
 ### INF-3159 `fla_rgdr_verify_over_eight_returns_unwritten` GDN 验证长度超过八个词元时静默跳过状态和输出
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-23
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-23
 
 - **原因对象**：算子/内核 / cann / RecurrentGDN 单窗口
-- **原因行为**：旧版单窗口内核遇到单条序列长度超过 MAX_MTP=8 时直接返回，既不写输出也不更新状态。调用方仍会消费未写入或陈旧的数据。
+- **原因行为**：旧版单窗口内核在单条序列长度超过 MAX_MTP=8 时直接返回，调用方没有收到错误，仍可能使用未写入的输出与陈旧状态。
 - **影响对象**：KV状态；数值结果（静默错误）
 - **影响详情**：A2 上 Qwen3.8-27B 配合 DSpark，8 个草稿词元加 1 个额外词元构成长度 9 的验证序列。旧包返回短乱码，GSM8K 前 100 题准确率为 0%，更换分窗版本后为 96%。
 - **改进措施**：检测 记录实际加载的算子包版本。对长度 8、9、16、17 分别检查输出和终态是否写入，用同一组题目比较草稿长度 7 和 8。；修复 按每窗 8 个词元循环推进整条序列。https://github.com/flashserve/flash-linear-attention-npu/pull/1070 于 2026-11-04 合入 main。实测 26.11 算子包通过边界检查，正式发布范围未核实。
@@ -12440,7 +12418,7 @@
 
 ### INF-3160 `fla_arch22_kda_fwd_rhs_lane_reuse` KDA 前向复用尚未读完的右操作数导致整块输出漂移
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-23
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-23
 
 - **原因对象**：算子/内核 / cann / ChunkKdaFwdPrepare
 - **原因行为**：前一块的矩阵核尚未读完右操作数就归还工作区。后一块准备分数时可复用同一片 L1，缺少对前一轮读取完成的等待。
@@ -12452,33 +12430,33 @@
 
 ### INF-3161 `gdn_a2_raw_score_cross_group_sync` GDN 前向重排跨组读取未写完的分数导致同输入结果不稳定
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-23
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-23
 
 - **原因对象**：算子/内核 / cann / GDN Fwd arch22 Front
 - **原因行为**：A2 旧布局的 Front 重排会从其他核组读取 score。原本只等本组矩阵核完成 KKT 写回，无法保证其他组的分数已就绪。
-- **影响对象**：数值结果（静默错误）
+- **影响对象**：数值结果（不可复现）
 - **影响详情**：旧布局 raw_g_layout=0 下，两组变长输入在重复执行时产生不同结果。新 main 候选包 56 次定向调用均稳定，raw0 和 raw1 的四个有效输出逐位一致。
 - **改进措施**：检测 冻结输入，分别复测两组序列边界 [0,194,195,196,197] 与 [0,514,515,516,517,518]，记录实际 tiling key，逐轮逐位比较两种布局。；修复 在原组内通知之前增加全部矩阵核的模式 0 同步，空闲核也参与。https://github.com/flashserve/flash-linear-attention-npu/pull/838 和 #1001 于 2026-11-02 分别合入 main 和 v26.10.0。未核实正式发布范围。
 - **来源**：https://github.com/flashserve/flash-linear-attention-npu/issues/837；https://github.com/flashserve/flash-linear-attention-npu/pull/838；https://github.com/flashserve/flash-linear-attention-npu/pull/1001；https://github.com/flashserve/flash-linear-attention-npu/blob/50a5122c5f7421058315c8c6e471c1c4ae5e3cc9/fla/ops/ascendc/gdn/chunk_gdn_fwd/chunk_gated_delta_rule_fwd/op_kernel/internal/arch22/chunk_gated_delta_rule_fwd_arch22.cpp；https://github.com/flashserve/flash-linear-attention-npu/blob/50a5122c5f7421058315c8c6e471c1c4ae5e3cc9/tests/atk/chunk_gated_delta_rule_fwd/README.md；https://github.com/flashserve/flash-linear-attention-npu/blob/38c7f3997ec23d99f069fd16cfc392402c5cefae/fla/ops/ascendc/gdn/chunk_gdn_fwd/chunk_gated_delta_rule_fwd/op_kernel/internal/arch22/chunk_gated_delta_rule_fwd_arch22.cpp
 
 ### INF-3162 `gdn_chunk_fwd_h_empty_sequence_final_state` GDN 前向跳过零块序列后漏写该序列的末状态
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-23
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-23
 
 - **原因对象**：算子/内核 / cann / GDN ChunkFwdH
 - **原因行为**：相邻偏移相等时序列长度和块数均为零。两种架构的向量核均跳过零块工作单元，没有为该序列写回初态或默认零值。
-- **影响对象**：隐状态（静默错误）
+- **影响对象**：KV状态；隐状态（静默错误）
 - **影响详情**：ChunkFwdH 对 CPU 参考在 A2 通过 113/128，在 A5 通过 112/128。差异集中于空序列的末状态行。两台设备上，Python 与直调分别复测，各为 0/108。
 - **改进措施**：检测 在批首、批中、批尾加入空段，分别传入非零初态和省略初态。以哨兵预填末状态，逐行检查空段返回初态或零，同时对照非空段的结果。；修复 在返回末状态时单独初始化空段对应的行，或分派到能正确处理空段的路径。https://github.com/flashserve/flash-linear-attention-npu/pull/1688 复用既有内核，仅报告问题，未修改该内核。未核实已发布的修复。
 - **来源**：https://github.com/flashserve/flash-linear-attention-npu/pull/1688；https://github.com/flashserve/flash-linear-attention-npu/blob/e2c0e87a968aaae669980f4313f1c7a0ea6f8dce/fla/ops/ascendc/gdn/chunk_gdn_fwd/chunk_fwd_h/README.md#L103；https://github.com/flashserve/flash-linear-attention-npu/blob/e2c0e87a968aaae669980f4313f1c7a0ea6f8dce/fla/ops/ascendc/gdn/chunk_gdn_fwd/chunk_fwd_h/op_kernel/chunk_fwd_h_utils.h#L64-L74；https://github.com/flashserve/flash-linear-attention-npu/blob/e2c0e87a968aaae669980f4313f1c7a0ea6f8dce/fla/ops/ascendc/gdn/chunk_gdn_fwd/chunk_fwd_h/op_kernel/arch22/chunk_fwd_h_vec.h#L91-L101；https://github.com/flashserve/flash-linear-attention-npu/blob/e2c0e87a968aaae669980f4313f1c7a0ea6f8dce/fla/ops/ascendc/gdn/chunk_gdn_fwd/chunk_fwd_h/op_kernel/arch35/chunk_fwd_h_vec.h#L370-L380；https://github.com/flashserve/flash-linear-attention-npu/blob/e2c0e87a968aaae669980f4313f1c7a0ea6f8dce/examples/fast_kernel_launch_example/tests/chunk_fwd_h/cpu_reference.py#L447-L516；https://github.com/flashserve/flash-linear-attention-npu/pull/1583
 
 ### INF-3163 `kda_fp16_external_beta_cache_dispatch` KDA 前向按门控计算位置选择不同缓存精度导致终态超差
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-23
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-23
 
 - **原因对象**：算子/内核 / cann / KDA forward Stable ABI
 - **原因行为**：预激活 gate、FP16 且 K=V=64 时，外部计算 beta 走 V1，核内 sigmoid 走 V2。两条等价路径使用不同精度的矩阵缓存，累积后终态不一致。
-- **影响对象**：隐状态；数值结果（静默错误）
+- **影响对象**：KV状态；隐状态；数值结果（静默错误）
 - **影响详情**：等价调用的最终状态 ht 相对误差达 3.82344e−4，超过既定 1e−4 阈值。统一矩阵缓存精度后，误差降至 3.65564e−8。
 - **改进措施**：检测 冻结输入和初态，对照外部计算与核内 sigmoid，分别检查每块缓存类型、输出和终态。固定 1e−4 阈值并覆盖允许负特征值的分支。；修复 https://github.com/flashserve/flash-linear-attention-npu/pull/1701 同步调整 Python 封装和 Stable ABI，使该组合两路都使用 V2 的 FP32 缓存。2026-12-20 合入 feat/fla-compat，未核实进入 main。
 - **来源**：https://github.com/flashserve/flash-linear-attention-npu/pull/1701；https://github.com/flashserve/flash-linear-attention-npu/blob/a1ed41b79ea095d5c6206c6d564c62116f60f5f9/torch_custom/fla_npu/csrc/src/stable_chunk_kda_fwd.cpp；https://github.com/flashserve/flash-linear-attention-npu/blob/a1ed41b79ea095d5c6206c6d564c62116f60f5f9/torch_custom/fla_npu/fla_npu/ops/ascendc/_stable.py；https://github.com/fla-org/flash-linear-attention/blob/7107d5467188a21455b0cedc0157436e6c0e463d/tests/ops/test_kda.py#L711-L769；https://github.com/flashserve/flash-linear-attention-npu/pull/1656
@@ -22897,6 +22875,29 @@
 - **改进措施**：检测 待定；修复 修复 PR https://github.com/vllm-project/vllm-ascend/pull/27810 （open，改报 failed_sync_recving；合入/发布未核实）
 - **来源**：https://github.com/vllm-project/vllm-ascend/pull/27810
 - **关联**：var:INF-1393
+
+### INF-3151 `fla_rgdr_state_writeback_index_mul_u32_wrap` GDN 大状态表回写偏移在扩位前发生 32 位回绕
+
+`故障` · `active` · `documented` · `var` · 发现 2026-12-23
+
+- **原因对象**：KV缓存 / cann / RGDR 状态回写
+- **原因行为**：回写表达式先用 uint32_t 步长乘 int32_t 状态槽号，低 32 位的乘积随后才转为 uint64_t，丢失高位。
+- **影响对象**：KV状态；数值结果（静默错误）
+- **影响详情**：按旧表达式推导，目标槽 8192 的更新会写到槽 0 的对应头和行，使两处状态均不符合预期。
+- **改进措施**：检测 先以 64 位参考核对槽 8191、8192 的地址。具备足够显存时在槽 0 和目标槽放置不同哨兵，仅请求目标槽，检查非目标槽不变和目标槽正确更新。；修复 在乘槽号前将状态步长提升到 uint64_t。#841 合入 main，#847 合入 v26.9.0，#848 合入 v26.9.1。正式发布范围待核。
+- **来源**：https://github.com/flashserve/flash-linear-attention-npu/pull/841；https://github.com/flashserve/flash-linear-attention-npu/pull/847；https://github.com/flashserve/flash-linear-attention-npu/pull/848；https://github.com/flashserve/flash-linear-attention-npu/blob/066f47e4f1c41f8a2227142f3114bc60c4554dee/fla/ops/ascendc/gdn/recurrent_gdn/recurrent_gated_delta_rule/README.md#L108-L125；https://github.com/flashserve/flash-linear-attention-npu/blob/066f47e4f1c41f8a2227142f3114bc60c4554dee/fla/ops/ascendc/gdn/recurrent_gdn/recurrent_gated_delta_rule/op_host/recurrent_gated_delta_rule_tiling_processor.h#L227-L246；https://github.com/flashserve/flash-linear-attention-npu/blob/066f47e4f1c41f8a2227142f3114bc60c4554dee/fla/ops/ascendc/gdn/recurrent_gdn/recurrent_gated_delta_rule/op_kernel/arch35/recurrent_gated_delta_rule.h#L550-L553；https://github.com/flashserve/flash-linear-attention-npu/blob/ddeceb3b2ca59d6e69bea81fb273fda3ce0c11d1/fla/ops/ascendc/gdn/recurrent_gdn/recurrent_gated_delta_rule/op_kernel/arch35/recurrent_gated_delta_rule.h#L550-L553；https://github.com/flashserve/flash-linear-attention-npu/blob/ddeceb3b2ca59d6e69bea81fb273fda3ce0c11d1/fla/ops/ascendc/gdn/recurrent_gdn/recurrent_gated_delta_rule/op_kernel/recurrent_gated_delta_rule.h
+- **关联**：var:INF-2940
+
+### INF-3155 `fla_conv1d_explicit_none_filters_slot_zero` CausalConv1d 把显式关闭过滤误解为跳过缓存行零
+
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-23
+
+- **原因对象**：KV缓存 / cann / CausalConv1d Stable
+- **原因行为**：Stable 包装层把显式 null_block_id=None 与省略该参数都转为 0，丢失了调用方关闭空槽过滤的要求。
+- **影响对象**：KV状态；数值结果（静默错误）
+- **影响详情**：提供 [0,1] 缓存索引并显式关闭过滤时，FN 和 UPDATE 仍将有效行 0 对应的序列视为空槽。报告仅验证了 CPU 参数转发。
+- **改进措施**：检测 对 FN 和 UPDATE 分别覆盖省略参数、显式 None、0 和正整数，检查传给底层的值。用两个可区分的初态验证行 0 的输出与状态更新。；修复 显式 None 下传 -1，省略时保留默认 0。https://github.com/flashserve/flash-linear-attention-npu/pull/1031 于 2026-11-04 合入 main。正式发布范围未核实。
+- **来源**：https://github.com/flashserve/flash-linear-attention-npu/issues/1036；https://github.com/flashserve/flash-linear-attention-npu/pull/1031；https://github.com/flashserve/flash-linear-attention-npu/blob/d0773cad5b62534baadfd0c2010e9b5b504aef3e/torch_custom/fla_npu/fla_npu/ops/ascendc/_stable.py
 
 ## 调度/服务
 

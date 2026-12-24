@@ -4,7 +4,7 @@ slug: fla_kda_cumsum_square_layout_ambiguity
 aliases: []
 title: KDA 独立累加接口在头数等于序列长时错读布局
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 算子/内核
@@ -14,7 +14,7 @@ cause:
 effect:
   objects:
   - 数值结果
-  detail: 头优先输入的 gk 沿错误的轴累加。报告中 66 个方阵用例有 65 例超差、1 例被容差放过。维护者在 H=T=4 复现。
+  detail: 头优先布局、H=T>1、门控输入沿头轴和时间轴不对称且关闭use_gate_in_kernel时，独立接口维度正确无异常，gk偏离g/ln(2)沿时间轴前缀和参考；形状(1,64,64,128)第931例最大绝对误差约260.45；显式布局融合接口对照两种布局均匹配参考。
   visibility: 静默错误
 mitigation:
   detect: 独立接口取 FP32 头优先输入，关闭 use_gate_in_kernel，H=T=4。对比 g/ln(2) 沿时间轴的前缀和与交换头轴和时间轴后同算的参考，以 H=4、T=5 作对照。
@@ -49,3 +49,12 @@ migration:
     fields:
     - evidence
     - original.notes
+  audit:
+    round: daily-audit-2026-12-24
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel: []
+    rewritten:
+    - detail

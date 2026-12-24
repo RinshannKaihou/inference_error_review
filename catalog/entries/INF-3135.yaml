@@ -4,13 +4,13 @@ slug: fla_kda_finalize_mmad_local_term_twice
 aliases: []
 title: KDA 满块连续复用累加器使局部项重复计入
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 算子/内核
     stack: cann
     component: ChunkKdaFwdFinalize
-  behavior: 连续两次 MMAD 复用 L0C 中的累加状态，状态项与局部项未隔离，局部贡献被重复计入 attn_out。
+  behavior: 手写满块路径中，历史状态的矩阵乘积和当前块的局部贡献共用累加器，第二次矩阵运算沿用已有值，后续合并又引入一次局部项。
 effect:
   objects:
   - 数值结果
@@ -40,3 +40,15 @@ original:
 migration:
   method: scan
   scanned: '2026-12-23'
+  audit:
+    round: daily-audit-2026-12-24
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    rewritten:
+    - behavior

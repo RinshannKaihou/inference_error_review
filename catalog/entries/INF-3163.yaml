@@ -4,7 +4,7 @@ slug: kda_fp16_external_beta_cache_dispatch
 aliases: []
 title: KDA 前向按门控计算位置选择不同缓存精度导致终态超差
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 算子/内核
@@ -13,6 +13,7 @@ cause:
   behavior: 预激活 gate、FP16 且 K=V=64 时，外部计算 beta 走 V1，核内 sigmoid 走 V2。两条等价路径使用不同精度的矩阵缓存，累积后终态不一致。
 effect:
   objects:
+  - KV状态
   - 隐状态
   - 数值结果
   detail: 等价调用的最终状态 ht 相对误差达 3.82344e−4，超过既定 1e−4 阈值。统一矩阵缓存精度后，误差降至 3.65564e−8。
@@ -47,3 +48,17 @@ original:
 migration:
   method: scan
   scanned: '2026-12-23'
+  audit:
+    round: daily-audit-2026-12-24
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    corrected:
+      effect:
+        from: 隐状态
+        to: KV状态

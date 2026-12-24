@@ -4,10 +4,10 @@ slug: fla_conv1d_explicit_none_filters_slot_zero
 aliases: []
 title: CausalConv1d 把显式关闭过滤误解为跳过缓存行零
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
-  - subsystem: 算子/内核
+  - subsystem: KV缓存
     stack: cann
     component: CausalConv1d Stable
   behavior: Stable 包装层把显式 null_block_id=None 与省略该参数都转为 0，丢失了调用方关闭空槽过滤的要求。
@@ -43,3 +43,17 @@ original:
 migration:
   method: scan
   scanned: '2026-12-23'
+  audit:
+    round: daily-audit-2026-12-24
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    corrected:
+      subsystem:
+        from: 算子/内核
+        to: KV缓存

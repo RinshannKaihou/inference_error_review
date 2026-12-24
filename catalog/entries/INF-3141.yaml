@@ -4,13 +4,13 @@ slug: fla_kda_prepare_half_score_factor_range
 aliases: []
 title: KDA 半精度计分因子在大门控跨度下失去抵消
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 算子/内核
     stack: cann
     component: KDA Prepare
-  behavior: 大跨度的指数因子先分别存入 FP16，再组合成分数。有限表示范围与舍入使本应相消的因子失配，Aqk 出现成块偏差。
+  behavior: safe_gate=false 且内核计算门控时，门控累加值可能使指数因子超过 FP16 可用范围；查询与键两侧因子先各自转为低精度会改变组合后的结果。
 effect:
   objects:
   - 数值结果
@@ -46,3 +46,17 @@ original:
 migration:
   method: scan
   scanned: '2026-12-23'
+  audit:
+    round: daily-audit-2026-12-24
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    rewritten:
+    - behavior
+    uncertain:
+    - detail

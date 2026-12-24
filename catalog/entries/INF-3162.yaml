@@ -4,7 +4,7 @@ slug: gdn_chunk_fwd_h_empty_sequence_final_state
 aliases: []
 title: GDN 前向跳过零块序列后漏写该序列的末状态
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 算子/内核
@@ -13,6 +13,7 @@ cause:
   behavior: 相邻偏移相等时序列长度和块数均为零。两种架构的向量核均跳过零块工作单元，没有为该序列写回初态或默认零值。
 effect:
   objects:
+  - KV状态
   - 隐状态
   detail: ChunkFwdH 对 CPU 参考在 A2 通过 113/128，在 A5 通过 112/128。差异集中于空序列的末状态行。两台设备上，Python 与直调分别复测，各为 0/108。
   visibility: 静默错误
@@ -54,3 +55,17 @@ migration:
   - date: '2026-12-23'
     fields:
     - remarks
+  audit:
+    round: daily-audit-2026-12-24
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    corrected:
+      effect:
+        from: 隐状态
+        to: KV状态

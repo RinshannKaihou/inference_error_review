@@ -4,13 +4,13 @@ slug: fla_rgdr_verify_over_eight_returns_unwritten
 aliases: []
 title: GDN 验证长度超过八个词元时静默跳过状态和输出
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 算子/内核
     stack: cann
     component: RecurrentGDN 单窗口
-  behavior: 旧版单窗口内核遇到单条序列长度超过 MAX_MTP=8 时直接返回，既不写输出也不更新状态。调用方仍会消费未写入或陈旧的数据。
+  behavior: 旧版单窗口内核在单条序列长度超过 MAX_MTP=8 时直接返回，调用方没有收到错误，仍可能使用未写入的输出与陈旧状态。
 effect:
   objects:
   - KV状态
@@ -49,3 +49,25 @@ original:
 migration:
   method: scan
   scanned: '2026-12-23'
+  audit:
+    round: daily-audit-2026-12-24
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    rewritten:
+    - behavior
+    uncertain:
+    - kind
+    - subsystem
+    - effect
+    - visibility
+    uncertain_short:
+    - kind
+    - subsystem
+    - effect
+    - visibility

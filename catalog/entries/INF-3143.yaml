@@ -4,13 +4,13 @@ slug: fla_kda_safe_gate_future_anchor_leak
 aliases: []
 title: KDA 安全门控按组取未来参考值改变因果前缀
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 算子/内核
     stack: cann
     component: KDA ScoreRefToken
-  behavior: 32 行分组使用中点的累计 gate 作指数参考。较早行因此依赖未来 token，指数钳位和低精度舍入使参考量无法严格相消。
+  behavior: 旧 ScoreRefToken 在一组内共用中点参考；精确算术下查询和键的移位因子会抵消，但设备上的钳位与舍入发生在两者重新相乘前。
 effect:
   objects:
   - 数值结果
@@ -44,3 +44,15 @@ original:
 migration:
   method: scan
   scanned: '2026-12-23'
+  audit:
+    round: daily-audit-2026-12-24
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    rewritten:
+    - behavior

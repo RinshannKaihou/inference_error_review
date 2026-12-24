@@ -4,7 +4,7 @@ slug: fla_kda_rejects_previous_accept_on_shrunk_query
 aliases: []
 title: KDA 按本轮查询长度校验上轮接受数导致状态漏写
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 算子/内核
@@ -38,6 +38,7 @@ evidence:
 relations:
 - kind: var
   target: INF-2552
+pattern: PAT-INF-0273
 original:
   mechanism: flashserve/flash-linear-attention-npu，Ascend A3 910_9362、CANN 9.2.1，recurrent_kda 使用二维投机状态索引，上轮接受数大于本轮查询长度且不超过状态行宽。通用和 arch35 内核的旧校验都在 acceptedTokenNum > seqLen 时返回 false，导致该请求未写入输出和状态。二维状态表的列索引对应上轮历史窗口，和本轮查询长度可以不同。#1049 提议二维索引改用 ssmStateStride_ 作为上界，保留一维 packed 的原约束。设备验证仅报告了 A3。
   source: 2026-12-23 历史补查。 https://github.com/flashserve/flash-linear-attention-npu/pull/1049 https://github.com/flashserve/flash-linear-attention-npu/blob/8604cba708fe4e59fc72bdccaf39e29efa0da128/fla/ops/ascendc/kda/recurrent_kda/op_kernel/arch35/recurrent_kda.h https://github.com/flashserve/flash-linear-attention-npu/blob/8604cba708fe4e59fc72bdccaf39e29efa0da128/fla/ops/ascendc/kda/recurrent_kda/op_kernel/recurrent_kda.h https://github.com/flashserve/flash-linear-attention-npu/blob/8604cba708fe4e59fc72bdccaf39e29efa0da128/tests/atk/recurrent_kda/README.md
@@ -47,3 +48,20 @@ original:
 migration:
   method: scan
   scanned: '2026-12-23'
+  updates:
+  - date: '2026-12-24'
+    fields:
+    - pattern
+  audit:
+    round: daily-audit-2026-12-24
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    uncertain:
+    - subsystem
+    - effect

@@ -4,7 +4,7 @@ slug: fla_gdn_arch22_chunk_h_uint32_wrap
 aliases: []
 title: GDN 分块状态 H 偏移在扩为 64 位前已回绕
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 算子/内核
@@ -13,8 +13,8 @@ cause:
   behavior: gated preload 在 uint32_t 表达式中先计算 H 的全局元素偏移，结果再赋给 64 位变量。元素下标达到 2^32 时已经回绕。
 effect:
   objects:
-  - 隐状态
   - 数值结果
+  - 隐状态
   detail: A2 旧基线两组大形状各含 5,368,709,120 个 H 元素，BNSD 与 TND 两条精度检查均失败。另 4 条定长、变长对照通过。
   visibility: 静默错误
 mitigation:
@@ -34,6 +34,7 @@ evidence:
 relations:
 - kind: var
   target: INF-2696
+pattern: PAT-INF-0274
 original:
   mechanism: flashserve/flash-linear-attention-npu，Ascend 910B3、ATK 26.11.11、基线 db989b9f，arch22 ChunkFwdH 的 gated preload，chunk_size=64、K=V=128、H 元素量超过 2^32。旧实现以 uint32_t 相乘累加，先算出 H 的全局元素偏移，再赋给 64 位目标。偏移首次达到 2^32 时已经回绕。#1337 的补丁在乘法开始前扩宽参与运算的操作数，同时调整相关偏移。#1315 改变无初态时的分派，原始用例在新基线改走已有 64 位偏移的通用路径，尚缺带 BF16 初态的设备复测。
   source: 2026-12-23 历史补查。 https://github.com/flashserve/flash-linear-attention-npu/pull/1337 https://github.com/flashserve/flash-linear-attention-npu/blob/51c3dc7c3a7c0f98aa313f14c79ab90cc8a6f50e/fla/ops/ascendc/gdn/chunk_gdn_fwd/chunk_fwd_h/op_kernel/arch22/chunk_fwd_h_utils.h
@@ -43,3 +44,23 @@ original:
 migration:
   method: scan
   scanned: '2026-12-23'
+  updates:
+  - date: '2026-12-24'
+    fields:
+    - pattern
+  audit:
+    round: daily-audit-2026-12-24
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    corrected:
+      effect:
+        from: 隐状态
+        to: 数值结果
+    uncertain:
+    - detail

@@ -2,20 +2,20 @@ id: INF-3136
 legacy_ids: []
 slug: fla_kda_arch35_subblock_ack_buffer_reuse
 aliases: []
-title: KDA 跨核握手不完整导致后续块出现离群值
+title: KDA 已定位交接错误致后续块离群值
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 算子/内核
     stack: cann
     component: ChunkKdaFwd A5
-  behavior: AIC 与两个 AIV 子块共用一次完成信号，无法分别确认读完。缓冲区可能提前复用，融合路径的 kg 写回还会覆盖仍在使用的 V。
+  behavior: 直接使用 UB 时单一握手信号覆盖不了两个消费者的完成状态；状态与 v_new 复用 L1 标志，融合分支存在重复通知与等待；QWKG 在 V 首次读取前写回 kg，会破坏仍存活的数据。
 effect:
   objects:
   - 数值结果
   detail: 报告在长序列前向中从第二个块起观察到头部离群值。相同输入反复执行可能得到不同结果，首块正常不能排除后续损坏。
-  visibility: 静默错误
+  visibility: 不可复现
 mitigation:
   detect: 对固定长序列逐块比较每个头的最大误差，分别检查首块和后续块。保持输入一致重复 100 次，加入变长分段对照。
   fix: 独立确认两个子块完成，分离交接信号并避免在 V 读完之前写回 kg。 PR 合入分支 300→main。正式发布范围待核。
@@ -42,3 +42,20 @@ original:
 migration:
   method: scan
   scanned: '2026-12-23'
+  audit:
+    round: daily-audit-2026-12-24
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    corrected:
+      visibility:
+        from: 静默错误
+        to: 不可复现
+    rewritten:
+    - behavior
+    - title
