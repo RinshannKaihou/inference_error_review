@@ -1,0 +1,41 @@
+id: INF-3170
+legacy_ids: []
+slug: ascend950_masked_softmax_relpos_bias_small_s2
+aliases: []
+title: 950 MaskedSoftmaxWithRelPosBias 小末维 NaN
+kind: 故障
+status: pending_audit
+cause:
+  objects:
+  - subsystem: 算子/内核
+    stack: cann
+    component: MaskedSoftmaxWithRelPos
+  behavior: Ascend 950PR 小末维 S2≤16 且单核多轮时，S1Bias/BWNS1/BWN 等 arch35 内核输出行严重失真、有限输入产生 NaN，且同输入跨轮结果漂移。
+effect:
+  objects:
+  - 数值结果
+  - 输出分布
+  detail: Ascend950PR、CANN 9.3.0，S2≤16 多轮循环下 21/300 失败：如 x=(1,2,4,12,16) 40/96 行失真（NPU 0.2594 vs 参考 0.6481），fp16/bf16 有限输入输出 NaN 且跨轮非确定，接口返回成功。
+  visibility: 数值异常
+mitigation:
+  detect: 待定
+  fix: 待定（issue open，未见修复 PR）
+labels:
+  stage: N/A
+  confidence: documented
+  coverage: NEW
+  discovered: '2026-12-23'
+remarks: ''
+evidence:
+- url: https://gitcode.com/cann/ops-nn/issues/13712
+  kind: gitcode_issue
+relations: []
+original:
+  mechanism: 'cann/ops-nn issue #13712（open，2026-12-23）：Ascend950PR_957b（arch35）、CANN 9.3.0、ops-nn 基线 commit c6b0ce2dae6ae4bc2044e1ba177447c2015ce9e1。真机双标杆实测 aclnnMaskedSoftmaxWithRelPosBias，当算子分派到 S1BiasTiling（103）、BWNS1Tiling（104）或 BWNTiling（102）且末维 S2≤16、单核多轮迭代时，输出 y（slot 0）出现严重数值失真、有限输入产生 NaN（位型 0x7fff）及同输入跨轮非确定性。正式轮 21/300 FAIL，聚焦 A/B 轮 6/22 FAIL。代表案例一（BWNS1Tiling）：x=(1,2,4,12,16)、attenMask=(2,12,16)、bias=(4,12,16)、scale=1.0、float32，40/96 行严重失真，最坏 idx=625（row39,col1）NPU=0.25944480 vs golden=0.64809752，MARE=258,942.69x。案例二（S1BiasTiling，无 mask）：x=(1,2,4,12,16)、attenMask=None、bias=(4,12,16)，40/96 行失真，idx=49 NPU=0.21009068 vs 0.53809887，MARE=239,379.86x。低精度 w12_bwn_ml_fp16_s2_16_mask 与 bf16 版本在 FINITE 输入下输出 NaN。报告未给出内核级根因。'
+  source: 2026-12-23 每日扫描（NPU 共享批次）。https://gitcode.com/cann/ops-nn/issues/13712 （open）
+  behavior: 在 Ascend 950PR 上调用 aclnnMaskedSoftmaxWithRelPosBias 时，若输入末维 S2≤16 且分派到 S1Bias/BWNS1/BWN 等路径，输出会多行明显偏离参考（实测可达数百倍 MARE），有限 fp16/bf16 输入还可直接输出 NaN，同一输入重复运行结果不一致；接口正常返回，无任何报错。
+  trigger_surface: Ascend950PR arch35；CANN 9.3.0；aclnnMaskedSoftmaxWithRelPosBias；末维 S2≤16；分派至 S1BiasTiling(103)/BWNS1Tiling(104)/BWNTiling(102)；单核多轮迭代；fp32/fp16/bf16。
+  discovery: 2026-12-23 每日扫描
+migration:
+  method: scan
+  scanned: '2026-12-24'

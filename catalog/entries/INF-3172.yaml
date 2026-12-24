@@ -1,0 +1,45 @@
+id: INF-3172
+legacy_ids: []
+slug: quantflashattn_d72_kv_tail_precision
+aliases: []
+title: QuantFlashAttn INT8 D72 KV 尾块精度异常
+kind: 故障
+status: pending_audit
+cause:
+  objects:
+  - subsystem: 算子/内核
+    stack: cann
+    component: QuantFlashAttn
+  behavior: 原生 D72 路径 MM1 按 16 列对齐装载 L0B、计算宽度 N 又按 32 对齐，跨 K 分组读取偏移错误，部分 KV 尾块注意力 Out 与 LSE 偏差。
+effect:
+  objects:
+  - 数值结果
+  - 输出分布
+  detail: Ascend A3、CANN 9.2.0，INT8 Prefill 原生 D72 在 SeqK 除 32 余 1–16 时 Out 最大绝对误差 7.62、LSE 10.37；补零到 D96 的等价输入正常。BNSD/BSND 与短/长 KV 均复现。
+  visibility: 静默错误
+mitigation:
+  detect: 待定
+  fix: 主线修复 PR !20453（merged），9.3.0 回合 !20459（merged）；正式发布未核实。https://gitcode.com/cann/ops-transformer/merge_requests/20453
+labels:
+  stage: N/A
+  confidence: documented
+  coverage: NEW
+  discovered: '2026-12-23'
+remarks: ''
+evidence:
+- url: https://gitcode.com/cann/ops-transformer/issues/10259
+  kind: gitcode_issue
+- url: https://gitcode.com/cann/ops-transformer/merge_requests/20453
+  kind: gitcode_pr
+- url: https://gitcode.com/cann/ops-transformer/merge_requests/20459
+  kind: gitcode_pr
+relations: []
+original:
+  mechanism: 'cann/ops-transformer issue #10259（closed，2026-12-23）：Ascend A3、CANN 9.2.0、Python 3.12.15，复现版本 ops-transformer 主线 70a0c3b7d5ea。QuantFlashAttn INT8 Prefill 原生 D72 路径在部分 KV 尾块上算错注意力输出与 softmax LSE，BNSD 与 BSND 均可复现，短 KV 和跨多 tile 长 KV 均受影响。复现：BNSD INT8 输入，Q=[7,4,63,72]，K/V=[7,4,2,72]，Q/K/V 取值 [-5,5]，Q/K 按 token 与 head 反量化、V 按 head 反量化，系数 [0.1,1.0]；quant_mode=12、mask_mode=0、win_left=0、win_right=1，softmax_scale=1/sqrt(72)、p_scale=120、return_softmax_lse=True。原始用例 Out 最大绝对误差 7.62005，LSE 最大绝对误差 10.36629，ATK 精度不通过。对 SeqK=1..32 与 513..544 共 256 组同输入对照，127 组与补零到 D96 的结果不一致，差异集中在 SeqK 除 32 余 1–16。原因：MM1 按 16 列对齐装载 L0B，原生 D72 路径又将计算宽度 N 对齐到 32，跨 K 分组读取偏移错误（SeqK=2 时装载宽度 16 列却按 32 列寻址）。主线修复见 PR #20453，9.3.0 回合 #20459。'
+  source: 2026-12-23 每日扫描（NPU 共享批次）。https://gitcode.com/cann/ops-transformer/issues/10259 （closed）；修复 https://gitcode.com/cann/ops-transformer/merge_requests/20453 、https://gitcode.com/cann/ops-transformer/merge_requests/20459
+  behavior: 在 Ascend A3 上使用 QuantFlashAttn INT8 Prefill 的 D=72 原生路径时，只要 KV 序列长度除以 32 的余数落在 1–16，注意力输出与 softmax LSE 就会偏离参考（Out 最大绝对误差达 7.62、LSE 达 10.37），补零到 D=96 的等价输入正常；接口返回成功，仅精度对比能发现。
+  trigger_surface: Ascend A3；CANN 9.2.0；aclnnQuantFlashAttn；INT8 Prefill；原生 head_dim=72；SeqK mod 32 ∈ [1,16]（如 SeqK=2、513–544）；quant_mode=12、mask_mode=0、softmax_scale=1/sqrt(72)、p_scale=120。
+  discovery: 2026-12-23 每日扫描
+migration:
+  method: scan
+  scanned: '2026-12-24'

@@ -1,0 +1,41 @@
+id: INF-3193
+legacy_ids: []
+slug: trtllm_llama4_minlatency_moe_negative_logit_score
+aliases: []
+title: LLaMA4 min-latency MoE 负 logit 路由分错
+kind: 故障
+status: pending_audit
+cause:
+  objects:
+  - subsystem: MoE路由
+    stack: tensorrt-llm
+    component: Llama4MoE top-1 sort
+  behavior: llama4_moe_tp8ep1_min_latency 为整数排序翻转负 BF16 logit 的尾数位，规约解码时未翻回，负 logit 被解成另一数值，sigmoid 路由分数算错。
+effect:
+  objects:
+  - 数值结果
+  - 输出分布
+  detail: TRT-LLM llama4 min-latency 内核：top logit -1.0 解成 -3.984（score 0.018/0.269），-8.0 解成 -0.498（0.378/0.0003）；索引对但 MoE 输出按错 score 缩放；符号执行发现，未上 GPU。
+  visibility: 静默错误
+mitigation:
+  detect: 待定
+  fix: 待定（issue open；建议解码时翻回并改用符号位；未合入/发布）
+labels:
+  stage: N/A
+  confidence: documented
+  coverage: NEW
+  discovered: '2026-12-23'
+remarks: ''
+evidence:
+- url: https://github.com/NVIDIA/TensorRT-LLM/issues/24571
+  kind: github_issue
+relations: []
+original:
+  mechanism: 'NVIDIA/TensorRT-LLM issue #24571（open，2026-12-23）：由 GPU kernel 验证器 Revolta 符号执行发现，尚未在 GPU 上实测。组件为 torch.ops.trtllm.llama4_moe_tp8ep1_min_latency 的 llama4_moe_fc13_swiglu_fp8_kernel（cpp/tensorrt_llm/kernels/llama4MinLatencyKernels/llama4MinLatencyMoEOp.cu）。kernel 用整数 max 选择 top-1 专家；为了按整数排序 BF16 位，先在 logit 为负时把其 magnitude 位翻转：best_result = ((int)(__bfloat16_as_short(best_logit) ^ (best_logit < __nv_bfloat16(0.f) ? 0x7fff : 0)) << 16) | best_exp。规约后直接把高 16 位 reinterpret 回 BF16（L121-122），没有撤销翻转。因此当 128 个 router logit 中最大值为负时专家索引仍正确，但 top_logit 被解成另一个数，sigmoid(top_logit) 计算的路由分数错误，并同时缩放 gate 与 linear 投影（L184）。实测表：真实 top logit -1.0（BF16 0xBF80）被解为 -3.984375（0xC07F），score 0.018 而期望 0.269；真实 -8.0 被解为 -0.498，score 0.378 而期望 0.0003。默认 MoE 路径用 torch.sigmoid(top-k logit)（routing.py:1141-1145），两条路径对这些 token 不一致。触发条件为 Llama 4 enable_min_latency、FP8、TP8/EP1 且 token 数≤8 时调用该算子，且某 token 的 128 个 logit 全为负。'
+  source: 2026-12-23 每日扫描（GitHub 七仓 7 日窗口）。https://github.com/NVIDIA/TensorRT-LLM/issues/24571 （open）
+  behavior: 在 Llama 4 上启用 min-latency FP8 TP8/EP1 路径、batch 不超过 8 token 时，只要某 token 的 128 个 router logit 全为负，选出的专家仍正确，但路由分数被按错误的 logit 计算（例如真实 -1.0 被当成 -3.98，score 从 0.269 变成 0.018；真实 -8.0 变成 0.378），该 token 的 MoE 输出被错误缩放且没有任何报错；服务端无法从日志看出异常。
+  trigger_surface: Llama 4；enable_min_latency；FP8；TP8/EP1；每批≤8 token；torch.ops.trtllm.llama4_moe_tp8ep1_min_latency；某 token 的全部 128 个 router logit 均为负。问题由符号执行验证器发现，尚未见 GPU 实测。
+  discovery: 2026-12-23 每日扫描
+migration:
+  method: scan
+  scanned: '2026-12-24'

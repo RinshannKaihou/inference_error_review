@@ -1,0 +1,41 @@
+id: INF-3177
+legacy_ids: []
+slug: a5_sparse_attention_sinks_empty_row_stats
+aliases: []
+title: A5 稀疏注意力 sinks 空行统计量初始化错
+kind: 故障
+status: pending_audit
+cause:
+  objects:
+  - subsystem: 算子/内核
+    stack: cann
+    component: A5 sparse attention sinks
+  behavior: A5 对无可见 KV 的 Q 行跳过计算并保留初始化统计量；带 sinks 时常量初值未按 sinks 绑定，连续多行 LSE/softmax 统计与预期不符且 attention 仍为 0。
+effect:
+  objects:
+  - 数值结果
+  - 输出分布
+  detail: Ascend 950DT、CANN 9.3.0，带 sinks 且部分 Q 行无可见 KV 时，空行统计量未初始化为 sinks（softmax_max=sinks、softmax_sum=1、LSE=sinks），LSE 与预期不符且 attention 为 0；无 sinks 正常。
+  visibility: 静默错误
+mitigation:
+  detect: 待定
+  fix: 修复 PR !20442（open）：初始化输出前绑定 sinks，按查询头分组广播到 BSND/TND 统计输出；450 组真机初始化与 468 组内核用例通过；合入/发布未核实。https://gitcode.com/cann/ops-transformer/merge_requests/20442
+labels:
+  stage: N/A
+  confidence: documented
+  coverage: NEW
+  discovered: '2026-12-23'
+remarks: ''
+evidence:
+- url: https://gitcode.com/cann/ops-transformer/merge_requests/20442
+  kind: gitcode_pr
+relations: []
+original:
+  mechanism: cann/ops-transformer PR !20442（open，2026-12-23）：A5 稀疏注意力（SFA、QSFA V2、SMLA、MQSMLA、QSMLA）在部分有效 Q 行没有可见 KV 时会跳过计算，这些行保留初始化阶段写入的统计量。带 sinks 时，原先的常量初值导致连续多行的统计量与预期不符，attention 仍为 0。PR 在初始化输出前绑定 sinks，按完整查询头分组划分各核负责的行，通过 DMA 循环搬运把每个头的 sink 广播到 BSND 与 TND 的统计输出；SFA 与 QSFA V2 将 softmax_max 初始化为 sinks、softmax_sum 初始化为 1.0，SMLA/MQSMLA/QSMLA 将 softmax_lse 初始化为 sinks，沿用 needInit 与统计输出开关；无 sinks 时保留原初值。实现放在 attention/common/op_kernel/init_output.h 的 InitOutputFromSinks，支持 Lock/Unlock、SetFlag/WaitFlag，初值向量超过 UB 容量时分块搬运并在末行按剩余元素写。验证：Ascend 950DT、CANN 9.3.0 真机通过 450 组初始化用例（含无 sinks、带 sinks、关统计输出、非对齐头数与分核尾行）；五个算子通过 468 组带 sinks 内核计算用例，238,239 个空行点 LSE 最大绝对误差 0、attention 全 0，111,961 个可见点 LSE 最大绝对误差 3.36e-7。
+  source: 2026-12-23 每日扫描（NPU 共享批次）。https://gitcode.com/cann/ops-transformer/merge_requests/20442 （open）
+  behavior: 在 Ascend 950DT 上使用带 sinks 的 A5 稀疏注意力（SFA/QSFA/SMLA/MQSMLA/QSMLA）且某些查询行没有任何可见 KV 时，这些空行的 LSE/softmax 统计量不会按 sink 值初始化，输出 attention 仍为 0 且 LSE 与预期不符；接口正常返回，下游层拿到的统计量偏错。
+  trigger_surface: Ascend 950DT；CANN 9.3.0；A5 稀疏注意力 SFA/QSFA V2/SMLA/MQSMLA/QSMLA；启用 sinks 与统计输出；存在无可见 KV 的空 Q 行（BSND 或 TND、padding 与非对齐头数）。
+  discovery: 2026-12-23 每日扫描
+migration:
+  method: scan
+  scanned: '2026-12-24'

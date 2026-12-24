@@ -1,0 +1,41 @@
+id: INF-3186
+legacy_ids: []
+slug: mindspore_msadapter_ascend950_bf16_as_fp16
+aliases: []
+title: Ascend950 MSAdapter BF16 存取退化 FP16
+kind: 故障
+status: pending_audit
+cause:
+  objects:
+  - subsystem: 权重/检查点
+    stack: mindspore
+    component: MSAdapter configs
+  behavior: MSAdapter 的 support_bf16() 只认 ascend910b/910_93，对 ascend950 返回 False，使 BF16 张量在 torch.save/load 往返时被转成 FP16。
+effect:
+  objects:
+  - 数值结果
+  - 模型权重
+  detail: Ascend 950（soc_version=ascend950）、MindSpore next_gen/MSAdapter，BF16 张量经 torch.save/load 往返变 FP16；support_bf16() 返回 False，推理/训练检查点 dtype 静默降级，无报错。
+  visibility: 静默错误
+mitigation:
+  detect: 待定
+  fix: 待定（issue closed；修复 PR/发布未核实，关闭不等于修复）
+labels:
+  stage: N/A
+  confidence: documented
+  coverage: NEW
+  discovered: '2026-12-23'
+remarks: ''
+evidence:
+- url: https://atomgit.com/mindspore/mindspore/issues/30012
+  kind: gitcode_issue
+relations: []
+original:
+  mechanism: 'mindspore/mindspore issue #30012（closed，2026-12-23）：MindSpore next_gen 中 MSAdapter 的 support_bf16() 只把 ascend910b 和 ascend910_93 视作支持 BF16 的 SoC（mindspore/python/mindspore/msadapter/configs.py:36-39）。在 Ascend 950（soc_version() 返回 ascend950）上 support_bf16() 返回 False。该判断影响 MSAdapter 保存/读取 BF16 张量的路径：_rebuild_tensor_v2 与 safe_load_file 会把 BF16 转成 FP16，因此训练或推理检查点经 msadapter 的 torch.save/torch.load 往返后 BF16 张量 dtype 变成 FP16。最小复现：安装含 MSAdapter 的 next_gen 后执行 from mindspore import msadapter; msadapter.enable_torch_proxy(); x=torch.ones(2,3,dtype=torch.bfloat16); torch.save({''x'':x}, path); y=torch.load(path, weights_only=False)[''x'']; print(y.dtype) 输出 mindspore.float16。环境为硬件 Ascend 950、MindSpore next_gen fec0e992cd804fbae06a52506ea3e7ae20a4e810、Python 3.12、CANN 9.2.2。报告建议把 ascend950 及之后代数（如 ascend960）视为支持 BF16。'
+  source: 2026-12-23 每日扫描（NPU 共享批次）。https://atomgit.com/mindspore/mindspore/issues/30012 （closed）
+  behavior: 在 Ascend 950 上使用 MindSpore next_gen 的 MSAdapter 时，support_bf16() 返回 False；把 BF16 张量或检查点经 torch.save 保存后再用 torch.load 读回，dtype 会静默变成 FP16，模型权重和后续推理数值被降精度，接口不报错。
+  trigger_surface: Ascend 950（soc_version=ascend950）；MindSpore next_gen / MSAdapter；support_bf16() 判断；torch.save/torch.load 往返 BF16 张量；CANN 9.2.2。
+  discovery: 2026-12-23 每日扫描
+migration:
+  method: scan
+  scanned: '2026-12-24'

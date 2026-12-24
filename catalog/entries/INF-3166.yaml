@@ -1,0 +1,43 @@
+id: INF-3166
+legacy_ids: []
+slug: ascend950_normal_broadcast_reuses_noise
+aliases: []
+title: 950 Normal 广播复用同一噪声样本
+kind: 故障
+status: pending_audit
+cause:
+  objects:
+  - subsystem: 算子/内核
+    stack: cann
+    component: aclnnNormalTensorTensor
+  behavior: Ascend 950 上 torch.normal 广播路径按 mean.shape 而非广播后输出 shape 生成正态噪声，广播维样本逐位相同；normal_ FP64 另受 23-bit 随机源截断。
+effect:
+  objects:
+  - 数值结果
+  - 输出分布
+  detail: Ascend 950PR，mean 或 std 任一维广播时被广播维样本完全逐位相同（mean=(1000,1),std=(1,4) 四列相等）；100 万对样本联合概率相对误差 100%–300%。FP64 normal_ 尾部被截断到 23-bit。
+  visibility: 静默错误
+mitigation:
+  detect: 待定
+  fix: 待定（issue open，未见修复 PR）
+labels:
+  stage: N/A
+  confidence: documented
+  coverage: NEW
+  discovered: '2026-12-23'
+remarks: ''
+evidence:
+- url: https://gitcode.com/cann/ops-math/issues/6516
+  kind: gitcode_issue
+relations:
+- kind: cross
+  target: TRN-0943
+original:
+  mechanism: 'cann/ops-math issue #6516（open，2026-12-23）：Ascend 950PR（Ascend950PR_9579）、CANN 9.3.0、torch 2.14.0+cpu / torch_npu 2.14.0。测试 torch.normal（aclnnNormalTensorTensor）与 Tensor.normal_（aclnnInplaceNormal）发现两项随机数精度缺陷。缺陷 1：torch.normal(mean, std) 只要 mean 在任一维发生广播（mean.shape != broadcast_shape(mean,std)），FP16/BF16/FP32/FP64 及 out= 重载下输出沿被广播维的样本完全逐位相同，例如 mean=(1000,1), std=(1,4) 时 4 列完全相等（4000 元素仅 1000 个唯一值），mean=(1,4), std=(1000,1) 时 1000 行相等；100 万对样本 P(c0<0 且 c1<0) 目标 0.25 实测 0.499102（相对误差 99.64%，上界 100.51%）与 0/1（100%–300%）。根因是内核按 mean.shape 而非广播后输出 shape 生成噪声，再广播计算 noise*std+mean；mean=(1000,4)、std=(1000,1) 对照及标量重载正常。缺陷 2：normal_ FP64 在 1e9 样本下最大绝对值仅 5.658066，|Y|>5.76811 命中 0 次（期望 8.02 次），接近 23-bit Box–Muller 上界 sqrt(46 ln 2)≈5.647；FP16/BF16/FP32 在 5e8 样本中均超过 6.0。'
+  source: 2026-12-23 每日扫描（NPU 共享批次）。https://gitcode.com/cann/ops-math/issues/6516 （open）
+  behavior: 在 Ascend 950 上调用 torch.normal(mean, std) 且 mean 或 std 需要广播时，被广播维度上的随机样本会完全重复而不是独立采样：例如 mean=(1000,1)、std=(1,4) 时四列输出逐位相同，相同 seed 下重复率 100%；用联合概率检验时偏差可达 100%–300%，接口不报错。使用 FP64 的 Tensor.normal_ 时，大尾部样本被 23-bit 随机源截断，最大值停在约 5.65。
+  trigger_surface: Ascend 950PR；CANN 9.3.0；torch_npu 2.14.0；torch.normal(Tensor, Tensor) 且 mean.shape 与广播后 shape 不同（含 out= 重载）；或 Tensor.normal_ 的 FP64 路径。
+  discovery: 2026-12-23 每日扫描
+migration:
+  method: scan
+  scanned: '2026-12-24'

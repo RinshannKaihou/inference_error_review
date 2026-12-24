@@ -1,0 +1,41 @@
+id: INF-3171
+legacy_ids: []
+slug: layernormquant_tiling_drops_checks_unwritten
+aliases: []
+title: LayerNormQuant tiling 丢校验致输出未写
+kind: 故障
+status: pending_audit
+cause:
+  objects:
+  - subsystem: 算子/内核
+    stack: cann
+    component: LayerNormQuant
+  behavior: 列数校验失败被 DoTiling/startTiling 丢弃仍返回成功，超限 shape 输出未写；核数计算 uint32 回绕成 SetBlockDim(0)；GE InferShape 缺 gamma 校验且误拒动态 shape。
+effect:
+  objects:
+  - 数值结果
+  - 输出内容
+  detail: Ascend950PR，fp32 x=[1,200000000] 返回成功但 2 亿输出保持原值；GE x=[1,128],gamma=[64] 时 kernel 越界读 gamma/beta，64–127 列错；fp16 x=[4228890878,1] 核数回绕为 0 执行报 361001。
+  visibility: 静默错误
+mitigation:
+  detect: 待定
+  fix: 待定（issue open，未见修复 PR）
+labels:
+  stage: N/A
+  confidence: documented
+  coverage: NEW
+  discovered: '2026-12-23'
+remarks: ''
+evidence:
+- url: https://gitcode.com/cann/ops-nn/issues/13711
+  kind: gitcode_issue
+relations: []
+original:
+  mechanism: 'cann/ops-nn issue #13711（open，2026-12-23）：Ascend 950PR 真机（CANN 9.1.0；GEIR 用 CANN 9.3.0 运行时）。LayerNormQuant host 侧两类缺陷，aclnn 与 GE 图路径均可触发。1）列数校验失败后被丢弃：colsAligned 超过上限（fp32 约 1.72 亿列、fp16 约 2.26 亿列）时校验函数返回失败，但 DoTiling 与 A2/A3 路径的 startTiling 丢弃返回值，仍以 sliceNum/sliceSize 为 0 的 tiling 返回成功，kernel 循环不执行、输出不被写入；实测 fp32 x=[1,200000000] acinn 返回成功，2 亿个输出元素全部保持原值。2）核数计算在 uint32 回绕：行数接近 uint32 上限时 CeilDiv 分子回绕，numCore 算成 0、SetBlockDim(0)，tiling 仍返回成功；实测 fp16 x=[4228890878,1] 执行阶段报 361001。3）InferShape 把未知维 -1 当确定值比较，动态 shape 合法输入（x=[-1,1024]、gamma=[-1]、beta=[1024]、scale=[-1] 等）被构图拒绝 EZ0010/EZ0009。4）GE 图路径缺少 gamma 形状校验：aclnn 首段已校验 gamma 末维与 x 末维一致，InferShape 与 tiling 均不校验；实测 x=[1,128]、gamma=[64] 时 kernel 越界读取 gamma/beta，输出第 64–127 列为错误值。'
+  source: 2026-12-23 每日扫描（NPU 共享批次）。https://gitcode.com/cann/ops-nn/issues/13711 （open）
+  behavior: 在 Ascend 950 上调用 LayerNormQuant 时，超大列数（fp32 约 1.7 亿列、fp16 约 2.3 亿列）会让列数校验失败被吞掉，接口仍返回成功但输出元素一个都没写；GE 图路径传入形状不匹配的 gamma 时不会报错，kernel 越界读取 gamma/beta 并把后半列算错；动态 shape 的合法输入还可能在建图阶段被拒绝。
+  trigger_surface: Ascend 950PR/950DT；CANN 9.1.0/9.3.0；LayerNormQuant aclnn 与 GE 图路径；fp32 列数 >1.72 亿或 fp16 >2.26 亿；行数接近 uint32 上限；GE 图下 gamma 末维与 x 不一致；动态 shape（-1）。
+  discovery: 2026-12-23 每日扫描
+migration:
+  method: scan
+  scanned: '2026-12-24'

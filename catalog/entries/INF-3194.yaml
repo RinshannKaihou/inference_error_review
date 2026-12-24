@@ -1,0 +1,41 @@
+id: INF-3194
+legacy_ids: []
+slug: flashinfer_group_gemm_fp8_group_start_scale_error
+aliases: []
+title: FP8 group GEMM 组跨 128 行块用错 scale
+kind: 故障
+status: pending_audit
+cause:
+  objects:
+  - subsystem: 量化
+    stack: flashinfer
+    component: group_gemm_fp8
+  behavior: FP8 group GEMM 在 scale_granularity_mnk=(128,128,128) 且组边界非 128 倍数（如 64）时 scale 索引从组内重算，128–191 行沿用前一 scale，输出错。
+effect:
+  objects:
+  - 数值结果
+  - 输出分布
+  detail: B200、CUDA 12.8、flashinfer 0.7.8：m_indptr [0,64,192] 与 [0,64,256] 时第 128–191 行（64 行）错误，[0,128,192]/[0,128,256] 正常；期望 256 实测 128，无报错。
+  visibility: 静默错误
+mitigation:
+  detect: 待定
+  fix: 待定（issue open，未见修复 PR）
+labels:
+  stage: N/A
+  confidence: documented
+  coverage: NEW
+  discovered: '2026-12-23'
+remarks: ''
+evidence:
+- url: https://github.com/flashinfer-ai/flashinfer/issues/11241
+  kind: github_issue
+relations: []
+original:
+  mechanism: 'flashinfer-ai/flashinfer issue #11241（open，2026-12-23）：环境 NVIDIA B200、driver 595.112.13、CUDA 12.8、flashinfer-python 0.7.8、PyTorch 2.8.0+cu128。调用 group_gemm_fp8_nt_groupwise，scale_granularity_mnk=(128,128,128)、scale_major_mode=''K''，a_scale 每个 128 输入行一个 scale（rows 0..127 为 1，rows 128..255 为 2），N=K=128，未缩放点积 128，期望 rows 0..127 输出 128、之后 256。m_indptr 从 [0,128,192] 改为 [0,64,192]（组边界 64，满足文档 multiple-of-four 约束）后，rows 128..191 这 64 行输出错误；[0,64,256] 同样在 rows 128..191 错，而 [0,128,192]、[0,128,256] 正确。报告指出首 scale 索引用 m_offset/128，而组内又从行 64 开始计块，使第一个 scale 一直沿用到 row 191；若该模式要求 group start 为 128 倍数，应文档化并校验。'
+  source: 2026-12-23 每日扫描（GitHub 七仓 7 日窗口）。https://github.com/flashinfer-ai/flashinfer/issues/11241 （open）
+  behavior: 在 B200 上调用 flashinfer 的 group_gemm_fp8_nt_groupwise 且每 128 行一个 scale 时，如果某个 group 的起始行不在 128 的倍数（例如 64），第一组之后的 64 行（rows 128–191）会使用前一组的 scale，输出应为 256 却得到 128；接口不报错，常规按 128 对齐的分组看不出问题。
+  trigger_surface: NVIDIA B200；CUDA 12.8；flashinfer 0.7.8；group_gemm_fp8_nt_groupwise；scale_granularity_mnk=(128,128,128)；scale_major_mode='K'；m_indptr 中含非 128 倍数 group start（如 64）。
+  discovery: 2026-12-23 每日扫描
+migration:
+  method: scan
+  scanned: '2026-12-24'

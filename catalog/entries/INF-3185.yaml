@@ -1,0 +1,41 @@
+id: INF-3185
+legacy_ids: []
+slug: triton_ascend_simt_only_ignores_propagate_nan_none
+aliases: []
+title: triton-ascend maximum 忽略 PropagateNan
+kind: 故障
+status: pending_audit
+cause:
+  objects:
+  - subsystem: 编译器
+    stack: triton-ascend
+    component: simt_only maximum/minimum
+  behavior: Ascend 950PR 的 simt_only 模式编译 tl.maximum/minimum 时忽略 PropagateNan.NONE，含 NaN 按 ALL 返回 NaN 而非另一操作数。
+effect:
+  objects:
+  - 数值结果
+  - 输出分布
+  detail: Ascend 950PR、CANN 环境，simt_only 下 tl.maximum/minimum、clamp、max/min 归约在 fp32/fp16/bf16 对 NaN 与非 NaN 返回 NaN（应为非 NaN）；simd 正常，无报错。
+  visibility: 静默错误
+mitigation:
+  detect: 待定
+  fix: 待定（issue open，未见修复 PR）
+labels:
+  stage: N/A
+  confidence: documented
+  coverage: NEW
+  discovered: '2026-12-23'
+remarks: ''
+evidence:
+- url: https://github.com/triton-lang/triton-ascend/issues/4035
+  kind: github_issue
+relations: []
+original:
+  mechanism: 'triton-lang/triton-ascend issue #4035（open，2026-12-24）：在 Ascend 950PR 上，tl.maximum 与 tl.minimum 使用 propagate_nan=tl.PropagateNan.NONE 时，如果以 compile_mode=''simt_only'' 编译，会忽略非传播设置；当一个操作数为 NaN、另一个为有限值或 ±inf 时，simt_only 返回 NaN，而不是非 NaN 的那个操作数，行为等同 PropagateNan.ALL。同一差异还复现在 tl.clamp(..., propagate_nan=tl.PropagateNan.NONE) 以及 tl.max/tl.min 归约，覆盖 fp32/fp16/bf16；simd 模式结果正确。最小复现用含 NaN、±inf、-0.0 的 8 元素向量分别在 simd 与 simt_only 下执行 maximum/minimum 对比。'
+  source: 2026-12-23 每日扫描（NPU 共享批次）。https://github.com/triton-lang/triton-ascend/issues/4035 （open）
+  behavior: 在 Ascend 950PR 上用 compile_mode='simt_only' 运行带 propagate_nan=tl.PropagateNan.NONE 的 tl.maximum、tl.minimum、tl.clamp 或 max/min 归约时，只要输入同时含 NaN 和正常数，输出就会变成 NaN，而请求的非传播语义应返回正常操作数；fp32/fp16/bf16 都出现，simd 模式正常，接口无报错。
+  trigger_surface: Ascend 950PR；triton-ascend；compile_mode='simt_only'；tl.maximum/tl.minimum/tl.clamp/tl.max/tl.min；propagate_nan=tl.PropagateNan.NONE；输入含 NaN 与非 NaN（有限或 ±inf）；fp32/fp16/bf16。
+  discovery: 2026-12-23 每日扫描
+migration:
+  method: scan
+  scanned: '2026-12-24'

@@ -1,0 +1,41 @@
+id: INF-3198
+legacy_ids: []
+slug: ttmetal_wormhole_row_broadcast_16bit_to_32bit_wrong_rows
+aliases: []
+title: Wormhole ROW broadcast 16-bit 写错行
+kind: 故障
+status: pending_audit
+cause:
+  objects:
+  - subsystem: 算子/内核
+    stack: tt-metal
+    component: LLK unary row bcast
+  behavior: Wormhole 上 unary ROW broadcast 到 32-bit Dst 时，MOVB2D 用 SrcA 格式定宽度；16-bit float 路径未设 TF32 覆盖，按 16-bit 寻址写出错行。
+effect:
+  objects:
+  - 数值结果
+  - 隐状态
+  detail: Wormhole n300、bfloat16/bfloat8_b/bfloat4_b 行广播到 fp32 Dst：binary_ng 等 48 用例失败（修复后 0），LLK bcast 339 中 33 变体失败；fp16 5-bit exponent 不受影响，无报错。
+  visibility: 静默错误
+mitigation:
+  detect: 待定
+  fix: '修复 PR #71441（open）：8-bit exponent float 在 ROW move 前后设/恢复 SrcA=TF32 并排空 MATH；合入/发布未核实。https://github.com/tenstorrent/tt-metal/pull/71441'
+labels:
+  stage: N/A
+  confidence: documented
+  coverage: NEW
+  discovered: '2026-12-23'
+remarks: ''
+evidence:
+- url: https://github.com/tenstorrent/tt-metal/pull/71441
+  kind: github_pr
+relations: []
+original:
+  mechanism: 'tenstorrent/tt-metal PR #71441（open，2026-12-24，修复 #68023 与 tt-llk#1680 的 Wormhole 侧）：在 Wormhole 上，unary ROW broadcast（unary_bcast<BroadcastType::ROW>）写入 32-bit Dst 时，对 bfloat16、bfloat8_b、bfloat4_b 操作数产生错误值；此前 #67039 只在 binary_ng 对这类输入回退到软件 broadcast，LLK 根因未定位。根因：ROW broadcast 用 MOVB2D 搬运，MOVB2D 从 SrcA 格式取 Dst 数据宽度，只有 TF32 寻址 32-bit 数据；32-bit operand 路径和 UInt16 路径都会在 move 前后把 SrcA 设为 TF32，16-bit float 路径没有设置，因此按 16-bit 寻址写出错误行。SCALAR 和 COL 用 ELWADD 配 32-bit Dst，所以只有 ROW 受影响。修复对 8-bit exponent 的 float 在 _llk_math_eltwise_unary_datacopy_ 中围绕 ROW move 设 SrcA=TF32 并在之后恢复，切换前 drain MATH。验证：Wormhole n300 上只移除 fallback 时 test_binary_ng_bcast_fp32_dest_acc.py 有 48 个失败，加修复后 0（95 passed, 48 skipped）；test_bcast.py 339 个变体中 33 个不加修复失败、加后全过；binary_ng broadcast/test_binary_bcast/ternary/where 6867 passed, 48 skipped, 5 xfailed。fp16（5-bit exponent）不在覆盖范围。'
+  source: 2026-12-23 每日扫描（GitHub 七仓 7 日窗口）。https://github.com/tenstorrent/tt-metal/pull/71441 （open）
+  behavior: 在 Wormhole 上用 bfloat16、bfloat8_b 或 bfloat4_b 张量做行广播（ROW broadcast）并累加到 fp32 目标时，受影响的算子会把结果写到错误的行/位置，数值静默错误；SCALAR、COL 广播和 16-bit Dst 正常，fp16 输入也不受影响。测试中 binary_ng 相关用例 48 个失败，修复后通过，接口本身不报错。
+  trigger_surface: Wormhole（n300 等）；tt-metal LLK unary ROW broadcast；bfloat16 / bfloat8_b / bfloat4_b 输入写 32-bit Dst；binary_ng 及相关 unary/binary broadcast 路径；fp16 与 COL/SCALAR 不受影响。
+  discovery: 2026-12-23 每日扫描
+migration:
+  method: scan
+  scanned: '2026-12-24'

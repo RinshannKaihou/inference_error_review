@@ -1,0 +1,41 @@
+id: INF-3189
+legacy_ids: []
+slug: vllm_ascend_softplus_negative_tail_underflow
+aliases: []
+title: softplus 负尾部下溢归零致数值误差
+kind: 故障
+status: pending_audit
+cause:
+  objects:
+  - subsystem: 算子/内核
+    stack: vllm-ascend
+    component: softplus Triton callers
+  behavior: Ascend Triton 算子用 tl.log(1+exp(bx)) 计算 softplus，FP32 在 bx≤-16.6355 时 1+exp 舍入为 1，softplus 塌成 0，经缩放/归一化放大成静默误差。
+effect:
+  objects:
+  - 数值结果
+  - 输出分布
+  detail: vllm-ascend Triton 的 kda_gate、gdn_recoverssm_verify、deepseek_expert_pool、recoverssm _kda_gate：bx≤-16.6355 时 log(1+exp) 归零，紧邻区间最高 2× 过冲；下游缩放/归一化后静默错值。
+  visibility: 静默错误
+mitigation:
+  detect: 待定
+  fix: '修复 PR #27900（open）：用 exp(-|bx|) 与 log1p 形式重写 4 个未覆盖 softplus 调用方；合入/发布未核实。https://github.com/vllm-project/vllm-ascend/pull/27900'
+labels:
+  stage: N/A
+  confidence: documented
+  coverage: NEW
+  discovered: '2026-12-23'
+remarks: ''
+evidence:
+- url: https://github.com/vllm-project/vllm-ascend/pull/27900
+  kind: github_pr
+relations: []
+original:
+  mechanism: 'vllm-project/vllm-ascend PR #27900（open，2026-12-23，Refs #27461）：Ascend Triton 算子中若以 tl.log(1.0 + tl.exp(bx)) 计算 softplus(x,beta)=(1/beta)*log(1+exp(beta*x))，FP32 会在 bx<=-16.6355 时把 1.0+exp(bx) 舍入为 1.0，使 log(1+exp(bx)) 塌成 0.0；在临界点上方还会过冲至多 2 倍。下游乘 exp(A_log) 或归一化小路由权重时，该偏差被放大成大的静默数值错误。PR 按 #27461 的实现计划，保留 fused_gdn_gating.py 给开放 PR #23749，重写四个未覆盖的 Ascend Triton softplus 调用方：vllm_ascend/ops/triton/kda/kda.py（kda_gate_fwd_kernel）、gdn/gdn_recoverssm_verify.py（_gdn_recoverssm_verify_kernel）、deepseek_expert_pool.py（_build_pool）、kda/recoverssm.py（_kda_gate），使用 exp(-|bx|) 与 log1p 形式避免 1+exp 舍入。'
+  source: 2026-12-23 每日扫描（NPU 共享批次）。https://github.com/vllm-project/vllm-ascend/pull/27900 （open）
+  behavior: 在 Ascend 上运行 vllm-ascend 的 KDA/RecoverSSM/DeepSeek expert pool 等 Triton 算子时，负的预激活（bx≤-16.6355）会使 softplus 的 log(1+exp(bx)) 被下溢成 0，临界区间还会过冲最多 2 倍；经 exp(A_log) 缩放或小路由权重归一化后，输出和生成质量静默偏离，接口无报错。
+  trigger_surface: Ascend NPU；vllm-ascend Triton 算子 kda_gate_fwd_kernel、_gdn_recoverssm_verify_kernel、_build_pool、_kda_gate；FP32 计算 softplus；bx≤-16.6355（临界区间 -16.6355 附近）；下游带 exp(A_log) 缩放或小权重归一化。
+  discovery: 2026-12-23 每日扫描
+migration:
+  method: scan
+  scanned: '2026-12-24'

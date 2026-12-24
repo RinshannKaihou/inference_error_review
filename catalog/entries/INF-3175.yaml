@@ -1,0 +1,41 @@
+id: INF-3175
+legacy_ids: []
+slug: moe_rerouting_ub_factor_bytes_as_elements
+aliases: []
+title: moe_re_routing UB 字节容量当元素数越界
+kind: 故障
+status: pending_audit
+cause:
+  objects:
+  - subsystem: MoE路由
+    stack: cann
+    component: MoeReRoutingRRegbase
+  behavior: A5 R 路径 UbOverLoad 把 tiling 下发的 ubFactor 字节容量当作元素个数分块，CopyInToken/Scale 实际搬运字节数为块容量 2–4 倍，越界写相邻 UB。
+effect:
+  objects:
+  - 数值结果
+  - 隐状态
+  detail: Ascend A5 arch35，FP16/BF16 token 无 scale 时 H≥62977（int32 idx）/62465（int64 idx），带 FLOAT scale 时 S≥31489/31233；单次搬运最多 2–4 倍块容量，输出错误或 VEC_ERROR，接口无报错。
+  visibility: 静默错误
+mitigation:
+  detect: 待定
+  fix: 修复 PR !20533（open）：按当前 dtype 把 ubFactor 字节容量换算为最大元素个数后再分块；合入/发布未核实。https://gitcode.com/cann/ops-transformer/merge_requests/20533
+labels:
+  stage: N/A
+  confidence: documented
+  coverage: NEW
+  discovered: '2026-12-23'
+remarks: ''
+evidence:
+- url: https://gitcode.com/cann/ops-transformer/merge_requests/20533
+  kind: gitcode_pr
+relations: []
+original:
+  mechanism: cann/ops-transformer PR !20533（open，2026-12-23）：A5（arch35）R 路径的 MoeReRoutingRRegbase::UbOverLoad 在单行数据（token 加 scale）超过一个 queBind_ 块时按块搬运，但分块上限直接使用 tiling 下发的 ubFactor。ubFactor 是 queBind_ 单块的字节容量（tiling 的 SplitUb() 按可用 UB 字节数计算，kernel InitBuffer 也按它分配），而 tokenSize_、scaleSize_ 是元素个数。原实现写作 CeilDiv(tokenSize_, ubFactor)、subTokSize = ubFactor，把字节数当成元素个数；CopyInToken(blockLen)、CopyInScale(blockLen) 实际搬运字节数为 blockLen×sizeof(元素)。对 2 字节 token（FP16/BF16）或 4 字节 scale（FLOAT），单次搬运最多达块容量的 2 倍或 4 倍，越界写入相邻 UB 缓冲区，表现为输出错误或 VEC_ERROR。按实测 ubFactor（int32 idx 125952 字节、int64 idx 124928 字节）计算触发条件：无 scale、FP16/BF16 token 时 H≥62977（int32 idx）或 62465（int64 idx）；带 FLOAT scale 时与 token dtype 无关，S≥31489（int32）或 31233（int64）；FP8/HIF8 token 路径固定 int8 实例化不受影响。PR 在 UbOverLoad 中先把 ubFactor 字节容量换算为当前 dtype 下最大元素个数。
+  source: 2026-12-23 每日扫描（NPU 共享批次）。https://gitcode.com/cann/ops-transformer/merge_requests/20533 （open）
+  behavior: 在 Ascend A5（arch35）上使用 moe_re_routing 且隐藏维或 scale 维超过约 3 万到 6 万元素时，内核会把按字节计的 UB 块容量当成元素个数来分块，实际单次搬运量变成块容量的 2–4 倍并越界写相邻 UB，导致路由输出错误或触发 VEC_ERROR；接口不报错。
+  trigger_surface: Ascend A5 arch35；CANN 9.3.0；moe_re_routing R 路径；FP16/BF16 token 无 scale 且 H≥62977（int32 idx）/62465（int64 idx）；带 FLOAT scale 且 S≥31489（int32 idx）/31233（int64 idx）；tiling key 210000/210100。
+  discovery: 2026-12-23 每日扫描
+migration:
+  method: scan
+  scanned: '2026-12-24'

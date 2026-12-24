@@ -1,0 +1,40 @@
+id: INF-3181
+legacy_ids: []
+slug: opsnn_uniqueconsecutive_aicpu_dtype_switch_oob
+aliases: []
+title: UniqueConsecutive AICPU 切换 dtype 错写越界
+kind: 故障
+status: pending_audit
+cause:
+  objects:
+  - subsystem: 算子/内核
+    stack: cann
+    component: aclnnUniqueConsecutive
+  behavior: AICPU 回退路径未下发 out_idx，countsOut 在 INT64/INT32 之间切换时仍按另一宽度写入，导致 counts 错值并越界写 16 字节。
+effect:
+  objects:
+  - 数值结果
+  detail: Ascend 950DT、CANN 9.3.0-beta.2，同一进程先 INT64 再 INT32 调 countsOut，返回成功但 counts 读回 [3,0,3,0] 且越界写 16B；反序切 INT64 读出 1.28e10；AICore 对照正常。
+  visibility: 静默错误
+mitigation:
+  detect: 待定
+  fix: 待定（issue open，未见修复 PR）
+labels:
+  stage: N/A
+  confidence: documented
+  coverage: NEW
+  discovered: '2026-12-23'
+remarks: ''
+evidence:
+- url: https://gitcode.com/cann/ops-nn/issues/13706
+  kind: gitcode_issue
+relations: []
+original:
+  mechanism: 'cann/ops-nn issue #13706（open，2026-12-24）：Ascend 950DT（Ascend950DT_9582）、CANN 9.3.0-beta.2，调用 aclnnUniqueConsecutive，bool self[4x3]、dim=1000、returnCounts=true、returnInverse=false。先以 countsOut=INT64 调用 AICPU 回退路径得到 [3,3,3,3]，再在同一进程把 countsOut 切为 INT32 调用，两段接口与同步均返回 0，但 counts 缓冲区按 INT64 宽度写入 32 字节，按 int32 读回 [3,0,3,0]（字节 03000000 00000000 03000000 00000000），且 countsOut 视图只声明 16 字节，偏移 16..31 的 16 字节金丝雀被改写。反序先 INT32 再 INT64 时，INT64 缓冲区只按 INT32 宽度写入，读出 [12884901891,12884901891]。单次 INT32 调用及 AICore 正对照正常。报告归因于 AICPU 回退路径未下发 out_idx。'
+  source: 2026-12-23 每日扫描（NPU 共享批次）。https://gitcode.com/cann/ops-nn/issues/13706 （open）
+  behavior: 在 Ascend 950DT 上调用 aclnnUniqueConsecutive 且 returnCounts=true 时，如果同一进程内切换 countsOut 的 dtype 后再次调用，接口全部返回成功，但 counts 会静默错成 [3,0,3,0] 或按 INT64 读出的 12884901891，并且向 counts 视图外越界写 16 字节；单次调用和 AICore 对照看不出问题。
+  trigger_surface: Ascend 950DT；CANN 9.3.0-beta.2；aclnnUniqueConsecutive AICPU 回退路径；returnCounts=true；同一进程内 countsOut 在 INT64 与 INT32 之间切换；bool self[4x3]、dim=1000。
+  discovery: 2026-12-23 每日扫描
+migration:
+  method: scan
+  scanned: '2026-12-24'

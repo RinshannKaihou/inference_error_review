@@ -1,0 +1,43 @@
+id: INF-3167
+legacy_ids: []
+slug: ascend950_uniform_endpoint_wrap
+aliases: []
+title: 950 uniform 端点回绕致概率偏移
+kind: 故障
+status: pending_audit
+cause:
+  objects:
+  - subsystem: 算子/内核
+    stack: cann
+    component: aclnnInplaceUniform
+  behavior: FP16/BF16 uniform 将舍入后触及禁用上端点 to 的样本直接回绕为下端点 from，端点概率与 CDF 严重偏移；FP64 随机源有效尾数仅 23-bit。
+effect:
+  objects:
+  - 数值结果
+  - 输出分布
+  detail: Ascend 950PR [0,1) BF16 顶值概率误差 33.25%、FP16 32.19%，丢失质量堆到 0；[-5,5) BF16 P(Y=-5)=0.003115（目标 0.001563）；[100,101) 两码字各 50%/50%（目标 25/75）；FP64 尾数仅 23-bit。
+  visibility: 静默错误
+mitigation:
+  detect: 待定
+  fix: 待定（issue open，未见修复 PR）
+labels:
+  stage: N/A
+  confidence: documented
+  coverage: NEW
+  discovered: '2026-12-23'
+remarks: ''
+evidence:
+- url: https://gitcode.com/cann/ops-math/issues/6517
+  kind: gitcode_issue
+relations:
+- kind: cross
+  target: TRN-1155
+original:
+  mechanism: 'cann/ops-math issue #6517（open，2026-12-23）：Ascend 950PR（Ascend950PR_9579）、CANN 9.3.0、torch 2.14.0+cpu / torch_npu 2.14.0。测试 Tensor.uniform_（aclnnInplaceUniform -> l0op::StatelessRandomUniformV2）发现两类随机数精度缺陷。缺陷 1：FP16/BF16 将舍入后触及禁用上端点 to 的样本直接回绕为下端点 from。在 [0,1) 上 BF16 顶值 Y=255/256 的目标概率 3/512=0.005859，实测 0.003911（约 1/256），相对误差 33.25%（正式统计 E_stat=35.54%），丢失的 1/512 质量堆到 Y=0（实测 0.001968），9 项预登记事件 6 项失败；FP16 顶值 2047/2048 实测 0.000497 vs 目标 3/4096=0.000732，误差 32.19%，Y=0 堆积 0.000244，4/9 失败。非零区间 [-5,5) BF16 P(Y=-5.0)=0.003115 vs 目标 1/640=0.001563（99.36%），[100,101) 仅 100.0/100.5 两码字实测各 50%，目标 25%/75%。缺陷 2：FP64 [0,1) 尾数按位 OR 得 0xfffffc0000000（低 30 位恒 0），有效精度仅 23 bit，最小正值 2^-23=1.192093e-7。'
+  source: 2026-12-23 每日扫描（NPU 共享批次）。https://gitcode.com/cann/ops-math/issues/6517 （open）
+  behavior: 在 Ascend 950 上用 Tensor.uniform_ 生成 FP16/BF16 随机数时，落在禁用上端点附近被舍入的样本会回绕到下端点，端点和区间概率严重偏移，最高相对误差接近 100%（例如 [100,101) 仅两个码字却各占 50%）；FP64 输出低 30 位恒为 0，有效精度只有 23 位。接口正常返回，只在统计检验中暴露。
+  trigger_surface: Ascend 950PR；CANN 9.3.0；torch_npu 2.14.0；Tensor.uniform_（aclnnInplaceUniform）；FP16/BF16 的 [0,1)、[-5,5)、[100,101) 等区间；FP64 任意 [0,1) 采样。
+  discovery: 2026-12-23 每日扫描
+migration:
+  method: scan
+  scanned: '2026-12-24'

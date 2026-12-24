@@ -1,0 +1,41 @@
+id: INF-3180
+legacy_ids: []
+slug: vllm_ascend_310p_deq_scale_bits_truncated
+aliases: []
+title: 310P deq_scale 载入截断致缩放归零
+kind: 故障
+status: pending_audit
+cause:
+  objects:
+  - subsystem: 量化
+    stack: vllm-ascend
+    component: 310P W8A8 deq_scale
+  behavior: 310P W8A8 静态量化的 deq_scale 以 INT64 低 32 位存 FP32 原始位；FP32 checkpoint 加载时按数值转换而非 bitcast，亚单位 scale 被截断为 0。
+effect:
+  objects:
+  - 数值结果
+  - 输出内容
+  detail: Ascend 310P W8A8 静态量化加载 FP32 checkpoint 时，deq_scale 数值转换把 3.578e-7 等亚单位 scale 截断为 0；对应线性层反量化倍率全 0，输出错误或为 0，无报错。
+  visibility: 静默错误
+mitigation:
+  detect: 待定
+  fix: '修复 PR #28016（open）：新增 310P wrap_deq_scale_loader，按 FP32 位 bitcast 进 INT64 低 32 位并接入 AscendLinearMethod；合入/发布未核实。https://github.com/vllm-project/vllm-ascend/pull/28016'
+labels:
+  stage: N/A
+  confidence: documented
+  coverage: NEW
+  discovered: '2026-12-23'
+remarks: ''
+evidence:
+- url: https://github.com/vllm-project/vllm-ascend/pull/28016
+  kind: github_pr
+relations: []
+original:
+  mechanism: 'vllm-project/vllm-ascend PR #28016（open，2026-12-23）：在 Ascend 310P 上，W8A8 静态量化的 deq_scale 以 INT64 张量存储，低 32 位保存原始 FP32 的位模式（高 32 位为 0）。加载 FP32 checkpoint 时此前的路径对 scale 做数值转换而非重新解释位，把小于 1 的 scale 截断为 0（例如 3.578e-7 直接变成 0），使 310P W8A8 线性层得到错误或全零的反量化 scale。PR 为 310P 增加专用的 wrap_deq_scale_loader 钩子，将 FP32 scale bitcast 进 INT64 低位，并在 AscendLinearMethod 中应用到 layer.deq_scale.weight_loader，同时补充针对 FP32 bitcast 与已打包 INT64 路径的单元测试（tests/ut/_310p/quantization/test_w8a8_static_310.py 的 test_load_fp32_deq_scale）。'
+  source: 2026-12-23 每日扫描（NPU 共享批次）。https://github.com/vllm-project/vllm-ascend/pull/28016 （open）
+  behavior: 在 Ascend 310P 上使用 W8A8 静态量化并加载 FP32 checkpoint 时，小于 1 的反量化 scale（如 3.578e-7）会被截断成 0，相关线性层的反量化倍率变成全零，推理输出错误或直接归零；加载过程无任何报错或告警。
+  trigger_surface: Ascend 310P；vLLM-Ascend；W8A8 静态量化；加载 FP32 checkpoint；deq_scale 以 INT64 存 FP32 位且数值小于 1。
+  discovery: 2026-12-23 每日扫描
+migration:
+  method: scan
+  scanned: '2026-12-24'

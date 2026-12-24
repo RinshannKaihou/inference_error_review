@@ -1,0 +1,41 @@
+id: INF-3197
+legacy_ids: []
+slug: vllm_partial_reload_step5_megamoe_checkpoint_layout
+aliases: []
+title: partial update 遗留 MegaMoE 检查点布局权重
+kind: 故障
+status: pending_audit
+cause:
+  objects:
+  - subsystem: 权重/检查点
+    stack: vllm
+    component: direct reload MegaMoE
+  behavior: partial update 省略 routed_experts，_keep_left_out 忽略非 Linear/FusedMoE 模块，prepare_weights 因 ready 早退，Step5 MegaMoE 停检查点布局。
+effect:
+  objects:
+  - 模型权重
+  - 数值结果
+  detail: Step5 + deep_gemm_mega_moe（SM100、EP）、direct reload、allow_partial_updates=true：省略 routed_experts 后 finish_direct_reload 成功，但专家权重停检查点布局，推理静默算错且无报错。
+  visibility: 静默错误
+mitigation:
+  detect: 待定
+  fix: 待定（issue open，未见修复 PR）
+labels:
+  stage: N/A
+  confidence: documented
+  coverage: NEW
+  discovered: '2026-12-23'
+remarks: ''
+evidence:
+- url: https://github.com/vllm-project/vllm/issues/77087
+  kind: github_issue
+relations: []
+original:
+  mechanism: 'vllm-project/vllm issue #77087（open，2026-12-23）：vLLM main @ 9e08252e96c3（功能由 #76128 / f093833fa6 引入），Python 3.12.16、PyTorch 2.9.1+cu128、CUDA 12.8。finish_direct_reload(..., allow_partial=True) 允许未变化参数被省略，但 _keep_left_out（vllm/model_executor/model_loader/reload/direct.py:229-257）只恢复 LinearMethodBase / FusedMoEMethodBase 模块的运行时布局，并跳过其他 QuantizeMethodBase 模块的 post-load 处理。Step5 的 MegaMoE 专家模块（Step5MegaMoEExperts，--kernel-config ''{"moe_backend":"deep_gemm_mega_moe"}''，EP + SM100）使用 _MegaMoEMethod（vllm/models/step5/nvidia/mega_moe.py:97），其 post-load 处理调用 layer.prepare_weights()，而 self.ready 为 true 时直接返回。若 partial update 只发送变更的 Linear 权重、省略 routed_experts，begin_direct_reload 会把专家切回 checkpoint layout，_keep_left_out 忽略它们，finish_direct_reload 成功，prepare_weights() 早退，推理继续使用 checkpoint-layout 权重。对照：若更新包内含专家权重，Step5MegaMoEExperts.weight_loader 会抛 RuntimeError(''Reloading transformed MegaMoE weights is unsupported'')，因此静默路径只存在于 allow_partial_updates。报告环境只有 SM89 GPU，Step5 MegaMoE 未做端到端实机运行，L1 玩具验证使用对应 snapshot 的 reload/direct.py。'
+  source: 2026-12-23 每日扫描（GitHub 七仓 7 日窗口）。https://github.com/vllm-project/vllm/issues/77087 （open）
+  behavior: 在 Step5 模型 + deep_gemm_mega_moe 后端上启用 direct reload 和 WeightTransferConfig.allow_partial_updates=true 时，如果一次热更新只送变更的 Linear 权重而省略整个 routed_experts 块，reload 会返回成功，但专家权重被留在 checkpoint 布局而不是推理所需布局；后续请求用这些权重继续算，输出静默变错，日志没有任何错误。
+  trigger_surface: vLLM main 9e08252e96c3；Step5 + DeepGEMM MegaMoE 后端（moe_backend='deep_gemm_mega_moe'，SM100，expert parallel）；VLLM_RELOAD_MODE=direct/auto；WeightTransferConfig.allow_partial_updates=true；partial update 省略 routed_experts 且只送变更 Linear 权重。
+  discovery: 2026-12-23 每日扫描
+migration:
+  method: scan
+  scanned: '2026-12-24'

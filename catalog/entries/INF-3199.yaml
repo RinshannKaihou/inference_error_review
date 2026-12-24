@@ -1,0 +1,43 @@
+id: INF-3199
+legacy_ids: []
+slug: ascend950_exponential_fp64_tail_cap_and_dblmin_pileup
+aliases: []
+title: 950 exponential_ FP64 尾部截断与左端堆积
+kind: 故障
+status: pending_audit
+cause:
+  objects:
+  - subsystem: 算子/内核
+    stack: cann
+    component: aclnnInplaceExponential
+  behavior: Ascend 950 FP64 exponential_ 受 23-bit 均匀源限制，右尾卡在 23ln2 违反 1e-7 预算；u=0 被钳为 DBL_MIN 造成左端质量堆积。
+effect:
+  objects:
+  - 数值结果
+  - 输出分布
+  detail: Ascend 950PR：FP64 exponential_ 2e8 样本 max 卡 15.94238515，>23ln2 为 0（期望 11.92）；<1e-10 命中 21 次（期望 0.02）全落 DBL_MIN；FP16/BF16/FP32 左端缺 (0,2^-24)。
+  visibility: 静默错误
+mitigation:
+  detect: 待定
+  fix: 待定（issue open，未见修复 PR）
+labels:
+  stage: N/A
+  confidence: documented
+  coverage: NEW
+  discovered: '2026-12-23'
+remarks: ''
+evidence:
+- url: https://gitcode.com/cann/ops-math/issues/6520
+  kind: gitcode_issue
+relations:
+- kind: cross
+  target: TRN-1155
+original:
+  mechanism: 'cann/ops-math issue #6520（open，2026-12-23）：Ascend 950PR（Ascend950PR_9579）、CANN 9.2.0-beta.2、Driver 25.7.rc1.7、torch 2.14.0+cpu / torch_npu 2.14.0，测试 Tensor.exponential_(lambd=1.0)（底层 random/sim_thread_exponential 与 random/stateless_exponential）发现三项精度缺陷。1）FP64 右尾被 23-bit 均匀源硬截断在 23ln2≈15.94238515：2e8 样本下最大值严格卡在 15.94238515，>23ln2 为 0 次、>24ln2 为 0 次（期望 11.92 次）；被截断区域目标概率 e^{-23ln2}=2^-23≈1.192e-7 大于通用尾部预算 1e-7，而 FP32 同 2e8 样本可达 18.87~19.74。2）FP64 左端把 u=0 钳位为 DBL_MIN（2.225074e-308）：2e8 样本中 Y<1e-10 命中 21 次（另一轮 27 次），理论期望仅 0.02 次，全部落在单点 DBL_MIN 上，实际概率约 2^-23。3）FP16/BF16/FP32（含 npu_sim_exponential_）左端缺失 (0,2^-24)，最小值卡在 2^-24=5.960464e-8，2e8 样本在 2^-24 处命中 10~24 次。'
+  source: 2026-12-23 每日扫描（NPU 共享批次）。https://gitcode.com/cann/ops-math/issues/6520 （open）
+  behavior: 在 Ascend 950PR 上用 Tensor.exponential_(lambd=1.0) 采样时，FP64 的右尾永远不超过约 15.94（>15.94 的样本 0 次，期望约 12 次），而极小值一侧有异常多的样本恰好落在 2.2e-308 上；FP16/BF16/FP32 的极小值则卡在 2^-24，几乎不在 (0,2^-24) 取到值。接口不报错，基于这些随机分布的采样/掩码结果会静默偏离。
+  trigger_surface: Ascend 950PR；CANN 9.2.0-beta.2；torch_npu 2.14.0；Tensor.exponential_(lambd=1.0)；FP64（右尾与左端 DBL_MIN）或 FP16/BF16/FP32（左端 (0,2^-24) 缺失）。
+  discovery: 2026-12-23 每日扫描
+migration:
+  method: scan
+  scanned: '2026-12-24'

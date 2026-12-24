@@ -1,0 +1,43 @@
+id: INF-3191
+legacy_ids: []
+slug: ascend950_bernoulli_fp64_tiny_prob_truncated
+aliases: []
+title: 950 Bernoulli FP64 极小概率截断归零
+kind: 故障
+status: pending_audit
+cause:
+  objects:
+  - subsystem: 算子/内核
+    stack: cann
+    component: aclnnBernoulli
+  behavior: Ascend 950 Bernoulli 的 FP64 路径受 23-bit 均匀源限制，p<2^-23 与 1-p 极小概率命中截断为 0；tensor 路径还放行 NaN/越界概率。
+effect:
+  objects:
+  - 数值结果
+  - 输出分布
+  detail: Ascend 950PR、CANN 9.2.0-beta.2，2e8 样本下 FP64 p=1.19e-7 命中 0（期望 23.8），p=1-1e-7 零值也 0；FP32/FP16/BF16 正常；tensor 路径对 NaN/Inf/-0.5/1.5 静默返回 0/1。
+  visibility: 静默错误
+mitigation:
+  detect: 待定
+  fix: 待定（issue open，未见修复 PR）
+labels:
+  stage: N/A
+  confidence: documented
+  coverage: NEW
+  discovered: '2026-12-23'
+remarks: ''
+evidence:
+- url: https://gitcode.com/cann/ops-math/issues/6519
+  kind: gitcode_issue
+relations:
+- kind: cross
+  target: TRN-1155
+original:
+  mechanism: 'cann/ops-math issue #6519（open，2026-12-23）：Ascend 950PR（Ascend950PR_9579）、CANN 9.2.0-beta.2（Driver 25.7.rc1.7）、torch 2.14.0+cpu / torch_npu 2.14.0。测试 torch.bernoulli / Tensor.bernoulli_（aclnnBernoulli / aclnnInplaceBernoulli）发现两项缺陷。1）FP64 路径受 23-bit 底层均匀源限制：在 2e8 样本扫描中，tensor 路径 p=2^-23=1.19209e-7 命中 29 次（期望 23.84），但 p<2^-23（1.19e-7、1e-7、5e-8）命中数立即归 0（E_map=100%）；p=1-5e-8 处零值命中锁在 2^-23 步长（同种子 1-1e-7 与 1-5e-8 零值均 18/2e8，误差约 +80%）。scalar 路径 p≤6e-8 命中恒 0，p=1-1e-7 与 1-5e-8 零值恒 0，p=2^-23 时命中跳升至约 2 倍（47/2e8）。FP32/BF16/FP16 在 1e-7、5e-8、3e-8、1e-8 均能正常命中，只有 FP64 退化。2）torch.bernoulli(tensor) 对 p=[-0.5,0.5,1.5] 或 [nan,inf,-inf] 静默返回 0/1 结果，未像标量 bernoulli_(-0.1)/bernoulli_(1.1) 那样抛 RuntimeError。'
+  source: 2026-12-23 每日扫描（NPU 共享批次）。https://gitcode.com/cann/ops-math/issues/6519 （open）
+  behavior: 在 Ascend 950PR 上使用 torch.bernoulli 或 Tensor.bernoulli_ 的 FP64 输入时，极小非零概率（p<2^-23 或 1-p 接近 0）的命中次数会被截断成 0，2e8 次采样下原本期望约 24 次的事件一次也不出现；FP32/FP16/BF16 正常。另外 tensor 路径传入 NaN/Inf 或超出 [0,1] 的概率时不会报错，而是静默返回 0/1 采样。
+  trigger_surface: Ascend 950PR；CANN 9.2.0-beta.2；torch_npu 2.14.0；torch.bernoulli / Tensor.bernoulli_；FP64 概率 p<2^-23 或 p=1-极小值；或 tensor 路径输入 NaN/Inf/-0.5/1.5。
+  discovery: 2026-12-23 每日扫描
+migration:
+  method: scan
+  scanned: '2026-12-24'

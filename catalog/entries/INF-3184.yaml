@@ -1,0 +1,43 @@
+id: INF-3184
+legacy_ids: []
+slug: triton_ascend_backward_negative_stride_load_wrong
+aliases: []
+title: triton-ascend 反向负 stride 载值错误
+kind: 故障
+status: pending_audit
+cause:
+  objects:
+  - subsystem: 编译器
+    stack: triton-ascend
+    component: mixed-CV vectorization
+  behavior: simd + enable_mixed_cv=true 且同时存在正向 load 时，反向负 stride tl.load 被混合 CV 向量化算错，读出错误值；默认编译或仅反向 load 正常。
+effect:
+  objects:
+  - 数值结果
+  - 隐状态
+  detail: Ascend NPU、compile_mode='simd' + enable_mixed_cv=true：负 stride tl.load 与正向 load 共存时返回错误值，深图经 tl.sum/cumsum 放大到百万级误差；无报错，默认选项正常。
+  visibility: 静默错误
+mitigation:
+  detect: 待定
+  fix: 待定（issue open，未见修复 PR）
+labels:
+  stage: N/A
+  confidence: documented
+  coverage: NEW
+  discovered: '2026-12-23'
+remarks: ''
+evidence:
+- url: https://github.com/triton-lang/triton-ascend/issues/3860
+  kind: github_issue
+relations:
+- kind: cross
+  target: TRN-0946
+original:
+  mechanism: 'triton-lang/triton-ascend issue #3860（open，2026-12-13 记录，2026-12-24 仍在窗口内）：当 kernel 以 compile_mode=''simd'' + enable_mixed_cv=true 编译、内部同时包含反向（负 stride）tl.load 与正向（正 stride）tl.load 时，反向 load 被混合 CV 向量化后返回错误值；默认编译选项下同一 kernel 正确，只有反向 load（无正向 load）的 kernel 也正确。最小复现用 B=32 的二维索引 x = tl.load(x_ptr + B*B + mx * -1, mask=mask, other=0)（负 stride）与 y = tl.load(y_ptr + my * 7, mask=mask, other=0)（正 stride），错误载入静默污染后续所有计算；在深图中经 tl.sum/tl.cumsum 归约放大成百万量级数值误差，这是最初被发现的方式。源码定位指向混合 CV 向量化对反向 stride load 的处理。'
+  source: 2026-12-23 每日扫描（NPU 共享批次）。https://github.com/triton-lang/triton-ascend/issues/3860 （open）
+  behavior: 在 Ascend NPU 上用 compile_mode='simd' 且 enable_mixed_cv=true 编译包含反向负 stride tl.load 的 Triton kernel 时，只要 kernel 同时还有一个正向 tl.load，反向载入就会静默返回错误值；下游计算全部基于坏数据，在深图里经 sum/cumsum 归约放大到百万级误差，接口不报错。默认编译选项、去掉正向 load 或去掉混合 CV 均恢复正常。
+  trigger_surface: Ascend NPU；triton-ascend；compile_mode='simd'；enable_mixed_cv=true；kernel 内同时存在负 stride tl.load 与正 stride tl.load；默认编译选项或仅负 stride load 不复现。
+  discovery: 2026-12-23 每日扫描
+migration:
+  method: scan
+  scanned: '2026-12-24'

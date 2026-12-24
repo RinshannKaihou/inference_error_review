@@ -1,0 +1,41 @@
+id: INF-3178
+legacy_ids: []
+slug: fia_query_rows_prefix_hit_greedy_change
+aliases: []
+title: FIA 1→2 query 行 prefix 命中输出变
+kind: 故障
+status: pending_audit
+cause:
+  objects:
+  - subsystem: 算子/内核
+    stack: vllm-ascend
+    component: FIA (Ascend attention)
+  behavior: Qwen3.5 BF16 greedy 在 128-token 前缀命中且 FIA 从 1 行 query 切到 2 行（多调度一个尾部行）时，同一有效 query 行的数值结果变化；冷 prefill 与强制 miss 一致。
+effect:
+  objects:
+  - 输出分布
+  - 输出内容
+  detail: Ascend 950DT、CANN 9.3.0、Qwen3.5-4B BF16、MTP1、TND/128 前缀命中，P/D 分离下 8/64 提示的 greedy token 在有效命中时改变；冷 prefill 与强制 miss 64/64 一致。top-3 logprob 也变，无报错。
+  visibility: 静默错误
+mitigation:
+  detect: 待定
+  fix: 待定（issue open；建议保持跨 FIA 形状数值一致或避免额外 query 行；未见修复 PR）
+labels:
+  stage: N/A
+  confidence: documented
+  coverage: NEW
+  discovered: '2026-12-23'
+remarks: ''
+evidence:
+- url: https://github.com/vllm-project/vllm-ascend/issues/27910
+  kind: github_issue
+relations: []
+original:
+  mechanism: 'vllm-project/vllm-ascend issue #27910（open，2026-12-23）：PD 分离 Qwen3.5-4B + MTP1，TP1 Prefill + TP1 Decode，MooncakeConnectorV2 pull、AscendDirect。报告发现一个有效的 128-token prefill 前缀命中会把 64 条诊断提示中的 8 条 greedy 输出改变；冷 prefill 与强制 miss 在 64 条上完全一致。复现用 GSM8K 测试集原顺序，temperature=0、seed=42、忽略 EOS、输出 16 token；先 warm P，再用同一 cache salt 提交 Q 经 P/D；核对 P 处理 129 token（命中 128 或 0），D 从零本地命中加载 129 外部 token，比较生成 token ID 与第一层全注意力 `language_model.model.layers.3.self_attn.attn` 在位置 128 的 top-3 logprob。观测到：冷路径在 128-token chunk 后 FIA 最终 query 长度 1、KV 129、Mask=None、sparse_mode=0；有效命中并多调度一行时 query 长度 2、KV 130、Mask=Causal、sparse_mode=3。逐行重放：保留命中并只用 Q[:1] 重算 8 个目标全注意力层，8/8 恢复冷输出，仅替换 draft KV 的 16 次干预都不能切换输出，说明是形状相关数值差异。报告未定位 CANN 内部累加/舍入实现，也未证明模型精度损失或算子容差违规；环境含 vllm-ascend main 9c03c106a（#26078 lookahead 诊断改动）、vLLM core 99330f377、CANN 9.3.0.P253、torch 2.13.0。'
+  source: 2026-12-23 每日扫描（NPU 共享批次）。https://github.com/vllm-project/vllm-ascend/issues/27910 （open）
+  behavior: 在 Ascend 950DT 上使用 Qwen3.5-4B BF16 + MTP1 的 PD 分离推理时，如果 Decode 侧命中 128-token 前缀缓存且 FIA 因调度多出 1 行 query（从 1 行变成 2 行），同一有效 query 行的 logits 会变化，导致 64 条提示中 8 条 greedy token 改变；冷启动或强制不命中时结果一致。接口不报错。
+  trigger_surface: Ascend 950DT（2 卡）；CANN 9.3.0.P253；vllm-ascend main 9c03c106a；Qwen3.5-4B BF16；MTP1；TND；128-token prefix 命中；FIA 最终 query 长度 1→2、sparse_mode 0→3；PD 分离 MooncakeConnectorV2。
+  discovery: 2026-12-23 每日扫描
+migration:
+  method: scan
+  scanned: '2026-12-24'

@@ -1,0 +1,43 @@
+id: INF-3174
+legacy_ids: []
+slug: flashdecode_kv_splits_lse_buffer_overflow
+aliases: []
+title: FlashDecode KV 分片>24 LSE 缓冲区越界
+kind: 故障
+status: pending_audit
+cause:
+  objects:
+  - subsystem: 算子/内核
+    stack: cann
+    component: FlashDecode LSE reduce
+  behavior: FlashDecode 规约固定每批 8 行，每行每分片 LSE 占 32B，6KiB 缓冲在 KV 分片数 >24 时 CopyLseIn 写入与 VF 末分片向量加载均越界覆盖相邻缓冲。
+effect:
+  objects:
+  - 数值结果
+  - 输出分布
+  detail: Ascend 950 arch35、CANN 9.3.0，KV 方向切分 fdS2SplitNum>24（如 36 核 K=25..36）时 CopyLseIn 写 6400B>6144B，末分片向量加载越界 256B，可污染 output/softmax_lse；无报错。
+  visibility: 静默错误
+mitigation:
+  detect: 待定
+  fix: 修复 PR !20438（open，9.3.0 回合，主线 !20400）：按 fdS2SplitNum 动态限行并尾批处理；未上板，发布未核实。https://gitcode.com/cann/ops-transformer/merge_requests/20438
+labels:
+  stage: N/A
+  confidence: documented
+  coverage: NEW
+  discovered: '2026-12-23'
+remarks: ''
+evidence:
+- url: https://gitcode.com/cann/ops-transformer/issues/10216
+  kind: gitcode_issue
+- url: https://gitcode.com/cann/ops-transformer/merge_requests/20438
+  kind: gitcode_pr
+relations: []
+original:
+  mechanism: 'cann/ops-transformer issue #10216（open，2026-12-23）：FlashAttn 与 FusedInferAttentionScore（arch35）的 FlashDecode 规约阶段使用 6KiB（6144B）LSE 临时缓冲区（sum/max/exp 各 6KiB）。每份 KV 分片的每行 LSE 数据占 32B（8 个 FP32），内核原先把每批规约行数固定为 8 行。当 KV 分片数 fdS2SplitNum（K）超过 24 时发生 UB 越界：CopyLseIn 写入 K×8 行×32B = K×256B，K>24 时超过 6144B（如 K=25 写 6400B）；VF 无掩码向量加载从最后一个分片起点固定读取 256B，末端地址 (K-1)×8×32+256B，K>24 时同样越界。越界覆盖相邻缓冲区，可能导致 FlashDecode output 与 softmax_lse 结果错误，或在越界检测工具下报错。触发条件为 KV 方向跨核切分超过 24 份、参与切分的 AIC 核数 >24（如 arch35 36 核）；环境为 Ascend 950 arch35、CANN 9.3.0，报告环境无 NPU 设备，未上板实测，仅按内核容量与索引推导。修复 PR !20438 按 fdS2SplitNum 动态计算每批行数（K=25 为 7 行、K=32 为 5 行）并为最后一次向量加载保留 256B，主线同步 !20400；仅本地 C++ 编译期断言，未做算子编译与上板验证。'
+  source: 2026-12-23 每日扫描（NPU 共享批次）。https://gitcode.com/cann/ops-transformer/issues/10216 （open）；修复 https://gitcode.com/cann/ops-transformer/merge_requests/20438
+  behavior: 在 Ascend 950（arch35）上使用 FlashAttn 或 FusedInferAttentionScore 的 FlashDecode，且 KV 方向被跨核切成超过 24 份时，规约阶段的 LSE 临时缓冲区会越界读写相邻片上区域，使 output 或 softmax_lse 出现错误数值，接口不报错；开启越界检测工具时才可能暴露。
+  trigger_surface: Ascend 950 arch35；CANN 9.3.0；FlashAttn/FusedInferAttentionScore；FlashDecode 规约阶段；KV 方向跨核切分 fdS2SplitNum>24（AIC 核数 >24，如 36 核、单行 M 且 S2 块数≥25）；K=25~36。
+  discovery: 2026-12-23 每日扫描
+migration:
+  method: scan
+  scanned: '2026-12-24'

@@ -1,0 +1,41 @@
+id: INF-3176
+legacy_ids: []
+slug: moe_gating_topk_softmax_310p_shard_race
+aliases: []
+title: 310P MoeGatingTopKSoftmax 多核竞争错专家
+kind: 故障
+status: pending_audit
+cause:
+  objects:
+  - subsystem: MoE路由
+    stack: cann
+    component: MoeGatingTopKSoftmax 310P
+  behavior: 310P 入口每个核都遍历全部分片且共用 count 偏移并发读写同一 scratch；CopyOut 按 kAlign 写后靠下一行覆盖，落后核把上一行尾部名次写进分片末行。
+effect:
+  objects:
+  - 数值结果
+  - 输出分布
+  detail: 310P 上 FP16 [46,256]、k=8 同输入重复约 2000 次约 4 次专家 ID 错（等于上一行 topk(16) 第 9–16 名）；大 M 时专家 ID 变成连续行号；workspace 三段交错。无报错。
+  visibility: 不可复现
+mitigation:
+  detect: 待定
+  fix: 修复 PR !20435（open）：按核唯一分片、修复 CopyOut 重叠与 workspace 三段交错；合入/发布未核实。https://gitcode.com/cann/ops-transformer/merge_requests/20435
+labels:
+  stage: N/A
+  confidence: documented
+  coverage: NEW
+  discovered: '2026-12-23'
+remarks: ''
+evidence:
+- url: https://gitcode.com/cann/ops-transformer/merge_requests/20435
+  kind: gitcode_pr
+relations: []
+original:
+  mechanism: cann/ops-transformer PR !20435（open，2026-12-23）：针对 310P 的 npu_moe_gating_top_k_softmax，310P 入口从 count=0 开始遍历所有分片，每个核都跑全部分片，且所有 GM 临时区与输出偏移都用这个 count 计算，导致所有核并发读写同一片 scratch。CopyOut 每行搬 kAlign 个元素、写到 i*k 位置，靠下一行覆盖多写的 kAlign-k 个；落后的核会把上一行第 k+1..kAlign 名写进分片最后一行，而最后一行后面没有下一行来修正。原 workspace 布局中第 b 片 gmRowTmp 起点与第 b+1 片 gmExpertTmp 起点相同（E+b*R*A+R*A vs E+(b+1)*R*A），分片改成按核并发后前一片 Row 区覆盖后一片 Expert 区。实测 310P 上 FP16 [46,256]、k=8 同输入重复约 2000 次有 4 次返回错误专家 ID，错误行的值恰好等于上一行 topk(16) 的第 9–16 名；大 M（254/255/512/1024/2048/3584/4096 行）出现专家 ID 变成连续行号。PR 修复分片分配、CopyOut 重叠和 workspace 三段交错，另含 K=127 大 TopK 改动不在本 PR。
+  source: 2026-12-23 每日扫描（NPU 共享批次）。https://gitcode.com/cann/ops-transformer/merge_requests/20435 （open）
+  behavior: 在 Ascend 310P 上执行 npu_moe_gating_top_k_softmax 路由时，同一输入重复调用约两千次会偶发返回错误的专家 ID 或权重，错误结果看起来像上一行或相邻行的 topk 名次；大 M 场景下专家 ID 还会变成连续行号，导致 MoE 路由错乱。接口不报错，表现为低频不可复现的静默错答。
+  trigger_surface: Ascend 310P；npu_moe_gating_top_k_softmax；FP16 [46,256]、k=8 重复调用；或大 M 行数（254/255/512/1024/2048/3584/4096）。
+  discovery: 2026-12-23 每日扫描
+migration:
+  method: scan
+  scanned: '2026-12-24'

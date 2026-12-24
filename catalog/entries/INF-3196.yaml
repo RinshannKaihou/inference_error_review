@@ -1,0 +1,41 @@
+id: INF-3196
+legacy_ids: []
+slug: sglang_dcp_lse_combine_empty_shard_nan_propagation
+aliases: []
+title: DCP LSE combine 空分片 NaN 乘零传播
+kind: 故障
+status: pending_audit
+cause:
+  objects:
+  - subsystem: 算子/内核
+    stack: sglang
+    component: dcp_lse_combine
+  behavior: dcp_lse_combine 把空/无效分片 LSE 规范为 -inf，算得权重 w=0，但仍无条件累加 partial_out*w；空分片含 NaN/±inf 时 0*NaN 污染输出。
+effect:
+  objects:
+  - 数值结果
+  - 隐状态
+  detail: SGLang DCP、_dcp_lse_combine_kernel base-e/base-2：一个空分片 partial_out 全 NaN 时 out 512/512 NaN；全空行也应输出 0 却 NaN；out_lse 与有效分片一致，接口无报错。
+  visibility: 数值异常
+mitigation:
+  detect: 待定
+  fix: '相关修复 PR #60861（open）：Guard LSE combine against NaN from empty shards；合入/发布未核实。https://github.com/sgl-project/sglang/pull/60861'
+labels:
+  stage: N/A
+  confidence: documented
+  coverage: NEW
+  discovered: '2026-12-23'
+remarks: ''
+evidence:
+- url: https://github.com/sgl-project/sglang/issues/60841
+  kind: github_issue
+relations: []
+original:
+  mechanism: 'sgl-project/sglang issue #60841（open，2026-12-23）：python/sglang/kernels/ops/attention/dcp_kernels.py 的 _dcp_lse_combine_kernel（634-673 行，dcp_lse_combine_triton 调用，经 dcp_a2a_lse_reduce / _dcp_fi_a2a_lse_reduce 从 comm.py 与 forward_mla.py:1186 进入）先把 NaN 或 +inf 的 shard LSE 规范为 -inf，再算 w=exp(lse_i-lse_max) 或 exp2，然后无条件执行 acc += partial_out * w。IEEE-754 下 NaN*0.0=NaN、±inf*0.0=NaN，因此 lse_i=-inf、w=0 的空/无效分片只要 partial_out 含 NaN 或 ±inf，就会污染对应输出元素。复现：一个空分片 partial_out 填 NaN 时，dcp_lse_combine_triton 输出 512/512 NaN（out_lse 与有效分片组合一致，误差 0）；空分片填有限值时输出与有效分片一致、误差 0。所有分片都为空（lse=-inf）时，partial_out 含 NaN 会输出 512/512 NaN 而不是契约要求的 0，破坏 test/registered/kernels/ops/attention/test_dcp_lse_combine.py:200 的 test_all_empty_rows_stay_zero（该测试只填 1.0）；有效分片（有限 lse_i > -inf）里的 NaN 仍应正常传播。'
+  source: 2026-12-23 每日扫描（GitHub 七仓 7 日窗口）。https://github.com/sgl-project/sglang/issues/60841 （open）
+  behavior: 在 SGLang 的 DCP 模型中使用 LSE combine 时，某个空/无效分片（lse=-inf）即使权重为 0，只要其 partial_out 含 NaN 或 ±inf，合并结果就会出现 NaN：单个空分片足以把 512 个输出元素全部变成 NaN，全空行本应输出 0 也会变成 NaN；out_lse 仍和有效分片一致、接口不报错，只有检查注意力输出才发现。
+  trigger_surface: SGLang DCP；_dcp_lse_combine_kernel / dcp_lse_combine_triton；base-e（is_lse_base_on_e=True）与 base-2 路径；某分片 lse=-inf 且 partial_out 含 NaN 或 ±inf；或所有分片为空且 partial_out 含 NaN。
+  discovery: 2026-12-23 每日扫描
+migration:
+  method: scan
+  scanned: '2026-12-24'

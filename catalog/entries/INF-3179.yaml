@@ -1,0 +1,43 @@
+id: INF-3179
+legacy_ids: []
+slug: ascendstore_memcache_wrong_prefix_kv
+aliases: []
+title: AscendStore 按 key 返回另一前缀 KV
+kind: 故障
+status: pending_audit
+cause:
+  objects:
+  - subsystem: KV缓存
+    stack: vllm-ascend
+    component: AscendStoreConnector
+  behavior: 混合 AscendStore/Memcache 池对已存在 key 的 re-put 在 store 侧 no-op（window-4），按 key 读取返回另一前缀 K' 的 KV；无读租约时首读残留 stale staging 缓冲。
+effect:
+  objects:
+  - KV状态
+  - 输出内容
+  detail: PD 分离 AscendStore+memcache 1.3.0/1.3.1 上，相同 prompt 出现乱码；per-key 指纹测得 delivered_fp(K)=stored_fp(K')，status=0；持久错投罕见，瞬态 stale 10h 内 56,874 次、重试一次恢复。
+  visibility: 静默错误
+mitigation:
+  detect: 待定
+  fix: '待定（issue open；瞬态部分同 #26675/#26676 已加读租约，持久错投根因在 Ascend/memcache #519；提案增加客户端指纹校验）'
+labels:
+  stage: N/A
+  confidence: documented
+  coverage: var
+  discovered: '2026-12-23'
+remarks: ''
+evidence:
+- url: https://github.com/vllm-project/vllm-ascend/issues/27930
+  kind: github_issue
+relations:
+- kind: var
+  target: INF-2938
+original:
+  mechanism: 'vllm-project/vllm-ascend issue #27930（open，2026-12-23）：vLLM-Ascend v0.32.0rc1（HEAD 24487f4f4）、PD 分离 P=DP4×TP4/D=DP8×TP2，AscendStoreConnector backend=memcache、use_layerwise=false、block_size=128，memcache 1.3.0（C++ lib commit 9dc22e2a，build 2026-10-27）及 1.3.1，Ascend 910B A3、CANN 9.2.1。在 PD 分离 AscendStore KV 池下观察到相同 prompt 的端到端乱码，而同池对照组正常；给池加载路径加独立 per-key 指纹后，lookup key K 返回了另一前缀 K'' 的逐层 KV：stored_fp(K)=2b35f34504745932，delivered_fp=384d651a7e87566b，stored_fp(K'')=384d651a7e87566b，per-key status=0（成功），错误内容被静默消费。报告区分两种签名：1）持久 key→content 错投（罕见）：返回内容属于另一真实前缀，重读仍错，与在已存在 key 上 re-put 被混合池 no-op 相关（store 侧 window-4），根因已报 Ascend/memcache #519；2）瞬态 stale-buffer 读（agent 式跨 rank 负载下频繁）：store.get() 后首次采样返回固定 stale staging buffer，同 key 重试一次即恢复，与 #26675 同类并由 #26676 的 read lease 修复，10h public-set+agent 运行中复现 56,874 次（约 85–216/min），单次 retry-get 100% 恢复。报告结论是即使有 #26676，客户端仍需内容完整性校验（提案指纹比对，不匹配重试一次或 fail-closed）。'
+  source: 2026-12-23 每日扫描（NPU 共享批次）。https://github.com/vllm-project/vllm-ascend/issues/27930 （open）
+  behavior: 在 Ascend 910B A3 的 PD 分离 AscendStore+Memcache 池上，解码请求按前缀 key 命中缓存后可能拿到另一个前缀的 KV 内容：相同 prompt 的输出会变成乱码或答非所问，而 pool 的 per-key 状态仍返回成功；另一些请求首读会拿到固定旧 staging 缓冲，重试一次才正确。接口不报错，只在输出内容和指纹对比中暴露。
+  trigger_surface: Ascend 910B A3；CANN 9.2.1；vLLM-Ascend v0.32.0rc1；PD 分离 AscendStoreConnector backend=memcache 1.3.0/1.3.1；use_layerwise=false、block_size=128；混合池对已存在 key 的 re-put；或无读租约的同步 bulk get 瞬态读。
+  discovery: 2026-12-23 每日扫描
+migration:
+  method: scan
+  scanned: '2026-12-24'
