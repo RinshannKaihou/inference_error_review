@@ -3,7 +3,7 @@
 > 本文件由 `python3 tools/catalog_tool.py build` 从 `catalog/entries/*.yaml` 生成，**不要手改**。
 > 字段说明见 `catalog/SCHEMA.md`，受控词表见 `catalog/vocab.yaml`。
 
-共 3200 条；状态：active 3085、merged 15、pending_audit 40、retired 60
+共 3200 条；状态：active 3087、merged 15、pending_audit 38、retired 60
 
 | 原因子系统 | 条数 |
 |---|---|
@@ -33532,7 +33532,7 @@
 
 ### INF-3197 `vllm_partial_reload_step5_megamoe_checkpoint_layout` 部分直接重载后遗漏模块的权重布局未恢复
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-23
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-23
 
 - **原因对象**：权重/检查点 / vllm / direct reload MegaMoE
 - **原因行为**：_keep_left_out 只恢复 Linear/FusedMoE 两类方法；省略直接继承 QuantizeMethodBase 的模块时，若 prepare_weights 因 ready 早退，权重会留在检查点布局。
@@ -34437,12 +34437,12 @@
 
 ### INF-3187 `vllm_ascend_allgather_moe_double_router_weight` AllGather MoE 输入加权重复乘 router 权重
 
-`故障` · `pending_audit` · `documented` · `var` · 发现 2026-12-23
+`故障` · `active` · `documented` · `var` · 发现 2026-12-23
 
 - **原因对象**：MoE路由 / vllm-ascend / AllGather dispatcher
 - **原因行为**：apply_router_weight_on_input=True 的 top-1 AllGather MoE 在输入端乘一次 router weight，unpermute 又保留同 probs 再乘一次，专家输出变成 w×F(w×x)。
 - **影响对象**：数值结果（静默错误）
-- **影响详情**：Ascend 910B3、CANN 9.2.1、vLLM/vllm-ascend 0.30.0：x=4、weights [0.5,0.25,0.75,1] 时观察 2,0.25,6.75,16（应 4,1,9,16）；输出偏小/错值，无报错。
+- **影响详情**：910B3/CANN9.2.1/vllm-ascend0.30.0 AllGather top-1输入加权时专家输出错误：x=4、权重[0.5,0.25,0.75,1]实测[2,0.25,6.75,16]，应[4,1,9,16]；输出加权正常。
 - **改进措施**：检测 固定 F(x)=x²、x=4、w=[0.5,0.25,0.75,1]，仅切换 apply_router_weight_on_input，分别核对 F(w×x) 和 w×F(x)。；修复 截至 2026-12-24，#27869、#27887 均为未合入的修复 PR。输入已加权时避免 combine 重乘，保留本地专家掩码。作者分别报告 910B 和 910B4-1 验证，不代表已发布。
 - **来源**：https://github.com/vllm-project/vllm-ascend/issues/27828；https://github.com/vllm-project/vllm-ascend/pull/27869；https://github.com/vllm-project/vllm-ascend/pull/27887
 - **关联**：var:INF-3054

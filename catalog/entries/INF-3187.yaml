@@ -4,7 +4,7 @@ slug: vllm_ascend_allgather_moe_double_router_weight
 aliases: []
 title: AllGather MoE 输入加权重复乘 router 权重
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: MoE路由
@@ -14,7 +14,7 @@ cause:
 effect:
   objects:
   - 数值结果
-  detail: Ascend 910B3、CANN 9.2.1、vLLM/vllm-ascend 0.30.0：x=4、weights [0.5,0.25,0.75,1] 时观察 2,0.25,6.75,16（应 4,1,9,16）；输出偏小/错值，无报错。
+  detail: 910B3/CANN9.2.1/vllm-ascend0.30.0 AllGather top-1输入加权时专家输出错误：x=4、权重[0.5,0.25,0.75,1]实测[2,0.25,6.75,16]，应[4,1,9,16]；输出加权正常。
   visibility: 静默错误
 mitigation:
   detect: 固定 F(x)=x²、x=4、w=[0.5,0.25,0.75,1]，仅切换 apply_router_weight_on_input，分别核对 F(w×x) 和 w×F(x)。
@@ -58,3 +58,17 @@ migration:
     - original.notes
     - original.trigger_surface
     - status
+  audit:
+    source_check:
+      sha256: 02753f07676cffe9035b0e8fb77fc033909bf0fd29d0a742f1a7efac56ee98c7
+      models:
+      - kimi-k3.1-pro
+      - glm-5.3
+    round: daily-audit-2026-12-24
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel: []
+    rewritten:
+    - detail
