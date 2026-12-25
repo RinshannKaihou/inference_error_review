@@ -9,7 +9,7 @@ cause:
   objects:
   - subsystem: 算子/内核
     stack: cann
-    component: MaskedSoftmaxWithRelPos
+    component: MaskedSoftmaxRelPosBias
   behavior: Ascend 950PR 小末维 S2≤16 且单核多轮时，S1Bias/BWNS1/BWN 等 arch35 内核输出行严重失真、有限输入产生 NaN，且同输入跨轮结果漂移。
 effect:
   objects:
@@ -39,3 +39,23 @@ original:
 migration:
   method: scan
   scanned: '2026-12-24'
+  audit:
+    source_check:
+      sha256: a92bd5d674fbae4a9d02e26ee31def689a7ebc612deb2ba7fce1748fc961cab2
+      models:
+      - kimi-k3.1-pro
+      - glm-5.3
+      held: source_disputed
+    round: daily-audit-2026-12-25
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    rewritten:
+    - component
+    held:
+    - source_disputed

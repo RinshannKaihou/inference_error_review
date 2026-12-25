@@ -15,7 +15,7 @@ effect:
   objects:
   - 数值结果
   - 输出分布
-  detail: 310P 上 FP16 [46,256]、k=8 同输入重复约 2000 次约 4 次专家 ID 错（等于上一行 topk(16) 第 9–16 名）；大 M 时专家 ID 变成连续行号；workspace 三段交错。无报错。
+  detail: 310P 上 FP16 [46,256]、k=8 同输入重复约 2000 次约 4 次返回错误专家 ID，错误行值等于上一行 topk(16) 第 9–16 名；大 M（254/255/512/1024/2048/3584/4096 行）时专家 ID 变成连续行号。无报错。
   visibility: 不可复现
 mitigation:
   detect: 待定
@@ -39,3 +39,23 @@ original:
 migration:
   method: scan
   scanned: '2026-12-24'
+  audit:
+    source_check:
+      sha256: e5cb8c9bc3b4cb7219e5aac5aa700bca2056a3d5b40e24de77b9f3d2f8b66ced
+      models:
+      - kimi-k3.1-pro
+      - glm-5.3
+      held: source_disputed
+    round: daily-audit-2026-12-25
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    rewritten:
+    - detail
+    held:
+    - source_disputed

@@ -9,7 +9,7 @@ cause:
   objects:
   - subsystem: 算子/内核
     stack: cann
-    component: aclnnInplaceExponential
+    component: Tensor.exponential_
   behavior: Ascend 950 FP64 exponential_ 受 23-bit 均匀源限制，右尾卡在 23ln2 违反 1e-7 预算；u=0 被钳为 DBL_MIN 造成左端质量堆积。
 effect:
   objects:
@@ -41,3 +41,25 @@ original:
 migration:
   method: scan
   scanned: '2026-12-24'
+  audit:
+    source_check:
+      sha256: af63826162fefe96b493239491fd77badd9c5edd1ff462989406fbd6b32df268
+      models:
+      - kimi-k3.1-pro
+      - glm-5.3
+      held: source_disputed
+    round: daily-audit-2026-12-25
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    rewritten:
+    - component
+    held:
+    - source_disputed
+    uncertain:
+    - behavior

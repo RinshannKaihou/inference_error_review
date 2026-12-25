@@ -4,7 +4,7 @@ slug: fla_gdn_fwd_chunk32_zero_scale_sentinel
 aliases: []
 title: GDN 前向把显式零缩放当作跳过乘法的标志
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 算子/内核
@@ -14,7 +14,7 @@ cause:
 effect:
   objects:
   - 数值结果
-  detail: 当缩放前结果非零时，显式 scale=±0.0 的输出 o 本应全零，实际与 scale=1 一致。正式 1000 例有 16 例失败，另有 4 例非零输出落在容差内。
+  detail: 当 chunk_size=32、缩放前 o 非零且显式 scale=+0.0 或 -0.0 时，算子执行成功，仍输出未缩放的注意力结果。正式轮中 16 例判错，另 4 例输出非零却因幅值小而通过；单独 24 例定向轮有 6 例失败，两轮分开计数。
   visibility: 静默错误
 mitigation:
   detect: 固定同一组输入，确保 scale=1 时输出非零。分别传 +0.0、-0.0，逐元素检查 o 为零，再以单位、非单位及省略参数作对照。
@@ -43,15 +43,29 @@ migration:
   method: scan
   scanned: '2026-12-23'
   audit:
-    round: daily-audit-2026-12-24
+    source_check:
+      sha256: d1c3102c17285202c80b71a8f3bb7358eb511b6868fedeebad3402234da9dc9c
+      models:
+      - kimi-k3.1-pro
+      - glm-5.3
+    round: daily-audit-2026-12-25
     base:
     - glm-5.3-flash
     - deepseek-v4.1-flash
     - qwen3.8-flash
     panel: []
     rewritten:
-    - behavior
-    issue_unfixed:
     - detail
-    held:
-    - issue_unfixed
+    previous:
+      round: daily-audit-2026-12-24
+      base:
+      - glm-5.3-flash
+      - deepseek-v4.1-flash
+      - qwen3.8-flash
+      panel: []
+      rewritten:
+      - behavior
+      issue_unfixed:
+      - detail
+      held:
+      - issue_unfixed

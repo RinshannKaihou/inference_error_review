@@ -15,8 +15,8 @@ effect:
   objects:
   - 数值结果
   - 输出分布
-  detail: Ascend 950PR、CANN 环境，simt_only 下 tl.maximum/minimum、clamp、max/min 归约在 fp32/fp16/bf16 对 NaN 与非 NaN 返回 NaN（应为非 NaN）；simd 正常，无报错。
-  visibility: 静默错误
+  detail: Ascend 950PR、triton-ascend，compile_mode='simt_only' 下，tl.maximum/minimum、clamp、max/min 归约在 fp32/fp16/bf16 对 NaN 与非 NaN 返回 NaN（应为非 NaN）；simd 正常，无报错。
+  visibility: 数值异常
 mitigation:
   detect: 待定
   fix: 待定（issue open，未见修复 PR）
@@ -39,3 +39,27 @@ original:
 migration:
   method: scan
   scanned: '2026-12-24'
+  audit:
+    source_check:
+      sha256: 2d6038768203e5f3eb9d85d1e045e6af5899b652f4ac7d0bdb32045fb926210a
+      models:
+      - kimi-k3.1-pro
+      - glm-5.3
+      held: source_disputed
+    round: daily-audit-2026-12-25
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    corrected:
+      visibility:
+        from: 静默错误
+        to: 数值异常
+    rewritten:
+    - detail
+    held:
+    - source_disputed

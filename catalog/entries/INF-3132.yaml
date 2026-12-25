@@ -4,13 +4,13 @@ slug: fla_gdn_fwdh_preload_initial_state_bf16
 aliases: []
 title: GDN Preload 把 FP32 初态提前舍入为 BF16
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 算子/内核
     stack: cann
     component: GDN FwdH Preload
-  behavior: arch35 Preload 路径先把 FP32 初态经 CAST_RINT 写入 BF16 的 gmH，再升精参与更新。即使状态增量为零，也无法恢复舍去的有效位。
+  behavior: GDN FwdH Preload 分支在 useGk=false、V=128 时先将 FP32 初态转为低精度写入 gmH，后续读出升为 FP32 参与状态更新，无法还原原始尾数。
 effect:
   objects:
   - KV状态
@@ -55,16 +55,30 @@ migration:
     - evidence
     - original.notes
   audit:
-    round: daily-audit-2026-12-24
+    source_check:
+      sha256: 03ea4aa798a88e19187c06eac8955d994fb2a63a71d52b483e60469d45fa422b
+      models:
+      - kimi-k3.1-pro
+      - glm-5.3
+    round: daily-audit-2026-12-25
     base:
     - glm-5.3-flash
     - deepseek-v4.1-flash
     - qwen3.8-flash
-    panel:
-    - kimi-k3.1-pro
-    - glm-5.3
-    - qwen3.8-max
-    issue_unfixed:
+    panel: []
+    rewritten:
     - behavior
-    held:
-    - issue_unfixed
+    previous:
+      round: daily-audit-2026-12-24
+      base:
+      - glm-5.3-flash
+      - deepseek-v4.1-flash
+      - qwen3.8-flash
+      panel:
+      - kimi-k3.1-pro
+      - glm-5.3
+      - qwen3.8-max
+      issue_unfixed:
+      - behavior
+      held:
+      - issue_unfixed

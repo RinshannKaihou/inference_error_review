@@ -4,7 +4,7 @@ slug: npu_inductor_div_floor_mixed_broadcast_miscompile
 aliases: []
 title: Inductor div floor 混合广播误编译 NaN
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 编译器
@@ -39,3 +39,18 @@ original:
 migration:
   method: scan
   scanned: '2026-12-24'
+  audit:
+    source_check:
+      sha256: e3a1f87b8210406d3f8b589380e8866e8d143ba42b7d70c6659e83d81ecf7606
+      models:
+      - kimi-k3.1-pro
+      - glm-5.3
+    round: daily-audit-2026-12-25
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max

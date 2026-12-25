@@ -15,7 +15,7 @@ effect:
   objects:
   - 数值结果
   - 输出分布
-  detail: Ascend 950PR、CANN 9.2.0-beta.2，2e8 样本下 FP64 p=1.19e-7 命中 0（期望 23.8），p=1-1e-7 零值也 0；FP32/FP16/BF16 正常；tensor 路径对 NaN/Inf/-0.5/1.5 静默返回 0/1。
+  detail: 2e8样本：FP64 tensor路径p<2^-23命中归0，同种子1-1e-7零值18/2e8(+80%)；scalar路径p≤6e-8命中恒0、1-1e-7零值恒0；FP32/BF16/FP16正常；tensor路径NaN/Inf/-0.5/1.5静默返回0/1。
   visibility: 静默错误
 mitigation:
   detect: 待定
@@ -41,3 +41,23 @@ original:
 migration:
   method: scan
   scanned: '2026-12-24'
+  audit:
+    source_check:
+      sha256: c921a96103f0f709667abebe7ee40105933c7f12c9f2ca573b8e6579ba7d8d42
+      models:
+      - kimi-k3.1-pro
+      - glm-5.3
+      held: source_disputed
+    round: daily-audit-2026-12-25
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    rewritten:
+    - detail
+    held:
+    - source_disputed

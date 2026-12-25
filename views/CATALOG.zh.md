@@ -3,12 +3,12 @@
 > 本文件由 `python3 tools/catalog_tool.py build` 从 `catalog/entries/*.yaml` 生成，**不要手改**。
 > 字段说明见 `catalog/SCHEMA.md`，受控词表见 `catalog/vocab.yaml`。
 
-共 3200 条；状态：active 3087、merged 15、pending_audit 38、retired 60
+共 3200 条；状态：active 3094、merged 15、pending_audit 31、retired 60
 
 | 原因子系统 | 条数 |
 |---|---|
 | 硬件 | 23 |
-| 算子/内核 | 1101 |
+| 算子/内核 | 1102 |
 | 编译器 | 240 |
 | 运行时/执行 | 153 |
 | 集合通信 | 56 |
@@ -17,7 +17,7 @@
 | 调度/服务 | 108 |
 | 输出解析 | 83 |
 | 解码/采样 | 184 |
-| 量化 | 318 |
+| 量化 | 319 |
 | 位置编码 | 58 |
 | 分词/模板 | 38 |
 | 模型定义 | 60 |
@@ -25,7 +25,7 @@
 | 数据管线 | 5 |
 | 优化器 | 4 |
 | 损失计算 | 3 |
-| MoE路由 | 70 |
+| MoE路由 | 68 |
 | 重计算/卸载 | 8 |
 | RL训练回路 | 1 |
 | 观测/评测 | 73 |
@@ -11962,7 +11962,7 @@
 `故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-22
 
 - **原因对象**：算子/内核 / cann / SMLA metadata 960
-- **原因行为**：metadata 分核在剩余成本归零时结束，末尾 batch 无有效 KV/query 落在所有 FA 任务外，前向不做空行写回，AttentionOut 与 SoftmaxLse 保留输出缓冲原值。
+- **原因行为**：SparseFlashMlaMetadata 在剩余计算成本归零时结束分核，末尾 batch 若无有效 KV 或有效 query 可能不在任何 FA 任务范围内，前向 kernel 无法执行这些行的空行写回。
 - **影响对象**：数值结果；输出内容（静默错误）
 - **影响详情**：960DT TND 尾部 KV 空、BSND 尾部或全 Q 空时 AttentionOut/SoftmaxLse 末行保留预填值（HCA 8 行、OSP 5 行），eager 与 aclgraph 结果不一致；无报错。
 - **改进措施**：检测 待定；修复 修复 PR https://gitcode.com/cann/ops-transformer/merge_requests/20329 （merged，补 960 metadata 空行覆盖；发布未核实）
@@ -12094,12 +12094,12 @@
 
 ### INF-3129 `fla_gdn_fwd_chunk32_zero_scale_sentinel` GDN 前向把显式零缩放当作跳过乘法的标志
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-23
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-23
 
 - **原因对象**：算子/内核 / cann / ChunkGatedDeltaRuleFwd
 - **原因行为**：前向分块长度32时，缩放值既作为接口数值参数，又在输出转换函数中充当无需缩放的标记；浮点比较对正零和负零均为真，两个合法输入都会漏乘。
 - **影响对象**：数值结果（静默错误）
-- **影响详情**：当缩放前结果非零时，显式 scale=±0.0 的输出 o 本应全零，实际与 scale=1 一致。正式 1000 例有 16 例失败，另有 4 例非零输出落在容差内。
+- **影响详情**：当 chunk_size=32、缩放前 o 非零且显式 scale=+0.0 或 -0.0 时，算子执行成功，仍输出未缩放的注意力结果。正式轮中 16 例判错，另 4 例输出非零却因幅值小而通过；单独 24 例定向轮有 6 例失败，两轮分开计数。
 - **改进措施**：检测 固定同一组输入，确保 scale=1 时输出非零。分别传 +0.0、-0.0，逐元素检查 o 为零，再以单位、非单位及省略参数作对照。；修复 https://github.com/flashserve/flash-linear-attention-npu/pull/1537 已合入 main，https://github.com/flashserve/flash-linear-attention-npu/pull/1538 已回移 v26.11.0 分支。非单位缩放先做 FP32 乘法再转 BF16。正式发布待核。
 - **来源**：https://github.com/flashserve/flash-linear-attention-npu/issues/1549；https://github.com/flashserve/flash-linear-attention-npu/pull/1537；https://github.com/flashserve/flash-linear-attention-npu/pull/1538
 
@@ -12128,10 +12128,10 @@
 
 ### INF-3132 `fla_gdn_fwdh_preload_initial_state_bf16` GDN Preload 把 FP32 初态提前舍入为 BF16
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-23
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-23
 
 - **原因对象**：算子/内核 / cann / GDN FwdH Preload
-- **原因行为**：arch35 Preload 路径先把 FP32 初态经 CAST_RINT 写入 BF16 的 gmH，再升精参与更新。即使状态增量为零，也无法恢复舍去的有效位。
+- **原因行为**：GDN FwdH Preload 分支在 useGk=false、V=128 时先将 FP32 初态转为低精度写入 gmH，后续读出升为 FP32 参与状态更新，无法还原原始尾数。
 - **影响对象**：KV状态；隐状态（静默错误）
 - **影响详情**：报告中 T=1 的普通用例出现终态超差。维护者另在 A5 零更新时确认 FP32 初态损失精度，高精度和分阶段参考均保留初态。
 - **改进措施**：检测 令 useGk=false、V=128，构造不能由 BF16 精确表示的 FP32 初态及零更新。比较终态与初态，并同时对照初态经 BF16 往返的结果。；修复 待定。维护者确认 A5 的额外精度损失，拟检查 Preload 的精度传递。未确认修复已合入或发布。
@@ -12478,7 +12478,7 @@
 `故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-23
 
 - **原因对象**：算子/内核 / torch_npu / Tensor.cumsum_ (aclops)
-- **原因行为**：jit_compile=True 时连续 FP32 张量沿最后一维原地 cumsum_，aclops cumsum_out 缺少 self.is_same(result) 别名保护，原地结果被静默清零。
+- **原因行为**：jit_compile=True 时，对连续 FP32 张量执行原地 Tensor.cumsum_(dim=-1)，接口正常返回但张量被静默清零。
 - **影响对象**：数值结果；隐状态（静默错误）
 - **影响详情**：Ascend 310P3、jit_compile=True，FP32 连续张量 cumsum_(dim=-1) 正常返回但结果全 0；非原地 torch.cumsum 或 jit_compile=False 与 CPU 完全一致，无报错。
 - **改进措施**：检测 待定；修复 待定（issue open，未见修复 PR）
@@ -12502,7 +12502,7 @@
 `故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-23
 
 - **原因对象**：算子/内核 / cann / aclnnInplaceUniform
-- **原因行为**：FP16/BF16 uniform 将舍入后触及禁用上端点 to 的样本直接回绕为下端点 from，端点概率与 CDF 严重偏移；FP64 随机源有效尾数仅 23-bit。
+- **原因行为**：FP16/BF16 uniform 将舍入后触及禁用上端点 to 的样本回绕为下端点 from；FP64 输出低 30 位恒为 0，有效精度仅 23 bit。
 - **影响对象**：数值结果；输出分布（静默错误）
 - **影响详情**：Ascend 950PR [0,1) BF16 顶值概率误差 33.25%、FP16 32.19%，丢失质量堆到 0；[-5,5) BF16 P(Y=-5)=0.003115（目标 0.001563）；[100,101) 两码字各 50%/50%（目标 25/75）；FP64 尾数仅 23-bit。
 - **改进措施**：检测 待定；修复 待定（issue open，未见修复 PR）
@@ -12514,8 +12514,8 @@
 `故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-23
 
 - **原因对象**：算子/内核 / cann / aclnnMultinomial
-- **原因行为**：replacement=True 路径在 BF16/FP16 下直接做 cumsum 与 CDF 归一化，大数吃小数并叠加 uniform 端点缺失，使小权重类别概率归零、中权重概率偏斜。
-- **影响对象**：数值结果；输出分布（静默错误）
+- **原因行为**：replacement=True 路径在 BF16/FP16 低精度下直接做 cumsum 与 CDF 归一化，存在大数吃小数与粗粒度量化，并叠加 uniform 端点 1/512、1/4096 缺失。
+- **影响对象**：输出分布；数值结果（静默错误）
 - **影响详情**：Ascend 950PR，weights=[1,w2] 时 BF16 w2≤0.0039 或 FP16 w2≤0.00048，200 万次有放回采样中小类命中恒 0；1% 权重类别命中率偏斜 -40%~+50%，接口不报错。
 - **改进措施**：检测 待定；修复 待定（issue open，未见修复 PR）
 - **来源**：https://gitcode.com/cann/ops-math/issues/6518
@@ -12523,10 +12523,10 @@
 
 ### INF-3169 `ascend950_randint_modulo_bias_oob` 950 randint 模偏差与越界输出
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-23
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-23
 
 - **原因对象**：算子/内核 / cann / aclnnInplaceRandom
-- **原因行为**：int64 大区间用 uint64_rand % width 直接映射未做拒绝采样，整除余数造成 6%–25% 模偏差；FP32 超出 2^24 仅告警不拦截，输出越界且奇偶失衡。
+- **原因行为**：int64 宽度与 2^64 同量级且不整除时直接 uint64_rand % width，未做拒绝采样或 Lemire 无偏缩放；FP32 超出 [-2^24,2^24] 仅发 UserWarning 未拦截。
 - **影响对象**：数值结果；输出分布（静默错误）
 - **影响详情**：Ascend 950PR，[0,3*2^60) 事件偏差 6.24%、[0,3*2^61) 达 24.98%；torch.randint(2^24+1,2^24+257,dtype=float32) 50 万样本出现 3,886 个小于 low 的越界值且奇偶比异常，仅告警。
 - **改进措施**：检测 待定；修复 待定（issue open，未见修复 PR）
@@ -12537,7 +12537,7 @@
 
 `故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-23
 
-- **原因对象**：算子/内核 / cann / MaskedSoftmaxWithRelPos
+- **原因对象**：算子/内核 / cann / MaskedSoftmaxRelPosBias
 - **原因行为**：Ascend 950PR 小末维 S2≤16 且单核多轮时，S1Bias/BWNS1/BWN 等 arch35 内核输出行严重失真、有限输入产生 NaN，且同输入跨轮结果漂移。
 - **影响对象**：数值结果；输出分布（数值异常）
 - **影响详情**：Ascend950PR、CANN 9.3.0，S2≤16 多轮循环下 21/300 失败：如 x=(1,2,4,12,16) 40/96 行失真（NPU 0.2594 vs 参考 0.6481），fp16/bf16 有限输入输出 NaN 且跨轮非确定，接口返回成功。
@@ -12555,23 +12555,12 @@
 - **改进措施**：检测 待定；修复 待定（issue open，未见修复 PR）
 - **来源**：https://gitcode.com/cann/ops-nn/issues/13711
 
-### INF-3172 `quantflashattn_d72_kv_tail_precision` QuantFlashAttn INT8 D72 KV 尾块精度异常
-
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-23
-
-- **原因对象**：算子/内核 / cann / QuantFlashAttn
-- **原因行为**：原生 D72 路径 MM1 按 16 列对齐装载 L0B、计算宽度 N 又按 32 对齐，跨 K 分组读取偏移错误，部分 KV 尾块注意力 Out 与 LSE 偏差。
-- **影响对象**：数值结果；输出分布（静默错误）
-- **影响详情**：Ascend A3、CANN 9.2.0，INT8 Prefill 原生 D72 在 SeqK 除 32 余 1–16 时 Out 最大绝对误差 7.62、LSE 10.37；补零到 D96 的等价输入正常。BNSD/BSND 与短/长 KV 均复现。
-- **改进措施**：检测 待定；修复 主线修复 PR !20453（merged），9.3.0 回合 !20459（merged）；正式发布未核实。https://gitcode.com/cann/ops-transformer/merge_requests/20453
-- **来源**：https://gitcode.com/cann/ops-transformer/issues/10259；https://gitcode.com/cann/ops-transformer/merge_requests/20453；https://gitcode.com/cann/ops-transformer/merge_requests/20459
-
 ### INF-3173 `moe_token_permute_ep_ub_gap_unwritten` MoeTokenPermuteWithEp UB 缝隙静默未写
 
 `故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-23
 
 - **原因对象**：算子/内核 / cann / MoeTokenPermuteWithEp
-- **原因行为**：topK≥255 时单 token 对齐字节落入 UB 剩余缝隙窗，tiling 未覆盖该窗，permuteTokensOut/permuteProbsOut 整块未写或触发核异常。
+- **原因行为**：topK≥255 且单 token 对齐字节落入 UB 缝隙窗时，MoeTokenPermuteWithEp 存在处理缺陷。
 - **影响对象**：数值结果；输出内容（静默错误）
 - **影响详情**：Ascend950PR，topK=512 且 fp32 cols 30705–31224（fp16/bf16 61409–62448）时输出保持预置 1.0 未写（tk=5/6），部分 tk 触发 507035；sortedIndicesOut 正确。
 - **改进措施**：检测 待定；修复 待定（issue open，未见修复 PR）
@@ -12584,7 +12573,7 @@
 - **原因对象**：算子/内核 / cann / FlashDecode LSE reduce
 - **原因行为**：FlashDecode 规约固定每批 8 行，每行每分片 LSE 占 32B，6KiB 缓冲在 KV 分片数 >24 时 CopyLseIn 写入与 VF 末分片向量加载均越界覆盖相邻缓冲。
 - **影响对象**：数值结果；输出分布（静默错误）
-- **影响详情**：Ascend 950 arch35、CANN 9.3.0，KV 方向切分 fdS2SplitNum>24（如 36 核 K=25..36）时 CopyLseIn 写 6400B>6144B，末分片向量加载越界 256B，可污染 output/softmax_lse；无报错。
+- **影响详情**：Ascend 950 arch35、CANN9.3.0，FlashDecode规约KV分片K>24（AIC>24）：CopyLseIn按K×256B写入超6144B（如K=25写6400B），末分片起点固定读256B越界；output/softmax_lse可错、接口不报错，越界检测工具下可能暴露
 - **改进措施**：检测 待定；修复 修复 PR !20438（open，9.3.0 回合，主线 !20400）：按 fdS2SplitNum 动态限行并尾批处理；未上板，发布未核实。https://gitcode.com/cann/ops-transformer/merge_requests/20438
 - **来源**：https://gitcode.com/cann/ops-transformer/issues/10216；https://gitcode.com/cann/ops-transformer/merge_requests/20438
 
@@ -12593,7 +12582,7 @@
 `故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-23
 
 - **原因对象**：算子/内核 / cann / A5 sparse attention sinks
-- **原因行为**：A5 对无可见 KV 的 Q 行跳过计算并保留初始化统计量；带 sinks 时常量初值未按 sinks 绑定，连续多行 LSE/softmax 统计与预期不符且 attention 仍为 0。
+- **原因行为**：带 sinks 时，A5 稀疏注意力对无可见 KV 的空 Q 行跳过计算，连续多行的统计量初始化仍保留原常量初值，未按 sinks 绑定。
 - **影响对象**：数值结果；输出分布（静默错误）
 - **影响详情**：Ascend 950DT、CANN 9.3.0，带 sinks 且部分 Q 行无可见 KV 时，空行统计量未初始化为 sinks（softmax_max=sinks、softmax_sum=1、LSE=sinks），LSE 与预期不符且 attention 为 0；无 sinks 正常。
 - **改进措施**：检测 待定；修复 修复 PR !20442（open）：初始化输出前绑定 sinks，按查询头分组广播到 BSND/TND 统计输出；450 组真机初始化与 468 组内核用例通过；合入/发布未核实。https://gitcode.com/cann/ops-transformer/merge_requests/20442
@@ -12626,7 +12615,7 @@
 `故障` · `pending_audit` · `documented` · `var` · 发现 2026-12-23
 
 - **原因对象**：算子/内核 / cann / FIA arch31 layout traits
-- **原因行为**：FIA arch31 的 q/k/out/mm2/p 等 GM 偏移用 uint32 操作数相乘后再赋给 uint64 字段；元素偏移超过 2^32-1 时回绕，kernel 读写错误 GM 地址。
+- **原因行为**：FIA arch31 BNSD 的 q/mm2Res/out/k GM 偏移及所有 layout 的 pGmOffset 先用 uint32 相乘再赋 uint64，偏移超 2^32-1 时回绕。
 - **影响对象**：数值结果（静默错误）
 - **影响详情**：Ascend 910_93（arch31）、CANN 9.2.1，BNSD layout 且 B*H*S1*D>2^32（如 B=128,H=32,S1=8192,D=256）时偏移乘法回绕，kernel 访问错误 GM 地址，结果错误或越界；无结构化错误码。
 - **改进措施**：检测 待定；修复 待定（issue open；建议统一以 uint64_t 计算偏移，未见修复 PR）
@@ -12635,11 +12624,11 @@
 
 ### INF-3188 `vllm_ascend_kda_unmasked_pgk_and_int32_offsets` KDA p_gk 未掩码读与指针偏移溢出
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-23
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-23
 
 - **原因对象**：算子/内核 / vllm-ascend / KDA Triton kernels
-- **原因行为**：KDA Triton 内核 p_gk 载入未加 mask_k 越界读；chunk_delta_h/kda 多处指针偏移在 int32 相乘后才转 int64，≥2^31 时回绕，h/o 被写坏。
-- **影响对象**：数值结果；KV状态（静默错误）
+- **原因行为**：KDA Triton 内核 p_gk 载入未加 mask_k；chunk_delta_h/kda 多处指针偏移先在 int32 相乘或计算，≥2^31 时溢出。
+- **影响对象**：KV状态；数值结果（静默错误）
 - **影响详情**：Ascend 910C、K=96/BK=128 等非 2 次幂 K 时 p_gk 越界读把 NaN 传入 b_h/o/ht；boh*H*V*K≥2^31（如 4096×32×128×128≈4.3GB fp16）偏移回绕丢/坏 h；无报错。
 - **改进措施**：检测 待定；修复 修复 PR #27821（open）：p_gk 加 mask_k，偏移乘法前提升 int64；已加 NPU 回归测试，合入/发布未核实。https://github.com/vllm-project/vllm-ascend/pull/27821
 - **来源**：https://github.com/vllm-project/vllm-ascend/pull/27821
@@ -12662,10 +12651,21 @@
 - **原因对象**：算子/内核 / cann / aclnnBernoulli
 - **原因行为**：Ascend 950 Bernoulli 的 FP64 路径受 23-bit 均匀源限制，p<2^-23 与 1-p 极小概率命中截断为 0；tensor 路径还放行 NaN/越界概率。
 - **影响对象**：数值结果；输出分布（静默错误）
-- **影响详情**：Ascend 950PR、CANN 9.2.0-beta.2，2e8 样本下 FP64 p=1.19e-7 命中 0（期望 23.8），p=1-1e-7 零值也 0；FP32/FP16/BF16 正常；tensor 路径对 NaN/Inf/-0.5/1.5 静默返回 0/1。
+- **影响详情**：2e8样本：FP64 tensor路径p<2^-23命中归0，同种子1-1e-7零值18/2e8(+80%)；scalar路径p≤6e-8命中恒0、1-1e-7零值恒0；FP32/BF16/FP16正常；tensor路径NaN/Inf/-0.5/1.5静默返回0/1。
 - **改进措施**：检测 待定；修复 待定（issue open，未见修复 PR）
 - **来源**：https://gitcode.com/cann/ops-math/issues/6519
 - **关联**：cross:TRN-1155
+
+### INF-3193 `trtllm_llama4_minlatency_moe_negative_logit_score` LLaMA4 min-latency MoE 负 logit 路由分错
+
+`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-23
+
+- **原因对象**：算子/内核 / tensorrt-llm / Llama4MoE top-1 sort
+- **原因行为**：内核为按整数排序BF16位，负logit的magnitude位被翻转，规约后未撤销；128个router logit最大值为负时专家索引仍正确，但top_logit被解成另一数，sigmoid(top_logit)计算的路由分数错误。
+- **影响对象**：数值结果；输出分布（静默错误）
+- **影响详情**：TRT-LLM llama4 min-latency 内核：top logit -1.0 解成 -3.984（score 0.018/0.269），-8.0 解成 -0.498（0.378/0.0003）；索引对但 MoE 输出按错 score 缩放；符号执行发现，未上 GPU。
+- **改进措施**：检测 待定；修复 待定（issue open；建议解码时翻回并改用符号位；未合入/发布）
+- **来源**：https://github.com/NVIDIA/TensorRT-LLM/issues/24571
 
 ### INF-3196 `sglang_dcp_lse_combine_empty_shard_nan_propagation` DCP LSE combine 空分片 NaN 乘零传播
 
@@ -12693,13 +12693,24 @@
 
 `故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-23
 
-- **原因对象**：算子/内核 / cann / aclnnInplaceExponential
+- **原因对象**：算子/内核 / cann / Tensor.exponential_
 - **原因行为**：Ascend 950 FP64 exponential_ 受 23-bit 均匀源限制，右尾卡在 23ln2 违反 1e-7 预算；u=0 被钳为 DBL_MIN 造成左端质量堆积。
 - **影响对象**：数值结果；输出分布（静默错误）
 - **影响详情**：Ascend 950PR：FP64 exponential_ 2e8 样本 max 卡 15.94238515，>23ln2 为 0（期望 11.92）；<1e-10 命中 21 次（期望 0.02）全落 DBL_MIN；FP16/BF16/FP32 左端缺 (0,2^-24)。
 - **改进措施**：检测 待定；修复 待定（issue open，未见修复 PR）
 - **来源**：https://gitcode.com/cann/ops-math/issues/6520
 - **关联**：cross:TRN-1155
+
+### INF-3200 `ops_transformer_moe_unpermute_ep_no_probs_unwritten_nan` MoeTokenUnpermuteWithEp 无 probs 静默未写回
+
+`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-23
+
+- **原因对象**：算子/内核 / cann / MoeTokenUnpermuteWithEp
+- **原因行为**：Host Tiling 在无 probs 且 numTopk*4>remainMemorySpace 时零分块，输出 171,552 元素全未写回；kernel 对 probs==0 的 ±Inf/NaN 短路成 0 丢 NaN。
+- **影响对象**：数值结果；隐状态（静默错误）
+- **影响详情**：Ascend 950PR、CANN 9.3.0：无 probs、hidden=16/20992、topK 跨余量（如 3072）时 out 全保持预置 1.0（171,552/171,552），接口返回 0；probs=0 含 NaN/Inf 时输出 0 而非 NaN（150 处丢失）。
+- **改进措施**：检测 待定；修复 待定（issue open，未见修复 PR）
+- **来源**：https://gitcode.com/cann/ops-transformer/issues/10315
 
 ## 编译器
 
@@ -15378,7 +15389,7 @@
 - **原因对象**：编译器 / torchair / aten.gelu ge_converter
 - **原因行为**：aten.gelu ge_converter 忽略 approximate 属性，始终下发只能算精确 erf 的 GE Gelu；approximate='tanh' 被静默编译为精确 GELU。
 - **影响对象**：数值结果；输出分布（静默错误）
-- **影响详情**：Ascend torchair 图模式、GELU(approximate='tanh')（GPT-2/Gemma 等）：x=1.0 abs diff 1.53e-4、x=3.0 4.12e-4，远超 fp16/bf16/fp32 阈值；不报错，eager 与图结果不一致。
+- **影响详情**：Ascend torchair 图模式、GELU(approximate='tanh')（GPT-2/Gemma 等）：不报错，eager 与图结果不一致；x=1.0 abs diff 1.53e-4、x=3.0 4.12e-4，超过 fp16/bf16 乃至严格 fp32 阈值。
 - **改进措施**：检测 待定；修复 修复 PR !4365（open）：tanh 改下发 ge.GeluV2(approximate='tanh')，none 保持 ge.Gelu；合入/发布未核实。https://gitcode.com/Ascend/torchair/merge_requests/4365
 - **来源**：https://gitcode.com/Ascend/torchair/merge_requests/4365
 - **关联**：cross:TRN-1164
@@ -15401,14 +15412,14 @@
 
 - **原因对象**：编译器 / triton-ascend / simt_only maximum/minimum
 - **原因行为**：Ascend 950PR 的 simt_only 模式编译 tl.maximum/minimum 时忽略 PropagateNan.NONE，含 NaN 按 ALL 返回 NaN 而非另一操作数。
-- **影响对象**：数值结果；输出分布（静默错误）
-- **影响详情**：Ascend 950PR、CANN 环境，simt_only 下 tl.maximum/minimum、clamp、max/min 归约在 fp32/fp16/bf16 对 NaN 与非 NaN 返回 NaN（应为非 NaN）；simd 正常，无报错。
+- **影响对象**：数值结果；输出分布（数值异常）
+- **影响详情**：Ascend 950PR、triton-ascend，compile_mode='simt_only' 下，tl.maximum/minimum、clamp、max/min 归约在 fp32/fp16/bf16 对 NaN 与非 NaN 返回 NaN（应为非 NaN）；simd 正常，无报错。
 - **改进措施**：检测 待定；修复 待定（issue open，未见修复 PR）
 - **来源**：https://github.com/triton-lang/triton-ascend/issues/4035
 
 ### INF-3192 `npu_inductor_div_floor_mixed_broadcast_miscompile` Inductor div floor 混合广播误编译 NaN
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-23
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-23
 
 - **原因对象**：编译器 / torch_npu / inductor div floor
 - **原因行为**：上游 isinf/isnan select 守卫链在 triton-ascend 混合广播 tile 上误编译，产生伪活 lane/整行 NaN；in-place div_ 注册未覆写仍走误编译路径。
@@ -23199,7 +23210,7 @@
 
 ### INF-3190 `vllm_ascend_kimi_k3_dspark_memcache_kda_state_lost` Kimi K3 DSpark 多步解码丢 KDA 状态
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-23
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-23
 
 - **原因对象**：KV缓存 / vllm-ascend / Kimi K3 KDA Memcache
 - **原因行为**：DSpark 多步 decode 复用 Memcache layerwise 共享缓冲时，Step3 恢复的 KDA 状态未按 Step2 接受结果选择，8 个候选只传首个，卷积历史错配。
@@ -30977,6 +30988,17 @@
 - **来源**：https://github.com/sgl-project/sglang/pull/60620
 - **关联**：var:INF-2974
 
+### INF-3172 `quantflashattn_d72_kv_tail_precision` QuantFlashAttn INT8 D72 KV 尾块精度异常
+
+`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-23
+
+- **原因对象**：量化 / cann / QuantFlashAttn
+- **原因行为**：原生 D72 路径 MM1 按 16 列对齐装载 L0B，计算宽度 N 又按 32 对齐，跨 K 分组读取偏移错误。
+- **影响对象**：数值结果；输出分布（静默错误）
+- **影响详情**：Ascend A3、CANN 9.2.0，INT8 Prefill 原生 D72 在 SeqK 除 32 余 1–16 时 Out 最大绝对误差 7.62、LSE 10.37；补零到 D96 的等价输入正常。BNSD/BSND 与短/长 KV 均复现。
+- **改进措施**：检测 待定；修复 主线修复 PR !20453（merged），9.3.0 回合 !20459（merged）；正式发布未核实。https://gitcode.com/cann/ops-transformer/merge_requests/20453
+- **来源**：https://gitcode.com/cann/ops-transformer/issues/10259；https://gitcode.com/cann/ops-transformer/merge_requests/20453；https://gitcode.com/cann/ops-transformer/merge_requests/20459
+
 ### INF-3180 `vllm_ascend_310p_deq_scale_bits_truncated` 310P deq_scale 载入截断致缩放归零
 
 `故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-23
@@ -32742,12 +32764,12 @@
 
 ### INF-3195 `zaya1_fp16_qk_norm_overflow_zero_head` ZAYA1-8B FP16 QK norm 溢出清零整头
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-23
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-23
 
 - **原因对象**：模型定义 / transformers / ZayaQKNorm
 - **原因行为**：ZAYA1-8B 的 ZayaQKNorm 在 FP16 下计算 key L2 范数时平方和溢出为 inf，归一化把整头 key 归零；BF16 正常。
 - **影响对象**：数值结果；输出内容（静默错误）
-- **影响详情**：ZAYA1-8B、transformers 5.25/5.27、PyTorch 2.14、FP16 eager：层0两 key head 之一 11/11 token 全零；K 最大 31072、FP32 范数 1.85e5 溢出 inf，BF16 正常；logits 仍有限，无报错。
+- **影响详情**：ZAYA1-8B、transformers 5.25/5.27、PyTorch 2.14、显式FP16 eager：首步两key head之一11/11 token全零；K最大31072，FP32范数185252.8，FP16 raw norm inf；BF16正常，logits有限，无报错。
 - **改进措施**：检测 待定；修复 相关修复 PR #52356（open）：ZayaQKNorm 改 FP32 计算避免 FP16 溢出；合入/发布未核实。https://github.com/huggingface/transformers/pull/52356
 - **来源**：https://github.com/huggingface/transformers/issues/52332
 
@@ -33525,7 +33547,7 @@
 
 - **原因对象**：权重/检查点 / mindspore / MSAdapter configs
 - **原因行为**：MSAdapter 的 support_bf16() 只认 ascend910b/910_93，对 ascend950 返回 False，使 BF16 张量在 torch.save/load 往返时被转成 FP16。
-- **影响对象**：数值结果；模型权重（静默错误）
+- **影响对象**：模型权重；数值结果（静默错误）
 - **影响详情**：Ascend 950（soc_version=ascend950）、MindSpore next_gen/MSAdapter，BF16 张量经 torch.save/load 往返变 FP16；support_bf16() 返回 False，推理/训练检查点 dtype 静默降级，无报错。
 - **改进措施**：检测 待定；修复 待定（issue closed；修复 PR/发布未核实，关闭不等于修复）
 - **来源**：https://atomgit.com/mindspore/mindspore/issues/30012
@@ -34431,7 +34453,7 @@
 - **原因对象**：MoE路由 / cann / MoeGatingTopKSoftmax 310P
 - **原因行为**：310P 入口每个核都遍历全部分片且共用 count 偏移并发读写同一 scratch；CopyOut 按 kAlign 写后靠下一行覆盖，落后核把上一行尾部名次写进分片末行。
 - **影响对象**：数值结果；输出分布（不可复现）
-- **影响详情**：310P 上 FP16 [46,256]、k=8 同输入重复约 2000 次约 4 次专家 ID 错（等于上一行 topk(16) 第 9–16 名）；大 M 时专家 ID 变成连续行号；workspace 三段交错。无报错。
+- **影响详情**：310P 上 FP16 [46,256]、k=8 同输入重复约 2000 次约 4 次返回错误专家 ID，错误行值等于上一行 topk(16) 第 9–16 名；大 M（254/255/512/1024/2048/3584/4096 行）时专家 ID 变成连续行号。无报错。
 - **改进措施**：检测 待定；修复 修复 PR !20435（open）：按核唯一分片、修复 CopyOut 重叠与 workspace 三段交错；合入/发布未核实。https://gitcode.com/cann/ops-transformer/merge_requests/20435
 - **来源**：https://gitcode.com/cann/ops-transformer/merge_requests/20435
 
@@ -34446,28 +34468,6 @@
 - **改进措施**：检测 固定 F(x)=x²、x=4、w=[0.5,0.25,0.75,1]，仅切换 apply_router_weight_on_input，分别核对 F(w×x) 和 w×F(x)。；修复 截至 2026-12-24，#27869、#27887 均为未合入的修复 PR。输入已加权时避免 combine 重乘，保留本地专家掩码。作者分别报告 910B 和 910B4-1 验证，不代表已发布。
 - **来源**：https://github.com/vllm-project/vllm-ascend/issues/27828；https://github.com/vllm-project/vllm-ascend/pull/27869；https://github.com/vllm-project/vllm-ascend/pull/27887
 - **关联**：var:INF-3054
-
-### INF-3193 `trtllm_llama4_minlatency_moe_negative_logit_score` LLaMA4 min-latency MoE 负 logit 路由分错
-
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-23
-
-- **原因对象**：MoE路由 / tensorrt-llm / Llama4MoE top-1 sort
-- **原因行为**：llama4_moe_tp8ep1_min_latency 为整数排序翻转负 BF16 logit 的尾数位，规约解码时未翻回，负 logit 被解成另一数值，sigmoid 路由分数算错。
-- **影响对象**：数值结果；输出分布（静默错误）
-- **影响详情**：TRT-LLM llama4 min-latency 内核：top logit -1.0 解成 -3.984（score 0.018/0.269），-8.0 解成 -0.498（0.378/0.0003）；索引对但 MoE 输出按错 score 缩放；符号执行发现，未上 GPU。
-- **改进措施**：检测 待定；修复 待定（issue open；建议解码时翻回并改用符号位；未合入/发布）
-- **来源**：https://github.com/NVIDIA/TensorRT-LLM/issues/24571
-
-### INF-3200 `ops_transformer_moe_unpermute_ep_no_probs_unwritten_nan` MoeTokenUnpermuteWithEp 无 probs 静默未写回
-
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-23
-
-- **原因对象**：MoE路由 / cann / MoeTokenUnpermuteWithEp
-- **原因行为**：Host Tiling 在无 probs 且 numTopk*4>remainMemorySpace 时零分块，输出 171,552 元素全未写回；kernel 对 probs==0 的 ±Inf/NaN 短路成 0 丢 NaN。
-- **影响对象**：数值结果；隐状态（静默错误）
-- **影响详情**：Ascend 950PR、CANN 9.3.0：无 probs、hidden=16/20992、topK 跨余量（如 3072）时 out 全保持预置 1.0（171,552/171,552），接口返回 0；probs=0 含 NaN/Inf 时输出 0 而非 NaN（150 处丢失）。
-- **改进措施**：检测 待定；修复 待定（issue open，未见修复 PR）
-- **来源**：https://gitcode.com/cann/ops-transformer/issues/10315
 
 ## 重计算/卸载
 

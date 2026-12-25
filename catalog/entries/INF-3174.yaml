@@ -15,7 +15,7 @@ effect:
   objects:
   - 数值结果
   - 输出分布
-  detail: Ascend 950 arch35、CANN 9.3.0，KV 方向切分 fdS2SplitNum>24（如 36 核 K=25..36）时 CopyLseIn 写 6400B>6144B，末分片向量加载越界 256B，可污染 output/softmax_lse；无报错。
+  detail: Ascend 950 arch35、CANN9.3.0，FlashDecode规约KV分片K>24（AIC>24）：CopyLseIn按K×256B写入超6144B（如K=25写6400B），末分片起点固定读256B越界；output/softmax_lse可错、接口不报错，越界检测工具下可能暴露
   visibility: 静默错误
 mitigation:
   detect: 待定
@@ -41,3 +41,20 @@ original:
 migration:
   method: scan
   scanned: '2026-12-24'
+  audit:
+    source_check:
+      sha256: 14cd30db361ea00361af9486ce73f1e60e6f63f5596e2d34d4f7f612d91b11cd
+      models:
+      - kimi-k3.1-pro
+      - glm-5.3
+      held: source_disputed
+    round: daily-audit-2026-12-25
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel: []
+    rewritten:
+    - detail
+    held:
+    - source_disputed

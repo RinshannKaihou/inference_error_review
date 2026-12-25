@@ -15,7 +15,7 @@ effect:
   objects:
   - 数值结果
   - 输出分布
-  detail: Ascend torchair 图模式、GELU(approximate='tanh')（GPT-2/Gemma 等）：x=1.0 abs diff 1.53e-4、x=3.0 4.12e-4，远超 fp16/bf16/fp32 阈值；不报错，eager 与图结果不一致。
+  detail: Ascend torchair 图模式、GELU(approximate='tanh')（GPT-2/Gemma 等）：不报错，eager 与图结果不一致；x=1.0 abs diff 1.53e-4、x=3.0 4.12e-4，超过 fp16/bf16 乃至严格 fp32 阈值。
   visibility: 静默错误
 mitigation:
   detect: 待定
@@ -41,3 +41,23 @@ original:
 migration:
   method: scan
   scanned: '2026-12-24'
+  audit:
+    source_check:
+      sha256: 6fe6e127c60e5d25e7343014300364754b9e10efe06486cc3cd8a1780356e55a
+      models:
+      - kimi-k3.1-pro
+      - glm-5.3
+      held: source_disputed
+    round: daily-audit-2026-12-25
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    rewritten:
+    - detail
+    held:
+    - source_disputed

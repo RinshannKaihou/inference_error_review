@@ -7,10 +7,10 @@ kind: 故障
 status: pending_audit
 cause:
   objects:
-  - subsystem: 算子/内核
+  - subsystem: 量化
     stack: cann
     component: QuantFlashAttn
-  behavior: 原生 D72 路径 MM1 按 16 列对齐装载 L0B、计算宽度 N 又按 32 对齐，跨 K 分组读取偏移错误，部分 KV 尾块注意力 Out 与 LSE 偏差。
+  behavior: 原生 D72 路径 MM1 按 16 列对齐装载 L0B，计算宽度 N 又按 32 对齐，跨 K 分组读取偏移错误。
 effect:
   objects:
   - 数值结果
@@ -43,3 +43,27 @@ original:
 migration:
   method: scan
   scanned: '2026-12-24'
+  audit:
+    source_check:
+      sha256: 9f5f69a056316da6f5008bd946fbd8e0b3ef18d2478989f521b0979abb328cae
+      models:
+      - kimi-k3.1-pro
+      - glm-5.3
+      held: source_disputed
+    round: daily-audit-2026-12-25
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    corrected:
+      subsystem:
+        from: 算子/内核
+        to: 量化
+    rewritten:
+    - behavior
+    held:
+    - source_disputed

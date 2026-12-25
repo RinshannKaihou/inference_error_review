@@ -4,7 +4,7 @@ slug: zaya1_fp16_qk_norm_overflow_zero_head
 aliases: []
 title: ZAYA1-8B FP16 QK norm 溢出清零整头
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 模型定义
@@ -15,7 +15,7 @@ effect:
   objects:
   - 数值结果
   - 输出内容
-  detail: ZAYA1-8B、transformers 5.25/5.27、PyTorch 2.14、FP16 eager：层0两 key head 之一 11/11 token 全零；K 最大 31072、FP32 范数 1.85e5 溢出 inf，BF16 正常；logits 仍有限，无报错。
+  detail: ZAYA1-8B、transformers 5.25/5.27、PyTorch 2.14、显式FP16 eager：首步两key head之一11/11 token全零；K最大31072，FP32范数185252.8，FP16 raw norm inf；BF16正常，logits有限，无报错。
   visibility: 静默错误
 mitigation:
   detect: 待定
@@ -39,3 +39,20 @@ original:
 migration:
   method: scan
   scanned: '2026-12-24'
+  audit:
+    source_check:
+      sha256: 6b54c0112ca00ce71dab0acdb495ae9fcf48475c6c314d164cb8af87c323fea9
+      models:
+      - kimi-k3.1-pro
+      - glm-5.3
+    round: daily-audit-2026-12-25
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    rewritten:
+    - detail

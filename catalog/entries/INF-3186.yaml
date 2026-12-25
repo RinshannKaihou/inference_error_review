@@ -13,8 +13,8 @@ cause:
   behavior: MSAdapter 的 support_bf16() 只认 ascend910b/910_93，对 ascend950 返回 False，使 BF16 张量在 torch.save/load 往返时被转成 FP16。
 effect:
   objects:
-  - 数值结果
   - 模型权重
+  - 数值结果
   detail: Ascend 950（soc_version=ascend950）、MindSpore next_gen/MSAdapter，BF16 张量经 torch.save/load 往返变 FP16；support_bf16() 返回 False，推理/训练检查点 dtype 静默降级，无报错。
   visibility: 静默错误
 mitigation:
@@ -39,3 +39,24 @@ original:
 migration:
   method: scan
   scanned: '2026-12-24'
+  audit:
+    source_check:
+      held: source_unavailable
+      error: CalledProcessError
+    round: daily-audit-2026-12-25
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    corrected:
+      effect:
+        from: 数值结果
+        to: 模型权重
+    held:
+    - source_unavailable
+    uncertain:
+    - detail

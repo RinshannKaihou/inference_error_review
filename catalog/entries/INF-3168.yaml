@@ -10,11 +10,11 @@ cause:
   - subsystem: 算子/内核
     stack: cann
     component: aclnnMultinomial
-  behavior: replacement=True 路径在 BF16/FP16 下直接做 cumsum 与 CDF 归一化，大数吃小数并叠加 uniform 端点缺失，使小权重类别概率归零、中权重概率偏斜。
+  behavior: replacement=True 路径在 BF16/FP16 低精度下直接做 cumsum 与 CDF 归一化，存在大数吃小数与粗粒度量化，并叠加 uniform 端点 1/512、1/4096 缺失。
 effect:
   objects:
-  - 数值结果
   - 输出分布
+  - 数值结果
   detail: Ascend 950PR，weights=[1,w2] 时 BF16 w2≤0.0039 或 FP16 w2≤0.00048，200 万次有放回采样中小类命中恒 0；1% 权重类别命中率偏斜 -40%~+50%，接口不报错。
   visibility: 静默错误
 mitigation:
@@ -41,3 +41,29 @@ original:
 migration:
   method: scan
   scanned: '2026-12-24'
+  audit:
+    source_check:
+      sha256: da68646ad7954f4313f9ac4edf2f50f91bf1936f822b8e9a5ff344d071ef563f
+      models:
+      - kimi-k3.1-pro
+      - glm-5.3
+      held: source_disputed
+    round: daily-audit-2026-12-25
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    corrected:
+      effect:
+        from: 数值结果
+        to: 输出分布
+    rewritten:
+    - behavior
+    held:
+    - source_disputed
+    uncertain:
+    - detail

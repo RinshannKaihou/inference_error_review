@@ -35,6 +35,7 @@ evidence:
 relations:
 - kind: var
   target: INF-3054
+pattern: PAT-INF-0278
 original:
   mechanism: 'vllm-ascend #27828：Ascend 910B3、CANN 9.2.1、vLLM/vllm-ascend 0.30.0。top-1 AllGather MoE 的 TokenDispatcherWithAllGather 在 apply_router_weight_on_input=True 时先将输入乘 w，combine 又把同一权重作为 unpermute 的 probs，得到 w×F(w×x) 而不是 F(w×x)。固定平方专家 F(x)=x²、x=4、w=[0.5,0.25,0.75,1]，仅切换该开关。False 时 w×F(x) 预期与实测均为 [8,4,12,16]；True 时预期 [4,1,9,16]，实测 [2,0.25,6.75,16]。#27869 与 #27887 均提出跳过重复加权并保留本地专家掩码，报告了 NPU 对照；截至 2026-12-24 均未合入。'
   source: 2026-12-23 每日扫描（NPU 共享批次）。https://github.com/vllm-project/vllm-ascend/issues/27828 （open）
@@ -58,6 +59,9 @@ migration:
     - original.notes
     - original.trigger_surface
     - status
+  - date: '2026-12-25'
+    fields:
+    - pattern
   audit:
     source_check:
       sha256: 02753f07676cffe9035b0e8fb77fc033909bf0fd29d0a742f1a7efac56ee98c7

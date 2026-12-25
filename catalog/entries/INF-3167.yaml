@@ -10,7 +10,7 @@ cause:
   - subsystem: 算子/内核
     stack: cann
     component: aclnnInplaceUniform
-  behavior: FP16/BF16 uniform 将舍入后触及禁用上端点 to 的样本直接回绕为下端点 from，端点概率与 CDF 严重偏移；FP64 随机源有效尾数仅 23-bit。
+  behavior: FP16/BF16 uniform 将舍入后触及禁用上端点 to 的样本回绕为下端点 from；FP64 输出低 30 位恒为 0，有效精度仅 23 bit。
 effect:
   objects:
   - 数值结果
@@ -41,3 +41,23 @@ original:
 migration:
   method: scan
   scanned: '2026-12-24'
+  audit:
+    source_check:
+      sha256: fb7921dad9aca890b6270d681b3f09ba335bdda44c89f8c7db1380076d43e03a
+      models:
+      - kimi-k3.1-pro
+      - glm-5.3
+      held: source_disputed
+    round: daily-audit-2026-12-25
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    rewritten:
+    - behavior
+    held:
+    - source_disputed
