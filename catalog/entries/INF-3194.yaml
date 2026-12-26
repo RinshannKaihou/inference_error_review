@@ -46,7 +46,7 @@ migration:
       - kimi-k3.1-pro
       - glm-5.3
       held: source_disputed
-    round: daily-audit-2026-12-25
+    round: daily-audit-2026-12-26
     base:
     - glm-5.3-flash
     - deepseek-v4.1-flash
@@ -57,3 +57,5 @@ migration:
     - qwen3.8-max
     held:
     - source_disputed
+    uncertain:
+    - behavior

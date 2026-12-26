@@ -29,7 +29,9 @@ remarks: ''
 evidence:
 - url: https://gitcode.com/cann/ops-transformer/issues/10307
   kind: gitcode_issue
-relations: []
+relations:
+- kind: cross
+  target: TRN-1173
 original:
   mechanism: 'cann/ops-transformer issue #10307（open，2026-12-23）：Ascend950PR_957b（arch35，56 AIV 核，32B 对齐有效 ubSize=253,952B=248KiB）、CANN 9.3.0、基线 48d9347aaa5a5cec661173bdfe9a431938646519。真机实测 aclnnMoeTokenPermuteWithEp：当 topK≥255 且单 token 对齐字节落入 UB 缝隙窗（ubSize-96-16*topK < 2*UpAlign(cols*sizeof(T),32) ≤ ubSize-4128；topK=512 预算差 4,160B，对应 fp32 cols∈[30705,31224]、fp16/bf16 cols∈[61409,62448]）时出现严重静默精度损坏或硬件核异常。主轮 300 例双标杆回归 298 PASS、2 例静默失败（s2_ubgap_248k_fp32_c31000_k512 与 s2_ubgap_248k_fp16_c62000_k512，range=[0,16]，tilingKey=5）：sortedIndicesOut 100% 逐位正确，但 permuteTokensOut（496,000/992,000 元素）与 permuteProbsOut（16 元素）100% 保持预置值 1.0（未写入），独立 NumPy/PyTorch 参考与 CPU Golden 误差 0.0，fp32 槽 0 原生 MARE=171,895,358.57。独立 14 例 Focus 轮中 5 组 ±1 边界对照 5/5 窗外 PASS 对窗内 FAIL；缝隙内 tk=5/6 共 8/8 静默未写入，tk=1 可触发 VECTOR CORE EXCEPTION 507035。'
   source: 2026-12-23 每日扫描（NPU 共享批次）。https://gitcode.com/cann/ops-transformer/issues/10307 （open）
@@ -46,7 +48,7 @@ migration:
       - kimi-k3.1-pro
       - glm-5.3
       held: source_disputed
-    round: daily-audit-2026-12-25
+    round: daily-audit-2026-12-26
     base:
     - glm-5.3-flash
     - deepseek-v4.1-flash
@@ -55,7 +57,9 @@ migration:
     - kimi-k3.1-pro
     - glm-5.3
     - qwen3.8-max
-    rewritten:
-    - behavior
     held:
     - source_disputed
+  updates:
+  - date: '2026-12-26'
+    fields:
+    - relations

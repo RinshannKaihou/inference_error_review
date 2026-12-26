@@ -4,7 +4,7 @@ slug: fia_arch31_layout_offset_uint32_wrap
 aliases: []
 title: FIA arch31 偏移 uint32 回绕错址
 kind: 故障
-status: pending_audit
+status: active
 cause:
   objects:
   - subsystem: 算子/内核
@@ -51,14 +51,29 @@ migration:
       models:
       - kimi-k3.1-pro
       - glm-5.3
-      held: source_disputed
-    round: daily-audit-2026-12-25
+    round: daily-audit-2026-12-26
     base:
     - glm-5.3-flash
     - deepseek-v4.1-flash
     - qwen3.8-flash
-    panel: []
-    rewritten:
-    - behavior
-    held:
-    - source_disputed
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    previous:
+      source_check:
+        sha256: 26de9744f795cc72ee23c5cdf622458d5b692f11dbfa1896c0477b174f80655e
+        models:
+        - kimi-k3.1-pro
+        - glm-5.3
+        held: source_disputed
+      round: daily-audit-2026-12-25
+      base:
+      - glm-5.3-flash
+      - deepseek-v4.1-flash
+      - qwen3.8-flash
+      panel: []
+      rewritten:
+      - behavior
+      held:
+      - source_disputed

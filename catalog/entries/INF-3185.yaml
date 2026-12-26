@@ -46,7 +46,7 @@ migration:
       - kimi-k3.1-pro
       - glm-5.3
       held: source_disputed
-    round: daily-audit-2026-12-25
+    round: daily-audit-2026-12-26
     base:
     - glm-5.3-flash
     - deepseek-v4.1-flash
@@ -55,11 +55,7 @@ migration:
     - kimi-k3.1-pro
     - glm-5.3
     - qwen3.8-max
-    corrected:
-      visibility:
-        from: 静默错误
-        to: 数值异常
-    rewritten:
-    - detail
     held:
     - source_disputed
+    uncertain:
+    - detail

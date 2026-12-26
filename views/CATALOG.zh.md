@@ -3,12 +3,12 @@
 > 本文件由 `python3 tools/catalog_tool.py build` 从 `catalog/entries/*.yaml` 生成，**不要手改**。
 > 字段说明见 `catalog/SCHEMA.md`，受控词表见 `catalog/vocab.yaml`。
 
-共 3200 条；状态：active 3094、merged 15、pending_audit 31、retired 60
+共 3200 条；状态：active 3096、merged 15、pending_audit 29、retired 60
 
 | 原因子系统 | 条数 |
 |---|---|
 | 硬件 | 23 |
-| 算子/内核 | 1102 |
+| 算子/内核 | 1103 |
 | 编译器 | 240 |
 | 运行时/执行 | 153 |
 | 集合通信 | 56 |
@@ -25,7 +25,7 @@
 | 数据管线 | 5 |
 | 优化器 | 4 |
 | 损失计算 | 3 |
-| MoE路由 | 68 |
+| MoE路由 | 67 |
 | 重计算/卸载 | 8 |
 | RL训练回路 | 1 |
 | 观测/评测 | 73 |
@@ -12543,6 +12543,7 @@
 - **影响详情**：Ascend950PR、CANN 9.3.0，S2≤16 多轮循环下 21/300 失败：如 x=(1,2,4,12,16) 40/96 行失真（NPU 0.2594 vs 参考 0.6481），fp16/bf16 有限输入输出 NaN 且跨轮非确定，接口返回成功。
 - **改进措施**：检测 待定；修复 待定（issue open，未见修复 PR）
 - **来源**：https://gitcode.com/cann/ops-nn/issues/13712
+- **关联**：cross:TRN-1171
 
 ### INF-3171 `layernormquant_tiling_drops_checks_unwritten` LayerNormQuant tiling 丢校验致输出未写
 
@@ -12565,6 +12566,7 @@
 - **影响详情**：Ascend950PR，topK=512 且 fp32 cols 30705–31224（fp16/bf16 61409–62448）时输出保持预置 1.0 未写（tk=5/6），部分 tk 触发 507035；sortedIndicesOut 正确。
 - **改进措施**：检测 待定；修复 待定（issue open，未见修复 PR）
 - **来源**：https://gitcode.com/cann/ops-transformer/issues/10307
+- **关联**：cross:TRN-1173
 
 ### INF-3174 `flashdecode_kv_splits_lse_buffer_overflow` FlashDecode KV 分片>24 LSE 缓冲区越界
 
@@ -12576,6 +12578,17 @@
 - **影响详情**：Ascend 950 arch35、CANN9.3.0，FlashDecode规约KV分片K>24（AIC>24）：CopyLseIn按K×256B写入超6144B（如K=25写6400B），末分片起点固定读256B越界；output/softmax_lse可错、接口不报错，越界检测工具下可能暴露
 - **改进措施**：检测 待定；修复 修复 PR !20438（open，9.3.0 回合，主线 !20400）：按 fdS2SplitNum 动态限行并尾批处理；未上板，发布未核实。https://gitcode.com/cann/ops-transformer/merge_requests/20438
 - **来源**：https://gitcode.com/cann/ops-transformer/issues/10216；https://gitcode.com/cann/ops-transformer/merge_requests/20438
+
+### INF-3175 `moe_rerouting_ub_factor_bytes_as_elements` moe_re_routing UB 字节容量当元素数越界
+
+`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-23
+
+- **原因对象**：算子/内核 / cann / MoeReRoutingRRegbase
+- **原因行为**：A5 R 路径 UbOverLoad 把 tiling 下发的 ubFactor 字节容量当作元素个数分块，CopyInToken/Scale 实际搬运字节数为块容量 2–4 倍，越界写相邻 UB。
+- **影响对象**：数值结果；隐状态（静默错误）
+- **影响详情**：Ascend A5 arch35，FP16/BF16 token 无 scale 时 H≥62977（int32 idx）/62465（int64 idx），带 FLOAT scale 时 S≥31489/31233；单次搬运最多 2–4 倍块容量，输出错误或 VEC_ERROR，接口无报错。
+- **改进措施**：检测 待定；修复 修复 PR !20533（open）：按当前 dtype 把 ubFactor 字节容量换算为最大元素个数后再分块；合入/发布未核实。https://gitcode.com/cann/ops-transformer/merge_requests/20533
+- **来源**：https://gitcode.com/cann/ops-transformer/merge_requests/20533
 
 ### INF-3177 `a5_sparse_attention_sinks_empty_row_stats` A5 稀疏注意力 sinks 空行统计量初始化错
 
@@ -12604,7 +12617,7 @@
 `故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-23
 
 - **原因对象**：算子/内核 / cann / aclnnUniqueConsecutive
-- **原因行为**：AICPU 回退路径未下发 out_idx，countsOut 在 INT64/INT32 之间切换时仍按另一宽度写入，导致 counts 错值并越界写 16 字节。
+- **原因行为**：同一进程内 countsOut 在 INT64/INT32 切换后，AICPU 回退路径仍按先前 dtype 宽度写入 counts 缓冲区。
 - **影响对象**：数值结果（静默错误）
 - **影响详情**：Ascend 950DT、CANN 9.3.0-beta.2，同一进程先 INT64 再 INT32 调 countsOut，返回成功但 counts 读回 [3,0,3,0] 且越界写 16B；反序切 INT64 读出 1.28e10；AICore 对照正常。
 - **改进措施**：检测 待定；修复 待定（issue open，未见修复 PR）
@@ -12612,7 +12625,7 @@
 
 ### INF-3182 `fia_arch31_layout_offset_uint32_wrap` FIA arch31 偏移 uint32 回绕错址
 
-`故障` · `pending_audit` · `documented` · `var` · 发现 2026-12-23
+`故障` · `active` · `documented` · `var` · 发现 2026-12-23
 
 - **原因对象**：算子/内核 / cann / FIA arch31 layout traits
 - **原因行为**：FIA arch31 BNSD 的 q/mm2Res/out/k GM 偏移及所有 layout 的 pGmOffset 先用 uint32 相乘再赋 uint64，偏移超 2^32-1 时回绕。
@@ -12703,7 +12716,7 @@
 
 ### INF-3200 `ops_transformer_moe_unpermute_ep_no_probs_unwritten_nan` MoeTokenUnpermuteWithEp 无 probs 静默未写回
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-23
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-23
 
 - **原因对象**：算子/内核 / cann / MoeTokenUnpermuteWithEp
 - **原因行为**：Host Tiling 在无 probs 且 numTopk*4>remainMemorySpace 时零分块，输出 171,552 元素全未写回；kernel 对 probs==0 的 ±Inf/NaN 短路成 0 丢 NaN。
@@ -12711,6 +12724,7 @@
 - **影响详情**：Ascend 950PR、CANN 9.3.0：无 probs、hidden=16/20992、topK 跨余量（如 3072）时 out 全保持预置 1.0（171,552/171,552），接口返回 0；probs=0 含 NaN/Inf 时输出 0 而非 NaN（150 处丢失）。
 - **改进措施**：检测 待定；修复 待定（issue open，未见修复 PR）
 - **来源**：https://gitcode.com/cann/ops-transformer/issues/10315
+- **关联**：cross:TRN-1177
 
 ## 编译器
 
@@ -30315,6 +30329,7 @@
 - **影响详情**：A2/A3 K=96：V2 有 1811/2048 元素与等价 K=64 不同、max diff 243；WeightNz V2 在 K=16/32/48 时 matmul 项整段消失、K=80/96 只算前 64；两段 rc=0。
 - **改进措施**：检测 把 K 从 64 扩到 96（新增 K 段权重全置 0），要求输出与 K=64 逐字节相同；再按位置移动 x 的非零段，观察输出是否只在 K[0,64) 有贡献。；修复 issue #8674/#8687 均 closed（2026-11-30 前）；修复 MR 与发布版本未核实；官方 ST 仅覆盖 K=64
 - **来源**：https://gitcode.com/cann/ops-transformer/issues/8674；https://gitcode.com/cann/ops-transformer/issues/8687
+- **关联**：cross:TRN-1179
 
 ### INF-2654 `msmodelslim_glm_mtp_preprocess_residual_shift_quarot` msmodelslim GLM MTP 校准残差与移位错误
 
@@ -33546,7 +33561,7 @@
 `故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-23
 
 - **原因对象**：权重/检查点 / mindspore / MSAdapter configs
-- **原因行为**：MSAdapter 的 support_bf16() 只认 ascend910b/910_93，对 ascend950 返回 False，使 BF16 张量在 torch.save/load 往返时被转成 FP16。
+- **原因行为**：support_bf16() 仅识别 ascend910b/ascend910_93，未识别 ascend950，_rebuild_tensor_v2/safe_load_file 将 BF16 转 FP16。
 - **影响对象**：模型权重；数值结果（静默错误）
 - **影响详情**：Ascend 950（soc_version=ascend950）、MindSpore next_gen/MSAdapter，BF16 张量经 torch.save/load 往返变 FP16；support_bf16() 返回 False，推理/训练检查点 dtype 静默降级，无报错。
 - **改进措施**：检测 待定；修复 待定（issue closed；修复 PR/发布未核实，关闭不等于修复）
@@ -34434,17 +34449,6 @@
 - **影响详情**：FP32 路由 logits 低值（<=-16.64）时部分/整 token 路由权重为 NaN 或 0，MoE 输出污染；CUDA sibling 已有 1e-20 守卫；无报错。
 - **改进措施**：检测 待定；修复 修复 PR https://github.com/sgl-project/sglang/pull/60334 （open；合入/发布未核实）
 - **来源**：https://github.com/sgl-project/sglang/pull/60334
-
-### INF-3175 `moe_rerouting_ub_factor_bytes_as_elements` moe_re_routing UB 字节容量当元素数越界
-
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-23
-
-- **原因对象**：MoE路由 / cann / MoeReRoutingRRegbase
-- **原因行为**：A5 R 路径 UbOverLoad 把 tiling 下发的 ubFactor 字节容量当作元素个数分块，CopyInToken/Scale 实际搬运字节数为块容量 2–4 倍，越界写相邻 UB。
-- **影响对象**：数值结果；隐状态（静默错误）
-- **影响详情**：Ascend A5 arch35，FP16/BF16 token 无 scale 时 H≥62977（int32 idx）/62465（int64 idx），带 FLOAT scale 时 S≥31489/31233；单次搬运最多 2–4 倍块容量，输出错误或 VEC_ERROR，接口无报错。
-- **改进措施**：检测 待定；修复 修复 PR !20533（open）：按当前 dtype 把 ubFactor 字节容量换算为最大元素个数后再分块；合入/发布未核实。https://gitcode.com/cann/ops-transformer/merge_requests/20533
-- **来源**：https://gitcode.com/cann/ops-transformer/merge_requests/20533
 
 ### INF-3176 `moe_gating_topk_softmax_310p_shard_race` 310P MoeGatingTopKSoftmax 多核竞争错专家
 

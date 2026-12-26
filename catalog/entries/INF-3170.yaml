@@ -29,7 +29,9 @@ remarks: ''
 evidence:
 - url: https://gitcode.com/cann/ops-nn/issues/13712
   kind: gitcode_issue
-relations: []
+relations:
+- kind: cross
+  target: TRN-1171
 original:
   mechanism: 'cann/ops-nn issue #13712（open，2026-12-23）：Ascend950PR_957b（arch35）、CANN 9.3.0、ops-nn 基线 commit c6b0ce2dae6ae4bc2044e1ba177447c2015ce9e1。真机双标杆实测 aclnnMaskedSoftmaxWithRelPosBias，当算子分派到 S1BiasTiling（103）、BWNS1Tiling（104）或 BWNTiling（102）且末维 S2≤16、单核多轮迭代时，输出 y（slot 0）出现严重数值失真、有限输入产生 NaN（位型 0x7fff）及同输入跨轮非确定性。正式轮 21/300 FAIL，聚焦 A/B 轮 6/22 FAIL。代表案例一（BWNS1Tiling）：x=(1,2,4,12,16)、attenMask=(2,12,16)、bias=(4,12,16)、scale=1.0、float32，40/96 行严重失真，最坏 idx=625（row39,col1）NPU=0.25944480 vs golden=0.64809752，MARE=258,942.69x。案例二（S1BiasTiling，无 mask）：x=(1,2,4,12,16)、attenMask=None、bias=(4,12,16)，40/96 行失真，idx=49 NPU=0.21009068 vs 0.53809887，MARE=239,379.86x。低精度 w12_bwn_ml_fp16_s2_16_mask 与 bf16 版本在 FINITE 输入下输出 NaN。报告未给出内核级根因。'
   source: 2026-12-23 每日扫描（NPU 共享批次）。https://gitcode.com/cann/ops-nn/issues/13712 （open）
@@ -46,16 +48,15 @@ migration:
       - kimi-k3.1-pro
       - glm-5.3
       held: source_disputed
-    round: daily-audit-2026-12-25
+    round: daily-audit-2026-12-26
     base:
     - glm-5.3-flash
     - deepseek-v4.1-flash
     - qwen3.8-flash
-    panel:
-    - kimi-k3.1-pro
-    - glm-5.3
-    - qwen3.8-max
-    rewritten:
-    - component
+    panel: []
     held:
     - source_disputed
+  updates:
+  - date: '2026-12-26'
+    fields:
+    - relations
