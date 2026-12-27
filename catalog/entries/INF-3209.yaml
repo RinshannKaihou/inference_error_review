@@ -1,0 +1,44 @@
+id: INF-3209
+legacy_ids: []
+slug: ops_math_gtscalar_unsigned_negative_scalar_wrap
+aliases: []
+title: GtScalar 无符号整型遇负标量静默错判
+kind: 故障
+status: pending_audit
+cause:
+  behavior: CheckPromoteType 对无符号整型 self 与有符号标量返回 self dtype，负标量按模回绕成大正数，比较结果几乎全反；另 fp16/bf16 对 INT32_MIN 取负溢出触发 SIGABRT。
+  objects:
+  - component: aclnnGtScalar
+    stack: cann
+    subsystem: 算子/内核
+effect:
+  detail: Ascend 950PR：uint32 self 与 int16 标量 -845 比较修复前 0% True（正确应全 True）；fp16/bf16 self 与 INT32_MIN 标量遇 SIGABRT（exit -6）。RegBase 与非 RegBase 分派受影响。
+  objects:
+  - 数值结果
+  visibility: 静默错误
+mitigation:
+  detect: 对 uint8/uint16/uint32 self 配负有符号整型标量跑 aclnnGtScalar 与原地版本，逐元素对比 int64 参考；补 fp16/bf16 × INT32_MIN 与 RegBase/非 RegBase 两路径。
+  fix: 修复 PR https://gitcode.com/cann/ops-math/pull/9798 （open，2026-12-21；将无符号 self 提升到 int64，未合入/未发布）
+labels:
+  confidence: documented
+  coverage: var
+  discovered: '2026-12-27'
+  stage: N/A
+remarks: ''
+evidence:
+- url: https://gitcode.com/cann/ops-math/issues/6615
+  kind: gitcode_issue
+- url: https://gitcode.com/cann/ops-math/pull/9798
+  kind: gitcode_pr
+relations:
+- kind: var
+  target: INF-2843
+original:
+  mechanism: 'cann/ops-math issue #6615（open；Ascend 950PR，L0 门槛用例）：aclnnGtScalar 与 aclnnInplaceGtScalar 有两处存量缺陷。1）CheckPromoteType 的 CombineCategoriesWithComplex(uint32, int64) 返回 uint32，ConvertToTensor(-8, uint32) 回绕为 4294967288，使 uint8/uint16/uint32 self 与负有符号标量的比较几乎全变为 False；aclnnGtScalar_L0_016（uint32 × int16 -845）修复前 0% True，正确应全 True。2）fp16/bf16 self × int32 标量 -2147483648 时进程 SIGABRT（exit -6），gdb 栈位于 __negvsi2 整数取负溢出 -> aclScalar::To<op::tagFp16>()。issue 指出 #7719 新建 DTYPE_SUPPORT_REGBASE_LIST 时照抄 910B 列表未裁剪，使这两类输入在 RegBase 上进入参数层。预期算子侧对 uint8/uint16/uint32 self 提升到 int64（可无损容纳），RegBase 与非 RegBase 两分支同步；uint64 self 与 uint64 标量有意排除。关联修复 PR !9798（open，2026-12-21）标题为修复无符号 self 负标量算错与 fp16/bf16 遇 INT32_MIN abort。'
+  source: 2026-12-27 每日扫描（NPU 共享批次）。https://gitcode.com/cann/ops-math/issues/6615 （open）｜https://gitcode.com/cann/ops-math/pull/9798 （open）
+  behavior: 在 Ascend 950PR 上对无符号整型张量调用 aclnnGtScalar 或原地 GtScalar 并与一个负的有符号标量比较时，接口正常返回，但输出几乎全部变成 False，数学上应全部是 True；换成 fp16/bf16 张量再配上 INT32_MIN 这个标量，则直接触发 SIGABRT 让进程崩掉。前者没有任何报错，生成的 mask 会把整批合法位置判成不满足条件，下游 masking、过滤或路由会被静默改错。
+  trigger_surface: Ascend 950PR；aclnnGtScalar / aclnnInplaceGtScalar；uint8/uint16/uint32 self 与负有符号整型标量，或 fp16/bf16 self 与 int32 标量 -2147483648；RegBase 与非 RegBase 分派。
+  discovery: 2026-12-27 每日扫描
+migration:
+  method: scan
+  scanned: '2026-12-27'

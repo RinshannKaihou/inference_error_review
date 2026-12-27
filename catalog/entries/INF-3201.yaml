@@ -1,0 +1,40 @@
+id: INF-3201
+legacy_ids: []
+slug: ops_math_pow_tensor_tensor_underflow_inf
+aliases: []
+title: PowTensorTensor 负二次幂平方下溢误出 +Inf
+kind: 故障
+status: pending_audit
+cause:
+  behavior: arch35 ComputeSquareRec 先平方再取倒数；fp32 底数 |x| 在 2^-64 指数量级时平方落入次正规区被 FTZ 归零，1/0 得 +Inf。
+  objects:
+  - component: PowTensorScalar
+    stack: cann
+    subsystem: 算子/内核
+effect:
+  detail: Ascend 950PR、CANN 9.3.0、fp32 正规底数 |x|∈[5.4210115e-20,1.0842021e-19] 且单元素 exponent=-2.0 时，7 组形状 73,747/73,747 元素全部输出 +Inf；指数改 [1024] 或 -2.0001 对照正常。
+  objects:
+  - 数值结果
+  visibility: 数值异常
+mitigation:
+  detect: 对 |x| 在 [5.4e-20,1.1e-19] 的正负 fp32 输入、exponent 为 [1]/[] 的 -2.0 运行 aclnnPowTensorTensor，检查 isfinite 与相对 CPU/GPU 参考；同时覆盖 bf16 与常规域对照。
+  fix: 待定（issue open；2026-12-26 维护者回复确认平方落入次正规区后归零致 +Inf，建议对风险区间按二次幂预缩放，未见 PR/发布）
+labels:
+  confidence: documented
+  coverage: NEW
+  discovered: '2026-12-27'
+  stage: N/A
+remarks: ''
+evidence:
+- url: https://gitcode.com/cann/ops-math/issues/6610
+  kind: gitcode_issue
+relations: []
+original:
+  mechanism: 'cann/ops-math issue #6610（open；Ascend 950PR/arch35、CANN 9.3.0~weekly.20261223.01，源码基线 876a33c6）：aclnnPowTensorTensor 在单元素 exponent 为 -2.0 时经 op_api pow.cpp -> op_host arch35 tiling（tilingKey 3001 fp32 / 2001 bf16）进入 pow_tensor_scalar_float.h 的 ComputeSquareRec 特化路径。该路径先计算 vreg2=vreg1*vreg1，再算 vreg3=1/vreg2（half/bf16 路径同理）。当正规 fp32 底数 |x|∈[5.4210115e-20,1.0842021e-19]（二进制指数 e=-64）时，x*x∈[2.939e-39,1.1754942e-38] 低于 FLT_MIN，在 Arch35 RegBase 默认 FTZ/DAZ 语义下归零，随后 1/0 输出 +Inf。7 组形状/符号实测 73,747/73,747 元素 100% 为 +Inf（位型 0x7f800000），而 CPU fp64 与 GPU fp32 参考均为有限值 [8.5e37,3.4e38]；指数形状改为 [1024] 或取值 -2.0001、底数移到窗口外均通过。报告给出穷举 8,388,607 个正 fp32 位型的离线复算与 2 次幂预缩放反事实验证（缩放后 0/1024 Inf、最大相对误差 8.93e-8），建议对 |x|<2^-62 取 scale=2^32、scale_sq=2^64 后计算 (1/(xs*xs))*scale_sq。影响面为 16,777,214 个正规 fp32 位型及同构 bf16 分支（待直测）。2026-12-26 维护者评论确认分块选择与平方归零分析，将重点核对边界与 BF16/Inf/NaN 行为。'
+  source: 2026-12-27 每日扫描（NPU 共享批次）。https://gitcode.com/cann/ops-math/issues/6610 （open）
+  behavior: 在 Ascend 950PR 上调用 aclnnPowTensorTensor 做负二次幂（exponent 只有 1 个元素且等于 -2.0）时，只要 fp32 底数落在约 5.4e-20 到 1.1e-19 的正规区间，输出会整块变成 +Inf，而数学真值和 CPU/GPU 结果都是约 1e38 的正常有限数；同一输入在指数张量长度改为多元素或指数改为 -2.0001 时又恢复正常。接口成功返回、无异常日志，后续方差逆、径向核等计算会把这批 +Inf 传播成 NaN。
+  trigger_surface: Ascend 950PR（arch35/DAV_3510）、CANN 9.3.0、cann/ops-math commit 876a33c6；aclnnPowTensorTensor 的 exponent.numel()==1（1D [1] 或 0D []）且值为 -2.0，正规 fp32 底数 |x|∈[5.4210115e-20,1.0842021e-19]（含负底数）；同构 bf16 分支待上板验证。
+  discovery: 2026-12-27 每日扫描
+migration:
+  method: scan
+  scanned: '2026-12-27'

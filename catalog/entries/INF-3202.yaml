@@ -1,0 +1,43 @@
+id: INF-3202
+legacy_ids: []
+slug: flashinfer_topk_multi_cta_tie_race_set_drift
+aliases: []
+title: flashinfer top_k 竞态致 TopK 集合漂移
+kind: 故障
+status: pending_audit
+cause:
+  behavior: Multi-CTA RadixTopK 在 deterministic=False 时对等于 pivot 的并列元素并发 atomicAdd(output_counter)，输出槽位竞态，跨次启动返回的 TopK 索引集合漂移。
+  objects:
+  - component: Multi-CTA RadixTopK
+    stack: flashinfer
+    subsystem: 算子/内核
+effect:
+  detail: L40S、flashinfer 0.6.12/0.6.18、B=1 V=152064、同输入 20 次：det=False 时 fp32 k=64 集合漂移 15/19（0.6.18 6/19），k=512 顺序漂移 19/19；det=True 全配置 0/19。
+  objects:
+  - 数值结果
+  - 输出分布
+  visibility: 不可复现
+mitigation:
+  detect: 固定输入与种子，在 L40S 上重复调用 flashinfer.top_k(deterministic=False) 20 次，比较返回索引集合与顺序是否一致；用 deterministic=True 做 0 漂移对照，覆盖 fp32/bf16 与 k=64/512。
+  fix: 待定（issue open，2026-12-24；未见修复 PR；0.6.18 仍存在，deterministic=True 可规避）
+labels:
+  confidence: documented
+  coverage: var
+  discovered: '2026-12-27'
+  stage: N/A
+remarks: ''
+evidence:
+- url: https://github.com/flashinfer-ai/flashinfer/issues/11278
+  kind: github_issue
+relations:
+- kind: var
+  target: INF-2501
+original:
+  mechanism: 'flashinfer-ai/flashinfer issue #11278（open；NVIDIA L40S sm_89、torch 2.7.0+cu128，flashinfer 0.6.12 与 0.6.18）：flashinfer.top_k(..., deterministic=False)（默认）走 Multi-CTA RadixTopK 路径（B=1,V=152064）时，在多个 CTA 间对等于 pivot 的并列元素并发执行 atomicAdd(&state->output_counter,1)，写入位置发生竞态，导致同一输入张量连续 20 次启动返回的 Top-K 索引集合发生静默漂移（不仅是顺序变化）。设置 deterministic=True 时在两个版本的所有配置均 0/19 集合漂移、0/19 顺序漂移。实测：0.6.12 det=False fp32 k=64 集合/顺序均 15/19、k=512 集合 0/19 顺序 19/19、bf16 k=64 11/19/11/19、bf16 k=512 6/19/19/19；0.6.18 为 6/19、1/19、5/19、13/19（集合）且 k=512 顺序均 19/19。漂移计数随运行随机波动（文中说明不是 0.6.12→0.6.18 回归，race 两版本都有）。相关但不同范围：#7921 rejection-sampling tie 策略/top_k_first 快路径；#4295 指出 0.6.18 的 topk.py 在 tie_break!=NONE 时不再强制 deterministic=True。issue 给 20 行最小复现与完整 20 次统计。'
+  source: 2026-12-27 每日扫描（GitHub 七仓 7 日窗口）。https://github.com/flashinfer-ai/flashinfer/issues/11278 （open）
+  behavior: 在 NVIDIA L40S 上默认调用 flashinfer.top_k（deterministic=False）处理大词表 logits 且存在多个相等值时，同一输入张量重复运行会选出不同的 TopK 索引集合：实测 fp32/k=64 的 20 次里有 15 次集合与首轮不同，bf16/k=64 有 11 次；即使集合相同的 k=512 配置，索引顺序也几乎每次都变。接口不报错、不崩溃，下游采样或稀疏路由拿到漂移的候选集；显式 deterministic=True 则完全稳定。
+  trigger_surface: flashinfer 0.6.12/0.6.18、NVIDIA L40S（sm_89）、torch 2.7.0+cu128；flashinfer.top_k 默认 deterministic=False 的 Multi-CTA RadixTopK 路径（B=1,V=152064，fp32/bf16，k=64/512，存在 == pivot 并列值）。
+  discovery: 2026-12-27 每日扫描
+migration:
+  method: scan
+  scanned: '2026-12-27'

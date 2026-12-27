@@ -1,0 +1,42 @@
+id: INF-3207
+legacy_ids: []
+slug: ops_nn_index_simd_equal_upper_oob_read
+aliases: []
+title: aclnnIndex SIMD 等值上界漏判越界读
+kind: 故障
+status: pending_audit
+cause:
+  behavior: IndexSimd::GetSelfIndex 把上界判断写成 index > dimSize，漏掉 index==dimSize；越界索引仍计算偏移并从输入 GM one-past-end 位置读取。
+  objects:
+  - component: aclnnIndex SIMD
+    stack: cann
+    subsystem: 算子/内核
+effect:
+  detail: 950PR、CANN 9.3.0、FP16 self[2048,512] 末项索引=2048：memcheck 报 GM illegal read 480B，TTK 匹配率 99.9969%（末行 16/512 失配）；dimSize-1 与 +1 对照正常，int32 同样复现。
+  objects:
+  - 数值结果
+  visibility: 静默错误
+mitigation:
+  detect: 在 950PR 上对 self[2048,512] FP16 构造 indices 前 1023 项为 0、末项等于 dimSize=2048，跑 aclnnIndex 并用 mssanitizer memcheck 检查 GM illegal read；对照 dimSize-1、dimSize、dimSize+1 与 int32/int64 索引。
+  fix: 修复 PR https://gitcode.com/cann/ops-nn/pull/21712 （merged 2026-12-25；把 > 改为 >=；报告者基于 acee058f 隔离构建回归 4 条定向用例 binary PASS、memcheck 无错误，但未见发布与实机回归证据）
+labels:
+  confidence: documented
+  coverage: NEW
+  discovered: '2026-12-27'
+  stage: N/A
+remarks: ''
+evidence:
+- url: https://gitcode.com/cann/ops-nn/issues/13837
+  kind: gitcode_issue
+- url: https://gitcode.com/cann/ops-nn/pull/21712
+  kind: gitcode_pr
+relations: []
+original:
+  mechanism: 'cann/ops-nn issue #13837（open；Ascend950PR_9579、CANN 9.3.0、Python 3.12.9、TTK v3.0.0 b3079fbf、mssanitizer 26.3.0，源码基线 aaacd248）：aclnnIndex 在 Ascend950 的 SIMD 路径中，当某个索引值恰好等于被索引维度大小（index==dimSize）时，IndexSimd<INDICES_T>::GetSelfIndex 的合法性判断写成 if (index < 0 || index > tilingData_->mergeInputShape[tilingData_->indicesToInput[j]]) 才置 isIndicesValid_=false，漏掉等号，导致越界索引仍计算输入偏移并执行 GM 读取。例 self 为连续 FP16 [2048,512]、indices 为 IN64 [1024]（前 1023 项 0、末项 2048），xIndex=2048*512=1048576=self.numel()，读取从 one-past-the-end 开始；mssanitizer --tool=memcheck 在 Index_float16_high_performance_131072 上报告 illegal read of size 480 on GM，INT32 索引同样复现。TTK 匹配率 99.996948%，仅末行 16/512 元素失配；对照 dimSize-1（2047）与 dimSize+1（2049）均 binary PASS、memcheck 无错误。修复 PR !21712（merged 2026-12-25）将判断改为 index >= dimSize；基于 acee058f 隔离安装后 4 条定向用例（legal/equal/above int64、equal int32）全部 binary PASS，memcheck 四次执行均 No error detected，既有随机合法索引用例通过。'
+  source: 2026-12-27 每日扫描（NPU 共享批次）。https://gitcode.com/cann/ops-nn/issues/13837 （open）｜https://gitcode.com/cann/ops-nn/pull/21712 （merged）
+  behavior: 在 Ascend 950PR 上调用 aclnnIndex 时，如果索引张量里恰好有一个值等于被索引维度的大小（例如 dim0=2048 时索引写 2048，正常合法范围应到 2047），算子不报错地越过输入张量末尾继续读显存，memcheck 报告 illegal read，输出最后一行出现若干 16/512 个元素的错值，接口仍然返回成功。把索引改成 2047 或 2049 都正常，说明这个等值上界刚好落在合法性判断的漏洞里，越界读到的脏数据会静默进入结果。
+  trigger_surface: Ascend950PR（9579）、CANN 9.3.0、ops-nn aclnnIndex SIMD 路径；indices 中出现 index==dimSize（负索引归一化后同样）；int64 与 int32 索引均复现；显式 out、连续 ND 格式。
+  discovery: 2026-12-27 每日扫描
+migration:
+  method: scan
+  scanned: '2026-12-27'

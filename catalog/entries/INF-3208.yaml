@@ -1,0 +1,43 @@
+id: INF-3208
+legacy_ids: []
+slug: mindspore_cumulativelogsumexp_neginf_nan_corruption
+aliases: []
+title: MindSpore CumulativeLogsumexp 前导 -inf 污染
+kind: 故障
+status: pending_audit
+cause:
+  behavior: AICPU 递推 log(1+exp(min-max))+max 遇两个 -inf 相减得 NaN 并洗错后续有限值；exclusive 首元素写死有限极小值；ParallelFor 未传 start/end 并发写。
+  objects:
+  - component: CumulativeLogsumexp
+    stack: mindspore
+    subsystem: 算子/内核
+effect:
+  detail: Ascend AICPU 910B3：带掩码 [-inf,-inf,1,2] 应 [-inf,-inf,1,2.3133]，实得 [-inf,nan,1.6931,2.5514]；exclusive=true 首元素为 -3.4e38 非 -inf；多行 ParallelFor 竞争；无报错。
+  objects:
+  - 数值结果
+  - 输出分布
+  visibility: 静默错误
+mitigation:
+  detect: 在 Ascend AICPU 上对含前导连续 -inf 的向量跑 CumulativeLogsumexp（reverse/exclusive 组合），对比 PyTorch/TF 的 [-inf,-inf,1,2.3133]；另查 exclusive 首元素与多行输入的并发写。
+  fix: 待定（issue open，2026-12-24；源码定位 cumulativelogsumexp.cc L125-155/L34-36/L210-218，未见修复 PR/发布）
+labels:
+  confidence: documented
+  coverage: NEW
+  discovered: '2026-12-27'
+  stage: N/A
+remarks: ''
+evidence:
+- url: https://gitcode.com/mindspore/mindspore/issues/30021
+  kind: gitcode_issue
+relations:
+- kind: cross
+  target: TRN-1175
+original:
+  mechanism: 'mindspore/mindspore issue #30021（open；Ascend 910B3/CANN 8.5.0.alpha002，master dde435098a65f884b06ad694d71e82c41cae36cb；来源同步自 mindspore-ai#1026）：Ascend AICPU 算子 mindspore/ops/kernel/ascend/aicpu/aicpu_ops/cpu_kernel/ms_kernel/cumulativelogsumexp.cc 有三处缺陷。1）L125-155 用 double min0=(a<b)?a:b; max0=(a>b)?a:b; temp=log(1+exp(min0-max0))+max0；输入含连续 -inf 时 min0=max0=-inf，min0-max0=NaN，temp 变 NaN；下一个有限值到来时因 NaN 比较均为 false 使 min0=max0=b，把 NaN 洗成数值并多加 ln(2)：[-inf,-inf,1.0,2.0] 应为 [-inf,-inf,1.0,2.3133]，实测 [-inf,nan,1.6931,2.5514]。2）exclusive=true 时首元素写死有限极小值 -65504/-3.4028235e38/-1.797e308 而非 -inf。3）L210-218 ParallelFor 回调接收 start/end 却未传入 CumulativeProcess，每个线程都遍历 [0,outer) 并并发写同一 output_data，多行输入存在数据竞争。最小 C++ 复现输出 buggy=[-inf,nan,1.6931,2.5514]，fixed=[-inf,-inf,1.0000,2.3133]，exclusive 首元素 buggy=-3.403e38、fixed=-inf。'
+  source: 2026-12-27 每日扫描（NPU 共享批次）。https://gitcode.com/mindspore/mindspore/issues/30021 （open）
+  behavior: 在 Ascend 上用 MindSpore 的 CumulativeLogsumexp 处理带 -inf 掩码的 log-prob 向量时，若开头有连续 -inf，结果先出现 NaN，后面的有限元素还会被算成偏大 ln(2) 的错误值：[-inf,-inf,1,2] 本应是 [-inf,-inf,1,2.3133]，却得到 1.6931 与 2.5514；exclusive=true 时首元素返回 -3.4e38 或 -65504 这类有限值而不是 -inf；多行输入时 ParallelFor 还会重复计算并并发写同一输出。接口不报错，概率与 loss 被静默污染。
+  trigger_surface: MindSpore master dde43509 的 Ascend AICPU CumulativeLogsumexp；输入含连续 -inf（如 [-inf,-inf,1.0,2.0]）、exclusive=true 或多行输入；reverse/exclusive 组合；环境 Ascend 910B3/CANN 8.5.0.alpha002 实测。
+  discovery: 2026-12-27 每日扫描
+migration:
+  method: scan
+  scanned: '2026-12-27'

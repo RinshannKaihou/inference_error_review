@@ -1,0 +1,43 @@
+id: INF-3206
+legacy_ids: []
+slug: triton_ascend_libdevice_strided_rw_silent_corruption
+aliases: []
+title: triton-ascend libdevice 非单位步长错位
+kind: 故障
+status: pending_audit
+cause:
+  behavior: libdevice 单目运算与非单位步长 1D load/store 组合时把步进当成 8 元素/32B 块：lane i 读源索引 i*8，BLOCK<=64 还越界读 UB，静默错值。
+  objects:
+  - component: libdevice 步进降低
+    stack: triton-ascend
+    subsystem: 编译器
+effect:
+  detail: 910B4、triton-ascend 3.6.0.post3：libdevice 取整+stride=2/3 输出 [0,8,16,...] 非 [0,1,...]；BLOCK<=64 越界读 UB 垃圾，各 dtype/masked 复现，stride=1 或 tl.floor 正常。
+  objects:
+  - 数值结果
+  - 隐状态
+  visibility: 静默错误
+mitigation:
+  detect: 在 910B4 上对比 libdevice.floor/nearbyint 与内置 tl.floor 在 stride=1/2/3 下的输出，检查 dst[0::stride] 是否为 0..N-1 连续序列，并覆盖 BLOCK=16/32/64/128、fp32/int32/int16/int8 及 masked 读写。
+  fix: 待定（issue open，2026-12-24；2026-12-24/25 评论把根因定位到 BiShengIR EnableStrideAlign 将 strided<[8]> 传播到 hivm.hir.custom，及 CustomOp 内存副作用漏写回；未见修复 PR）
+labels:
+  confidence: documented
+  coverage: NEW
+  discovered: '2026-12-27'
+  stage: N/A
+remarks: ''
+evidence:
+- url: https://github.com/triton-lang/triton-ascend/issues/4038
+  kind: github_issue
+relations:
+- kind: cross
+  target: TRN-1178
+original:
+  mechanism: 'triton-lang/triton-ascend issue #4038（open；Ascend 910B4/Atlas A2、CANN 9.2.1、triton-ascend 3.6.0.post3、torch 2.9.0、torch-npu 2.9.0）：把 tl.extra.cann.libdevice.{nearbyint,rint,round,floor,trunc} 单目运算与一维非单位步长 tl.store/tl.load（stride=2 或 3）组合时静默破坏数据。stride=2/3 的 store 把 lane i 对应的源索引取成 i*8，写回 [0,8,16,...,120] 而非 [0,1,...,15]，被跳过的槽位保持原值；BLOCK<=64 时 i>=BLOCK//8 的 lane 读取越界 UB 垃圾。fp32/int32/int16/int8、masked/unmasked、各 libdevice 取整函数均复现；stride=1 或把 libdevice.floor 换成内置 tl.floor 则完全正常。复现在 910B4 上给出完整实测表（BLOCK=128/64/32/16 及 strided load）。2026-12-24 评论用 triton-ascend 3.6.0.post3 的离线 IR dump 发现：经 EnableStrideAlign 后，floor/nearbyint 的 hivm.hir.custom 在动态 strided store 的 outs / strided load 的 ins 上携带 strided<[8]> UB 视图，而连续路径无此属性；2026-12-25 进一步追到 AscendNPU-IR/BiShengIR 的 pushDownConversionCastThroughUse 缺少 CustomOp/CustomMacroOp 分支，以及 CustomOp memory effects 会在只修传播时静默丢掉 writeback 拷贝。实际影响：给 vllm-ascend qwen4_exp 的 KV-cache strided 行写入（store_qsa_c8_kv_rows.py 用 libdevice.nearbyint 做对称 INT8 量化，vllm-ascend#28226/#27461）踩到，只能先把 stride!=1 视图搬到连续缓冲规避。'
+  source: 2026-12-27 每日扫描（NPU 共享批次）。https://github.com/triton-lang/triton-ascend/issues/4038 （open）
+  behavior: 在 Ascend 910B4 上用 triton-ascend 写含 libdevice 取整（nearbyint/rint/round/floor/trunc）的 Triton kernel 时，只要同时对一维张量做 stride=2 或 3 的 tl.store/tl.load，编译运行都不报错，但写回结果变成每隔 8 个源元素取一个：本应得到 0,1,2,3,... 的连续序列实际变成 0,8,16,24,...，被跳过的位置保留旧值；BLOCK<=64 时还会从 UB 越界读到随机垃圾。把 stride 改回 1 或换用内置 tl.floor 就恢复正常。推理里做非连续 KV 行量化写入时会静默写错量化码。
+  trigger_surface: Ascend 910B4（Atlas A2）、CANN 9.2.1、triton-ascend 3.6.0.post3、torch 2.9.0/torch-npu 2.9.0；tl.extra.cann.libdevice.{nearbyint,rint,round,floor,trunc} + 一维非单位 stride（2/3）tl.store/tl.load；BLOCK<=64 触发越界 UB 读；fp32/int32/int16/int8、masked 与 unmasked 均受影响。
+  discovery: 2026-12-27 每日扫描
+migration:
+  method: scan
+  scanned: '2026-12-27'

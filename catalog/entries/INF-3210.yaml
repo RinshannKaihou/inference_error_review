@@ -1,0 +1,41 @@
+id: INF-3210
+legacy_ids: []
+slug: sgl_kernel_npu_argmax_softmax_prob_first_chunk_neginf_nan
+aliases: []
+title: argmax_softmax_prob 首块全 -inf 概率变 NaN
+kind: 故障
+status: pending_audit
+cause:
+  behavior: 在线 softmax 初值 m=-inf；首块 logits 全 -inf 而后续块有有限值时，m-new_m 得 -inf-(-inf)=NaN 并永久污染 s，最终 prob 为 NaN。
+  objects:
+  - component: argmax_softmax_prob
+    stack: sgl-kernel-npu
+    subsystem: 解码/采样
+effect:
+  detail: Ascend 910B3、V=157184 bf16、首块 16384 列全 -inf 后继有有限 logits 时，argmax 正确但 prob=NaN（参考 0.982014/1.000000），unmask 阈值 prob>=0.5 由 True 翻为 False。
+  objects:
+  - 输出分布
+  - 输出内容
+  visibility: 静默错误
+mitigation:
+  detect: 构造 V=157184 bf16 logits，令首 16384 列全 -inf、后续块含 6.0/2.0 等有限值，调用 argmax_softmax_prob_fused：检查 prob 是否等于参考 softmax 最大值、不为 NaN，并核对 prob>=0.5 的 unmask 结果。
+  fix: 待定（issue open；未见修复 PR；报告建议 new_m==-inf 时用 safe_m=0 再计算，称 910B3 实测恢复正确且时延 110.0->97.6us，未提交）
+labels:
+  confidence: documented
+  coverage: NEW
+  discovered: '2026-12-27'
+  stage: N/A
+remarks: ''
+evidence:
+- url: https://github.com/sgl-project/sgl-kernel-npu/issues/1299
+  kind: github_issue
+relations: []
+original:
+  mechanism: 'sgl-project/sgl-kernel-npu issue #1299（open；Ascend 910B3、PyTorch/torch_npu 2.10.0、Triton 3.2.0，main 8c33bc10）：python/sgl_kernel_npu/sgl_kernel_npu/sample/argmax_softmax_prob.py 中 _argmax_prob_kernel 初值 m=-inf、s=0，按 BLOCK_V 分块迭代：new_m=tl.maximum(m, chunk_max)，s=s*tl.exp(m-new_m)+tl.sum(tl.exp(x-new_m))。当 grammar/受限解码/top-k 掩码把首个 vocab 块 [0,BLOCK_V)（bf16、V=157184 时 BLOCK_V=16384）全部置为 -inf，而后续块仍有有限 logits 时，第 0 次迭代出现 m-new_m=(-inf)-(-inf)=NaN、x-new_m=(-inf)-(-inf)=NaN，s 被永久污染为 NaN，后续块无法恢复，最终 prob 返回 NaN 而非真实 softmax 概率，并使下游 prob>=0.5 的 unmask 判定从 True 翻为 False。最小 standalone 复现：logits[2,157184] 全 -inf，行 0 的 16384+42=6.0、16384+100=2.0，行 1 的 40000=5.0；实测行 0 arg=16426 正确但 prob=nan（参考 0.982014，unmask 应 True），行 1 arg=40000 prob=nan（参考 1.000000）。建议在减去 new_m 前对 new_m==-inf 做 safe_m 保护，称同在 910B3 恢复精确值且时延 110.0us->97.6us。'
+  source: 2026-12-27 每日扫描（NPU 共享批次）。https://github.com/sgl-project/sgl-kernel-npu/issues/1299 （open）
+  behavior: 在 Ascend 910B3 上跑 SGLang 的 argmax_softmax_prob_fused，当语法约束或 top-k 掩码把词表最前面 16384 个 logit 全设为 -inf、而后面还有正常有限 logit 时，argmax 索引仍是对的，但返回的概率变成 NaN。下游用 prob >= 0.5 决定是否解除掩码时会得到 False，属于本应通过的采样被静默判失败；参考 softmax 概率其实是 0.982 或 1.0。
+  trigger_surface: Ascend 910B3、torch_npu 2.10.0、Triton 3.2.0；sgl_kernel_npu argmax_softmax_prob_fused；bf16 词表 V=157184、BLOCK_V=16384；首个词表块被 grammar/top-k 掩码全部置 -inf，后续块含有限 logits。
+  discovery: 2026-12-27 每日扫描
+migration:
+  method: scan
+  scanned: '2026-12-27'
