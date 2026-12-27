@@ -15,7 +15,7 @@ effect:
   objects:
   - 数值结果
   - 输出分布
-  detail: Ascend 950PR，mean 或 std 任一维广播时被广播维样本完全逐位相同（mean=(1000,1),std=(1,4) 四列相等）；100 万对样本联合概率相对误差 100%–300%。FP64 normal_ 尾部被截断到 23-bit。
+  detail: Ascend 950PR，torch.normal(Tensor,Tensor)且mean.shape≠广播后shape（含out=）时，被广播维样本完全逐位相同，如mean=(1000,1),std=(1,4)四列相等；联合概率相对误差100%–300%。FP64 normal_最大约5.65。
   visibility: 静默错误
 mitigation:
   detect: 待定
@@ -48,7 +48,7 @@ migration:
       - kimi-k3.1-pro
       - glm-5.3
       held: source_disputed
-    round: daily-audit-2026-12-26
+    round: daily-audit-2026-12-27
     base:
     - glm-5.3-flash
     - deepseek-v4.1-flash
@@ -57,5 +57,9 @@ migration:
     - kimi-k3.1-pro
     - glm-5.3
     - qwen3.8-max
+    rewritten:
+    - detail
     held:
     - source_disputed
+    uncertain:
+    - behavior

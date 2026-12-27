@@ -3,7 +3,7 @@
 > 本文件由 `python3 tools/catalog_tool.py build` 从 `catalog/entries/*.yaml` 生成，**不要手改**。
 > 字段说明见 `catalog/SCHEMA.md`，受控词表见 `catalog/vocab.yaml`。
 
-共 3200 条；状态：active 3096、merged 15、pending_audit 29、retired 60
+共 3200 条；状态：active 3097、merged 15、pending_audit 28、retired 60
 
 | 原因子系统 | 条数 |
 |---|---|
@@ -12303,6 +12303,7 @@
 - **影响详情**：算子返回成功。修复前第一组 6 次调用出现 6 种 Akk 尾行字节摘要。仅增加 VBarrier 后，同脚本连续 600 次只有一种摘要。
 - **改进措施**：检测 固定输入和分段，同流重复提交并比较 Akk 尾行字节。对照高精度参考，核对 1/32 临界值两侧选中的求逆路径及相同请求的 logprob。；修复 在首轮 WholeReduceMax 后插入 PipeBarrier<PIPE_V>()。#1415 合入 main，#1416 和 #1627 分别回移至 v26.10.0、v26.11.0。部署时另核实 wheel 源提交。
 - **来源**：https://github.com/flashserve/flash-linear-attention-npu/issues/1567；https://github.com/flashserve/flash-linear-attention-npu/issues/1410；https://github.com/flashserve/flash-linear-attention-npu/pull/1415；https://github.com/flashserve/flash-linear-attention-npu/pull/1416；https://github.com/flashserve/flash-linear-attention-npu/pull/1627；https://github.com/flashserve/flash-linear-attention-npu/blob/1559caa2e12077e345f15051784ffed22419897d/fla/ops/ascendc/kda/chunk_kda_fwd_prepare/op_kernel/arch22/chunk_kda_fwd_prepare_vector.h
+- **关联**：cross:TRN-1187
 
 ### INF-3148 `fla_kda_split_stage2_premature_output_cast` KDA 分段前向过早降精度放大长序列输出误差
 
@@ -12492,7 +12493,7 @@
 - **原因对象**：算子/内核 / cann / aclnnNormalTensorTensor
 - **原因行为**：Ascend 950 上 torch.normal 广播路径按 mean.shape 而非广播后输出 shape 生成正态噪声，广播维样本逐位相同；normal_ FP64 另受 23-bit 随机源截断。
 - **影响对象**：数值结果；输出分布（静默错误）
-- **影响详情**：Ascend 950PR，mean 或 std 任一维广播时被广播维样本完全逐位相同（mean=(1000,1),std=(1,4) 四列相等）；100 万对样本联合概率相对误差 100%–300%。FP64 normal_ 尾部被截断到 23-bit。
+- **影响详情**：Ascend 950PR，torch.normal(Tensor,Tensor)且mean.shape≠广播后shape（含out=）时，被广播维样本完全逐位相同，如mean=(1000,1),std=(1,4)四列相等；联合概率相对误差100%–300%。FP64 normal_最大约5.65。
 - **改进措施**：检测 待定；修复 待定（issue open，未见修复 PR）
 - **来源**：https://gitcode.com/cann/ops-math/issues/6516
 - **关联**：cross:TRN-0943
@@ -12608,7 +12609,7 @@
 - **原因对象**：算子/内核 / vllm-ascend / FIA (Ascend attention)
 - **原因行为**：Qwen3.5 BF16 greedy 在 128-token 前缀命中且 FIA 从 1 行 query 切到 2 行（多调度一个尾部行）时，同一有效 query 行的数值结果变化；冷 prefill 与强制 miss 一致。
 - **影响对象**：输出分布；输出内容（静默错误）
-- **影响详情**：Ascend 950DT、CANN 9.3.0、Qwen3.5-4B BF16、MTP1、TND/128 前缀命中，P/D 分离下 8/64 提示的 greedy token 在有效命中时改变；冷 prefill 与强制 miss 64/64 一致。top-3 logprob 也变，无报错。
+- **影响详情**：Ascend 950DT、CANN 9.3.0.P253、Qwen3.5-4B BF16、MTP1、TND、PD分离下，Decode有效命中128-token前缀且FIA最终query长度1→2时，8/64 greedy token改变；冷prefill与强制miss 64/64一致，无报错。
 - **改进措施**：检测 待定；修复 待定（issue open；建议保持跨 FIA 形状数值一致或避免额外 query 行；未见修复 PR）
 - **来源**：https://github.com/vllm-project/vllm-ascend/issues/27910
 
@@ -15398,7 +15399,7 @@
 
 ### INF-3183 `torchair_gelu_approximate_ignored` torchair 图模式 gelu 忽略 approximate
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-23
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-23
 
 - **原因对象**：编译器 / torchair / aten.gelu ge_converter
 - **原因行为**：aten.gelu ge_converter 忽略 approximate 属性，始终下发只能算精确 erf 的 GE Gelu；approximate='tanh' 被静默编译为精确 GELU。
