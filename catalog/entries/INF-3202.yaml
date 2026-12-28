@@ -32,6 +32,7 @@ evidence:
 relations:
 - kind: var
   target: INF-2501
+pattern: PAT-INF-0283
 original:
   mechanism: 'flashinfer-ai/flashinfer issue #11278（open；NVIDIA L40S sm_89、torch 2.7.0+cu128，flashinfer 0.6.12 与 0.6.18）：flashinfer.top_k(..., deterministic=False)（默认）走 Multi-CTA RadixTopK 路径（B=1,V=152064）时，在多个 CTA 间对等于 pivot 的并列元素并发执行 atomicAdd(&state->output_counter,1)，写入位置发生竞态，导致同一输入张量连续 20 次启动返回的 Top-K 索引集合发生静默漂移（不仅是顺序变化）。设置 deterministic=True 时在两个版本的所有配置均 0/19 集合漂移、0/19 顺序漂移。实测：0.6.12 det=False fp32 k=64 集合/顺序均 15/19、k=512 集合 0/19 顺序 19/19、bf16 k=64 11/19/11/19、bf16 k=512 6/19/19/19；0.6.18 为 6/19、1/19、5/19、13/19（集合）且 k=512 顺序均 19/19。漂移计数随运行随机波动（文中说明不是 0.6.12→0.6.18 回归，race 两版本都有）。相关但不同范围：#7921 rejection-sampling tie 策略/top_k_first 快路径；#4295 指出 0.6.18 的 topk.py 在 tie_break!=NONE 时不再强制 deterministic=True。issue 给 20 行最小复现与完整 20 次统计。'
   source: 2026-12-27 每日扫描（GitHub 七仓 7 日窗口）。https://github.com/flashinfer-ai/flashinfer/issues/11278 （open）
@@ -41,3 +42,27 @@ original:
 migration:
   method: scan
   scanned: '2026-12-27'
+  updates:
+  - date: '2026-12-28'
+    fields:
+    - pattern
+  audit:
+    source_check:
+      sha256: 4607269c28a074ba8f7e05176ab6864d1d41aa79d4ac295a1a644bbc4d1bf1ca
+      models:
+      - kimi-k3.1-pro
+      - glm-5.3
+      held: source_disputed
+    round: daily-audit-2026-12-28
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    held:
+    - source_disputed
+    uncertain:
+    - behavior

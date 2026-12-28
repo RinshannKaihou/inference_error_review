@@ -10,7 +10,7 @@ cause:
   objects:
   - component: concat_and_cache_mla
     stack: vllm
-    subsystem: 量化
+    subsystem: KV缓存
 effect:
   detail: vLLM main 59e27f24、sm_90 PTX 符号检查：tile 最大 1.75 时 bf16 存 scale 1/256、fp16 存 64，小值归零且精度丢失；RoPE 尾按 bf16 拷。仅直接调 op 的 fp16 可达，backend 多只接受 bf16。
   objects:
@@ -32,6 +32,7 @@ evidence:
 relations:
 - kind: var
   target: INF-2832
+pattern: PAT-INF-0284
 original:
   mechanism: 'vllm-project/vllm issue #77677（open；main 59e27f24ef28，静态分析未上 GPU）：concat_and_cache_mla 在 kv_cache_dtype=fp8_ds_mla 时接受 fp16 输入，却为它存出错误的 FP8 scale。DISPATCH_BY_KV_CACHE_DTYPE 对 fp16 把 scalar_t 实例化为 uint16_t，csrc/cache_kernels.cu L589 的 concat_and_cache_ds_mla_kernel 计算 tile 最大值时调用 fabsf(vals[i])，把 fp16 原始位模式当整数再转 float；host 只检查 kv_c.element_size()==2，因此 fp16 能进入。符号检查器 Revolta 在 sm_90 PTX 上得到：tile 最大值 1.75 时 bf16 存 scale=1/256，而 fp16 存 scale=64，放大的 scale 让小值被量化为 0、其余丢精度（量化字节本身在该检查中被 stub，未验证）。RoPE 尾还有第二处问题：fp16 被不转换地复制，而读取端期望 bf16。该错误与 #74098 在 indexer_k_quant_and_cache 修掉的错误同型，但 #74098 未触及本 kernel。影响有限：作者检查的 fp8_ds_mla 后端只接受 bf16（或 ROCm 拒绝非 bf16 query），似乎只有直接调 op 的 fp16 才走到；建议像同函数 nvfp4 分支那样只允许 bf16。'
   source: 2026-12-27 每日扫描（GitHub 七仓 7 日窗口）。https://github.com/vllm-project/vllm/issues/77677 （open）
@@ -41,3 +42,29 @@ original:
 migration:
   method: scan
   scanned: '2026-12-27'
+  updates:
+  - date: '2026-12-28'
+    fields:
+    - pattern
+  audit:
+    source_check:
+      sha256: d79a345eb6865d728e7ba86598f19467406eb8bd69f00f4e6f4607148af169c7
+      models:
+      - kimi-k3.1-pro
+      - glm-5.3
+      held: source_disputed
+    round: daily-audit-2026-12-28
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    corrected:
+      subsystem:
+        from: 量化
+        to: KV缓存
+    held:
+    - source_disputed

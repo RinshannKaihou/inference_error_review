@@ -12,7 +12,7 @@ cause:
     stack: torch_npu
     subsystem: 算子/内核
 effect:
-  detail: Ascend 950、PyTorch 2.14 下 torch.amax/amin(空张量) 不报错，两次运行分别读回 0.0 与 2.0；CPU/CUDA 均抛 RuntimeError。接口返回成功但结果是显存旧值，下游归约与量化输入被静默污染。
+  detail: Ascend 950、PyTorch 2.14：torch.amax/amin 对 0 元素张量未传 dim 全归约时不报错，返回 0 维张量，两次运行分别观测到 0.0 与 2.0；CPU/CUDA 抛 RuntimeError 要求显式指定 dim。指定 dim 的合法边界正常。
   objects:
   - 数值结果
   visibility: 静默错误
@@ -31,6 +31,7 @@ evidence:
 relations:
 - kind: var
   target: INF-2415
+pattern: PAT-INF-0281
 original:
   mechanism: 'Ascend/op-plugin issue #946（closed；Ascend 950/A5、PyTorch 2.14）：torch.amax/amin 对 0 元素张量不传 dim 做全归约时，NPU 不报错并返回 0 维张量，两次运行分别观测到 0.0 与 2.0，值不稳定；CPU 与 CUDA 原生均抛出 RuntimeError 要求显式指定 reduction dim。原因分析：op-plugin 的 amax/amin opapi 实现由 op_plugin_functions.yaml 的 gen_opapi 生成，直接调用 aclnnAmax/aclnnAmin，绕过了上游 TORCH_META_FUNC(amax)/TORCH_META_FUNC(amin) 中的 zero_numel_check_dims 校验；输入 0 元素且未指定 dim 时底层既不报错也不写输出，接口返回未初始化输出内存。合法边界 ones(0,32) 沿 dim=[-1] 返回空张量、0 维标量返回标量值均正常。修复方向是在 opapi 入口（函数式与 out=）补与上游一致的零元素校验再调用 aclnn。2026-12-25 的 issue 评论只有机器人标注检测到关联 PR 并自动分配负责人，未见具体修复 PR。'
   source: 2026-12-27 每日扫描（NPU 共享批次）。https://gitcode.com/Ascend/op-plugin/issues/946 （closed）
@@ -40,3 +41,24 @@ original:
 migration:
   method: scan
   scanned: '2026-12-27'
+  updates:
+  - date: '2026-12-28'
+    fields:
+    - pattern
+  audit:
+    source_check:
+      held: source_unavailable
+      error: CalledProcessError
+    round: daily-audit-2026-12-28
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    rewritten:
+    - detail
+    held:
+    - source_unavailable

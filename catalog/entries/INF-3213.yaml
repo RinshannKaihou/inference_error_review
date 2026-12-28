@@ -4,9 +4,9 @@ slug: vllm_ascend_grouped_topk_fallback_wrong_experts
 aliases: []
 title: grouped top-k 回退按组最大值选错组与专家
 kind: 故障
-status: pending_audit
+status: active
 cause:
-  behavior: grouped top-k 的 Python 回退按组内最大修正分选组（应取组内前二之和），并把被屏蔽分数填 0；correction bias 为负时错误组与被屏蔽专家越过阈值被选中。
+  behavior: grouped top-k 的 Python 回退带 e_score_correction_bias 时按组内最大修正分而非两个最高修正分之和选组；把被屏蔽专家分数填0，使被屏蔽专家越过修正分为负的eligible专家。
   objects:
   - component: AscendGroupedTopK 回退
     stack: vllm-ascend
@@ -42,3 +42,20 @@ original:
 migration:
   method: scan
   scanned: '2026-12-27'
+  audit:
+    source_check:
+      sha256: 24b20ecaa6ebf396a44010f6eaa05593749504cd0be18ed2b738bb71a5414128
+      models:
+      - kimi-k3.1-pro
+      - glm-5.3
+    round: daily-audit-2026-12-28
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    rewritten:
+    - behavior

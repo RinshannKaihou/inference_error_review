@@ -15,7 +15,7 @@ effect:
   objects:
   - 数值结果
   - 输出分布
-  detail: Ascend 950PR、triton-ascend，compile_mode='simt_only' 下，tl.maximum/minimum、clamp、max/min 归约在 fp32/fp16/bf16 对 NaN 与非 NaN 返回 NaN（应为非 NaN）；simd 正常，无报错。
+  detail: Ascend950PR compile_mode=simt_only，propagate_nan=tl.PropagateNan.NONE时maximum/minimum/clamp/max/min输入含NaN与非NaN返回NaN，应返回非NaN；fp32/fp16/bf16，simd正常，无报错。
   visibility: 数值异常
 mitigation:
   detect: 待定
@@ -46,7 +46,7 @@ migration:
       - kimi-k3.1-pro
       - glm-5.3
       held: source_disputed
-    round: daily-audit-2026-12-27
+    round: daily-audit-2026-12-28
     base:
     - glm-5.3-flash
     - deepseek-v4.1-flash
@@ -55,5 +55,7 @@ migration:
     - kimi-k3.1-pro
     - glm-5.3
     - qwen3.8-max
+    rewritten:
+    - detail
     held:
     - source_disputed

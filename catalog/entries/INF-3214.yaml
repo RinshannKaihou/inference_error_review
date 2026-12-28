@@ -6,7 +6,7 @@ title: SGLang torch_native 忽略 FP8 KV scale
 kind: 故障
 status: pending_audit
 cause:
-  behavior: TorchNativeAttnBackend 在 fp8_e4m3 KV 写入时未传 k_scale/v_scale，读取时直接把 fp8 转回 query dtype 未乘回 scale，缓存值被放大 5.66–24.5 倍。
+  behavior: TorchNativeAttnBackend 在 kv_cache_dtype=fp8_e4m3 时，写入 KV 未传 k_scale/v_scale，读取 fp8 KV 未乘回对应 scale，忽略量化/反量化校准。
   objects:
   - component: TorchNativeAttnBackend
     stack: sglang
@@ -32,6 +32,7 @@ evidence:
 relations:
 - kind: var
   target: INF-1334
+pattern: PAT-INF-0183
 original:
   mechanism: 'sgl-project/sglang issue #61742（open；SGLang 1.0.0，main 5c7b970d 仍复现）：TorchNativeAttnBackend（python/sglang/srt/layers/attention/torch_native_backend.py）在 kv_cache_dtype=fp8_e4m3 时，写入和读取两侧都忽略 KV 的量化/反量化 scale。1）forward_extend L304-315 与 forward_decode L373-384 调用 store(layer, KVWriteLoc(...), k, v) 时未传 layer.k_scale/v_scale，而 TritonAttnBackend（triton_backend.py:1879-1888,2516-2526）会把 (k_scale,v_scale) 传给 MHATokenToKVPool.set_kv_buffer，使 K/V 先除以校准 scale 再转 float8_e4m3fn。2）_run_sdpa_forward_extend L138-143 与 _run_sdpa_forward_decode L248-252 在 k_cache/v_cache 为 float8_e4m3fn 时直接转到 per_req_query.dtype，未乘 layer.k_scale_float/v_scale_float。其它后端都遵守 k_cache=fp8(k/k_scale) 布局，因此使用校准静态 FP8 KV checkpoint（如 RedHatAI/Meta-Llama-3-8B-Instruct-FP8-KV，32 个 per-layer self_attn.kv_scale 在 [0.040816,0.176796]，即 5.66x–24.5x 缩放）并采用 --prefill-attention-backend triton --decode-attention-backend torch_native --kv-cache-dtype fp8_e4m3 时，torch_native decode 会把 triton prefill 写好的 KV 放大 5.66x–24.5x 读取，同时把新 decode token 未缩放写入；首 decode token 起输出变成语无伦次且无报错/警告。即使纯 --attention-backend torch_native --kv-cache-dtype fp8_e4m3，校准的 k_scale/v_scale 也在每次读写被静默丢弃。'
   source: 2026-12-27 每日扫描（GitHub 七仓 7 日窗口）。https://github.com/sgl-project/sglang/issues/61742 （open）
@@ -41,3 +42,29 @@ original:
 migration:
   method: scan
   scanned: '2026-12-27'
+  updates:
+  - date: '2026-12-28'
+    fields:
+    - pattern
+  audit:
+    source_check:
+      sha256: 19422d44518117386d17b8bb6323f82895ad5bd18be195e79f26b7c40d323d2a
+      models:
+      - kimi-k3.1-pro
+      - glm-5.3
+      held: source_disputed
+    round: daily-audit-2026-12-28
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    rewritten:
+    - behavior
+    held:
+    - source_disputed
+    uncertain:
+    - detail

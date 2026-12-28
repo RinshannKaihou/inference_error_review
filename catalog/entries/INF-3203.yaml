@@ -4,7 +4,7 @@ slug: vllm_ascend_dyntra_pause_resume_mamba_state_slot
 aliases: []
 title: DyntraLB 暂停恢复丢混合模型循环状态
 kind: 故障
-status: pending_audit
+status: active
 cause:
   behavior: DyntraLB 暂停后请求重加时 MambaHybridModelState.add_request 把 num_accepted_tokens 重置为 1，恢复读取槽 0，丢失上一 verify 步已接受 draft 的循环状态。
   objects:
@@ -34,6 +34,7 @@ evidence:
 relations:
 - kind: var
   target: INF-1098
+pattern: PAT-INF-0280
 original:
   mechanism: 'vllm-project/vllm-ascend issue #28863（open；vllm-ascend main 86f638ed、vLLM a2bf3a18，CPU 复现）：DyntraLB 开启时服务 hybrid 模型（如 Qwen3.5 的 GDN 层）并使用 MTP 推测解码，被 DyntraLB 暂停后恢复的请求会从错误的 GDN 循环状态继续。原因链：1）DyntraLBPolicyMixin._lb_pause_request 保留请求的 KV 块（含 Mamba 状态块）；自 #23675 起 _update_after_schedule 还会把请求加入 preempted_req_ids，使 Model Runner V2 丢弃 worker 侧请求状态。2）恢复时请求以 num_computed_tokens=F 被当作新请求重加，MambaHybridModelState.add_request 把 num_accepted_tokens 重置为 1。3）推测解码 verify 步把每个已验证位置后的状态写入该请求的 speculative state 槽，已提交状态在槽 num_accepted_tokens-1，下一步从这里读（postprocess_state 与 gdn.py 的 spec 路径）。4）重置后恢复请求从槽 0 读，该槽只含第一个验证位置后的状态，丢掉上一 verify 步所有已接受 draft 的状态。preempt-offload 恢复已有 accept_token_idx 把接受槽搬到重加请求读取的位置，DyntraLB 无等价处理。CPU 复现（真实 DyntraLBScheduler + AscendMambaHybridModelState + GDN PyTorch 递推，MTP k=2）：未中断请求与顺序执行误差 0，暂停恢复请求误差 2.797e-1，且与删掉已接受 draft 1001 的顺序参考误差 0；worker num_accepted_tokens 暂停前 2、恢复 add_request 后 1。影响 DyntraLBScheduler/AsyncDyntraLBScheduler 及 DyntraLB recompute 调度器；启动检查未拒绝该组合。报告由 AI 协助准备，仅在 CPU 上运行，未做 NPU 端到端验证。修复 PR #28864 改为在可搬移状态槽前不接受该组合的暂停。'
   source: 2026-12-27 每日扫描（NPU 共享批次）。https://github.com/vllm-project/vllm-ascend/issues/28863 （open）｜https://github.com/vllm-project/vllm-ascend/pull/28864 （open）
@@ -43,3 +44,24 @@ original:
 migration:
   method: scan
   scanned: '2026-12-27'
+  updates:
+  - date: '2026-12-28'
+    fields:
+    - pattern
+  audit:
+    source_check:
+      sha256: 65c34fa4d2a30859da1d3ff88cec860bad04cd7d86c9812ee4c0fda80fec6654
+      models:
+      - kimi-k3.1-pro
+      - glm-5.3
+    round: daily-audit-2026-12-28
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    uncertain:
+    - subsystem

@@ -33,6 +33,7 @@ evidence:
 relations:
 - kind: var
   target: INF-2843
+pattern: PAT-INF-0285
 original:
   mechanism: 'cann/ops-math issue #6615（open；Ascend 950PR，L0 门槛用例）：aclnnGtScalar 与 aclnnInplaceGtScalar 有两处存量缺陷。1）CheckPromoteType 的 CombineCategoriesWithComplex(uint32, int64) 返回 uint32，ConvertToTensor(-8, uint32) 回绕为 4294967288，使 uint8/uint16/uint32 self 与负有符号标量的比较几乎全变为 False；aclnnGtScalar_L0_016（uint32 × int16 -845）修复前 0% True，正确应全 True。2）fp16/bf16 self × int32 标量 -2147483648 时进程 SIGABRT（exit -6），gdb 栈位于 __negvsi2 整数取负溢出 -> aclScalar::To<op::tagFp16>()。issue 指出 #7719 新建 DTYPE_SUPPORT_REGBASE_LIST 时照抄 910B 列表未裁剪，使这两类输入在 RegBase 上进入参数层。预期算子侧对 uint8/uint16/uint32 self 提升到 int64（可无损容纳），RegBase 与非 RegBase 两分支同步；uint64 self 与 uint64 标量有意排除。关联修复 PR !9798（open，2026-12-21）标题为修复无符号 self 负标量算错与 fp16/bf16 遇 INT32_MIN abort。'
   source: 2026-12-27 每日扫描（NPU 共享批次）。https://gitcode.com/cann/ops-math/issues/6615 （open）｜https://gitcode.com/cann/ops-math/pull/9798 （open）
@@ -42,3 +43,24 @@ original:
 migration:
   method: scan
   scanned: '2026-12-27'
+  updates:
+  - date: '2026-12-28'
+    fields:
+    - pattern
+  audit:
+    source_check:
+      held: source_unavailable
+      error: CalledProcessError
+    round: daily-audit-2026-12-28
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    held:
+    - source_unavailable
+    uncertain:
+    - behavior
