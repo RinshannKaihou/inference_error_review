@@ -6,7 +6,7 @@ title: GtScalar 无符号整型遇负标量静默错判
 kind: 故障
 status: pending_audit
 cause:
-  behavior: CheckPromoteType 对无符号整型 self 与有符号标量返回 self dtype，负标量按模回绕成大正数，比较结果几乎全反；另 fp16/bf16 对 INT32_MIN 取负溢出触发 SIGABRT。
+  behavior: 类型提升返回uint32，负标量转uint32回绕，使uint8/uint16/uint32 self与负有符号标量比较几乎全变为False；fp16/bf16 self与int32标量-2147483648取负溢出触发SIGABRT。
   objects:
   - component: aclnnGtScalar
     stack: cann
@@ -51,7 +51,7 @@ migration:
     source_check:
       held: source_unavailable
       error: CalledProcessError
-    round: daily-audit-2026-12-28
+    round: daily-audit-2026-12-29
     base:
     - glm-5.3-flash
     - deepseek-v4.1-flash
@@ -60,7 +60,7 @@ migration:
     - kimi-k3.1-pro
     - glm-5.3
     - qwen3.8-max
+    rewritten:
+    - behavior
     held:
     - source_unavailable
-    uncertain:
-    - behavior

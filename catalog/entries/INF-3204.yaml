@@ -15,7 +15,7 @@ effect:
   detail: Ascend 950、PyTorch 2.14：torch.amax/amin 对 0 元素张量未传 dim 全归约时不报错，返回 0 维张量，两次运行分别观测到 0.0 与 2.0；CPU/CUDA 抛 RuntimeError 要求显式指定 dim。指定 dim 的合法边界正常。
   objects:
   - 数值结果
-  visibility: 静默错误
+  visibility: 不可复现
 mitigation:
   detect: 对 0 元素输入预填金丝雀后调用 amax/amin（不传 dim），核对是否抛错并检查读回值；覆盖函数式与 out= 形式。
   fix: '待核实（issue #946 closed；2026-12-25 评论仅见机器人标注已关联 PR，未给出 PR 链接与发布证据；关闭不等于修复）'
@@ -49,7 +49,7 @@ migration:
     source_check:
       held: source_unavailable
       error: CalledProcessError
-    round: daily-audit-2026-12-28
+    round: daily-audit-2026-12-29
     base:
     - glm-5.3-flash
     - deepseek-v4.1-flash
@@ -58,7 +58,9 @@ migration:
     - kimi-k3.1-pro
     - glm-5.3
     - qwen3.8-max
-    rewritten:
-    - detail
+    corrected:
+      visibility:
+        from: 静默错误
+        to: 不可复现
     held:
     - source_unavailable

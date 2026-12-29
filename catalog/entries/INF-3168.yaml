@@ -45,7 +45,7 @@ migration:
     source_check:
       held: source_unavailable
       error: CalledProcessError
-    round: daily-audit-2026-12-28
+    round: daily-audit-2026-12-29
     base:
     - glm-5.3-flash
     - deepseek-v4.1-flash
@@ -56,3 +56,6 @@ migration:
     - qwen3.8-max
     held:
     - source_unavailable
+    uncertain:
+    - subsystem
+    - detail

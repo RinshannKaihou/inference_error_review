@@ -16,7 +16,7 @@ effect:
   objects:
   - 数值结果
   - 输出分布
-  visibility: 静默错误
+  visibility: 数值异常
 mitigation:
   detect: 在 Ascend AICPU 上对含前导连续 -inf 的向量跑 CumulativeLogsumexp（reverse/exclusive 组合），对比 PyTorch/TF 的 [-inf,-inf,1,2.3133]；另查 exclusive 首元素与多行输入的并发写。
   fix: 待定（issue open，2026-12-24；源码定位 cumulativelogsumexp.cc L125-155/L34-36/L210-218，未见修复 PR/发布）
@@ -45,16 +45,15 @@ migration:
     source_check:
       held: source_unavailable
       error: CalledProcessError
-    round: daily-audit-2026-12-28
+    round: daily-audit-2026-12-29
     base:
     - glm-5.3-flash
     - deepseek-v4.1-flash
     - qwen3.8-flash
-    panel:
-    - kimi-k3.1-pro
-    - glm-5.3
-    - qwen3.8-max
+    panel: []
+    corrected:
+      visibility:
+        from: 静默错误
+        to: 数值异常
     held:
     - source_unavailable
-    uncertain:
-    - visibility

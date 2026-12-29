@@ -8,7 +8,7 @@
 | 原因子系统 | 条数 |
 |---|---|
 | 硬件 | 23 |
-| 算子/内核 | 1110 |
+| 算子/内核 | 1111 |
 | 编译器 | 241 |
 | 运行时/执行 | 154 |
 | 集合通信 | 56 |
@@ -25,7 +25,7 @@
 | 数据管线 | 5 |
 | 优化器 | 4 |
 | 损失计算 | 3 |
-| MoE路由 | 69 |
+| MoE路由 | 68 |
 | 重计算/卸载 | 8 |
 | RL训练回路 | 1 |
 | 观测/评测 | 73 |
@@ -12683,6 +12683,17 @@
 - **来源**：https://gitcode.com/cann/ops-math/issues/6519
 - **关联**：cross:TRN-1155
 
+### INF-3193 `trtllm_llama4_minlatency_moe_negative_logit_score` LLaMA4 min-latency MoE 负 logit 路由分错
+
+`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-23
+
+- **原因对象**：算子/内核 / tensorrt-llm / Llama4MoE top-1 sort
+- **原因行为**：内核为按整数排序BF16位，负logit的magnitude位被翻转，规约后未撤销；128个router logit最大值为负时专家索引仍正确，但top_logit被解成另一数，sigmoid(top_logit)计算的路由分数错误。
+- **影响对象**：数值结果；输出分布（静默错误）
+- **影响详情**：TRT-LLM llama4 min-latency 内核：top logit -1.0 解成 -3.984（score 0.018/0.269），-8.0 解成 -0.498（0.378/0.0003）；索引对但 MoE 输出按错 score 缩放；符号执行发现，未上 GPU。
+- **改进措施**：检测 待定；修复 待定（issue open；建议解码时翻回并改用符号位；未合入/发布）
+- **来源**：https://github.com/NVIDIA/TensorRT-LLM/issues/24571
+
 ### INF-3196 `sglang_dcp_lse_combine_empty_shard_nan_propagation` DCP LSE combine 空分片 NaN 乘零传播
 
 `故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-23
@@ -12745,7 +12756,7 @@
 `故障` · `pending_audit` · `documented` · `var` · 发现 2026-12-27
 
 - **原因对象**：算子/内核 / flashinfer / Multi-CTA RadixTopK
-- **原因行为**：Multi-CTA RadixTopK 在 deterministic=False 时对等于 pivot 的并列元素并发 atomicAdd(output_counter)，输出槽位竞态，跨次启动返回的 TopK 索引集合漂移。
+- **原因行为**：Multi-CTA RadixTopK在deterministic=False下，多CTA间对等于pivot的并列元素并发执行atomicAdd(output_counter)，写入位置发生竞态。
 - **影响对象**：数值结果；输出分布（不可复现）
 - **影响详情**：L40S、flashinfer 0.6.12/0.6.18、B=1 V=152064、同输入 20 次：det=False 时 fp32 k=64 集合漂移 15/19（0.6.18 6/19），k=512 顺序漂移 19/19；det=True 全配置 0/19。
 - **改进措施**：检测 固定输入与种子，在 L40S 上重复调用 flashinfer.top_k(deterministic=False) 20 次，比较返回索引集合与顺序是否一致；用 deterministic=True 做 0 漂移对照，覆盖 fp32/bf16 与 k=64/512。；修复 待定（issue open，2026-12-24；未见修复 PR；0.6.18 仍存在，deterministic=True 可规避）
@@ -12758,7 +12769,7 @@
 
 - **原因对象**：算子/内核 / torch_npu / amax/amin opapi 空元素校验
 - **原因行为**：op-plugin 的 amax/amin opapi 直接调用 aclnn，绕过上游 zero_numel_check_dims：0 元素且未指定 dim 时不报错也不写输出，返回未初始化标量。
-- **影响对象**：数值结果（静默错误）
+- **影响对象**：数值结果（不可复现）
 - **影响详情**：Ascend 950、PyTorch 2.14：torch.amax/amin 对 0 元素张量未传 dim 全归约时不报错，返回 0 维张量，两次运行分别观测到 0.0 与 2.0；CPU/CUDA 抛 RuntimeError 要求显式指定 dim。指定 dim 的合法边界正常。
 - **改进措施**：检测 对 0 元素输入预填金丝雀后调用 amax/amin（不传 dim），核对是否抛错并检查读回值；覆盖函数式与 out= 形式。；修复 待核实（issue #946 closed；2026-12-25 评论仅见机器人标注已关联 PR，未给出 PR 链接与发布证据；关闭不等于修复）
 - **来源**：https://gitcode.com/Ascend/op-plugin/issues/946
@@ -12793,7 +12804,7 @@
 
 - **原因对象**：算子/内核 / mindspore / CumulativeLogsumexp
 - **原因行为**：AICPU 递推 log(1+exp(min-max))+max 遇两个 -inf 相减得 NaN 并洗错后续有限值；exclusive 首元素写死有限极小值；ParallelFor 未传 start/end 并发写。
-- **影响对象**：数值结果；输出分布（静默错误）
+- **影响对象**：数值结果；输出分布（数值异常）
 - **影响详情**：Ascend AICPU 910B3：带掩码 [-inf,-inf,1,2] 应 [-inf,-inf,1,2.3133]，实得 [-inf,nan,1.6931,2.5514]；exclusive=true 首元素为 -3.4e38 非 -inf；多行 ParallelFor 竞争；无报错。
 - **改进措施**：检测 在 Ascend AICPU 上对含前导连续 -inf 的向量跑 CumulativeLogsumexp（reverse/exclusive 组合），对比 PyTorch/TF 的 [-inf,-inf,1,2.3133]；另查 exclusive 首元素与多行输入的并发写。；修复 待定（issue open，2026-12-24；源码定位 cumulativelogsumexp.cc L125-155/L34-36/L210-218，未见修复 PR/发布）
 - **来源**：https://gitcode.com/mindspore/mindspore/issues/30021
@@ -12804,7 +12815,7 @@
 `故障` · `pending_audit` · `documented` · `var` · 发现 2026-12-27
 
 - **原因对象**：算子/内核 / cann / aclnnGtScalar
-- **原因行为**：CheckPromoteType 对无符号整型 self 与有符号标量返回 self dtype，负标量按模回绕成大正数，比较结果几乎全反；另 fp16/bf16 对 INT32_MIN 取负溢出触发 SIGABRT。
+- **原因行为**：类型提升返回uint32，负标量转uint32回绕，使uint8/uint16/uint32 self与负有符号标量比较几乎全变为False；fp16/bf16 self与int32标量-2147483648取负溢出触发SIGABRT。
 - **影响对象**：数值结果（静默错误）
 - **影响详情**：Ascend 950PR：uint32 self 与 int16 标量 -845 比较修复前 0% True（正确应全 True）；fp16/bf16 self 与 INT32_MIN 标量遇 SIGABRT（exit -6）。RegBase 与非 RegBase 分派受影响。
 - **改进措施**：检测 对 uint8/uint16/uint32 self 配负有符号整型标量跑 aclnnGtScalar 与原地版本，逐元素对比 int64 参考；补 fp16/bf16 × INT32_MIN 与 RegBase/非 RegBase 两路径。；修复 修复 PR https://gitcode.com/cann/ops-math/pull/9798 （open，2026-12-21；将无符号 self 提升到 int64，未合入/未发布）
@@ -33710,7 +33721,7 @@
 - **原因对象**：权重/检查点 / mindspore / MSAdapter configs
 - **原因行为**：support_bf16() 仅识别 ascend910b/ascend910_93，未识别 ascend950，_rebuild_tensor_v2/safe_load_file 将 BF16 转 FP16。
 - **影响对象**：模型权重；数值结果（静默错误）
-- **影响详情**：Ascend 950（soc_version=ascend950）、MindSpore next_gen/MSAdapter，BF16 张量经 torch.save/load 往返变 FP16；support_bf16() 返回 False，推理/训练检查点 dtype 静默降级，无报错。
+- **影响详情**：Ascend 950（soc_version=ascend950）、MindSpore next_gen/MSAdapter 下，BF16 张量或检查点经 torch.save/load 往返后 dtype 静默变 FP16，权重与后续推理数值降精度，接口不报错。
 - **改进措施**：检测 待定；修复 待定（issue closed；修复 PR/发布未核实，关闭不等于修复）
 - **来源**：https://atomgit.com/mindspore/mindspore/issues/30012
 
@@ -34619,17 +34630,6 @@
 - **改进措施**：检测 固定 F(x)=x²、x=4、w=[0.5,0.25,0.75,1]，仅切换 apply_router_weight_on_input，分别核对 F(w×x) 和 w×F(x)。；修复 截至 2026-12-24，#27869、#27887 均为未合入的修复 PR。输入已加权时避免 combine 重乘，保留本地专家掩码。作者分别报告 910B 和 910B4-1 验证，不代表已发布。
 - **来源**：https://github.com/vllm-project/vllm-ascend/issues/27828；https://github.com/vllm-project/vllm-ascend/pull/27869；https://github.com/vllm-project/vllm-ascend/pull/27887
 - **关联**：var:INF-3054
-
-### INF-3193 `trtllm_llama4_minlatency_moe_negative_logit_score` LLaMA4 min-latency MoE 负 logit 路由分错
-
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-23
-
-- **原因对象**：MoE路由 / tensorrt-llm / Llama4MoE top-1 sort
-- **原因行为**：内核为按整数排序BF16位，负logit的magnitude位被翻转，规约后未撤销；128个router logit最大值为负时专家索引仍正确，但top_logit被解成另一数，sigmoid(top_logit)计算的路由分数错误。
-- **影响对象**：数值结果；输出分布（静默错误）
-- **影响详情**：TRT-LLM llama4 min-latency 内核：top logit -1.0 解成 -3.984（score 0.018/0.269），-8.0 解成 -0.498（0.378/0.0003）；索引对但 MoE 输出按错 score 缩放；符号执行发现，未上 GPU。
-- **改进措施**：检测 待定；修复 待定（issue open；建议解码时翻回并改用符号位；未合入/发布）
-- **来源**：https://github.com/NVIDIA/TensorRT-LLM/issues/24571
 
 ### INF-3213 `vllm_ascend_grouped_topk_fallback_wrong_experts` grouped top-k 回退按组最大值选错组与专家
 
