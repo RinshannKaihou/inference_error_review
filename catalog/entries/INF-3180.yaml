@@ -13,6 +13,7 @@ cause:
   behavior: 310P W8A8 静态量化的 deq_scale 以 INT64 低 32 位存 FP32 原始位；FP32 checkpoint 加载时按数值转换而非 bitcast，亚单位 scale 被截断为 0。
 effect:
   objects:
+  - 模型权重
   - 数值结果
   - 输出内容
   detail: Ascend 310P W8A8 静态量化加载 FP32 checkpoint 时，deq_scale 数值转换把 3.578e-7 等亚单位 scale 截断为 0；对应线性层反量化倍率全 0，输出错误或为 0，无报错。
@@ -46,7 +47,7 @@ migration:
       - kimi-k3.1-pro
       - glm-5.3
       held: source_disputed
-    round: daily-audit-2026-12-29
+    round: daily-audit-2026-12-30
     base:
     - glm-5.3-flash
     - deepseek-v4.1-flash
@@ -55,10 +56,9 @@ migration:
     - kimi-k3.1-pro
     - glm-5.3
     - qwen3.8-max
-    issue_unfixed:
-    - detail
+    corrected:
+      effect:
+        from: 数值结果
+        to: 模型权重
     held:
     - source_disputed
-    - issue_unfixed
-    uncertain:
-    - effect

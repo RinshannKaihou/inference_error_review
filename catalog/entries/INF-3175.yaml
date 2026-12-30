@@ -7,7 +7,7 @@ kind: 故障
 status: pending_audit
 cause:
   objects:
-  - subsystem: 算子/内核
+  - subsystem: MoE路由
     stack: cann
     component: MoeReRoutingRRegbase
   behavior: A5 R 路径 UbOverLoad 把 tiling 下发的 ubFactor 字节容量当作元素个数分块，CopyInToken/Scale 实际搬运字节数为块容量 2–4 倍，越界写相邻 UB。
@@ -41,9 +41,12 @@ migration:
   scanned: '2026-12-24'
   audit:
     source_check:
-      held: source_unavailable
-      error: CalledProcessError
-    round: daily-audit-2026-12-29
+      sha256: 6ef3a70f136be32bc2c00a84796aaa3f7110a56aa6da23879dc45038d39656e0
+      models:
+      - kimi-k3.1-pro
+      - glm-5.3
+      held: source_disputed
+    round: daily-audit-2026-12-30
     base:
     - glm-5.3-flash
     - deepseek-v4.1-flash
@@ -52,7 +55,9 @@ migration:
     - kimi-k3.1-pro
     - glm-5.3
     - qwen3.8-max
+    corrected:
+      subsystem:
+        from: 算子/内核
+        to: MoE路由
     held:
-    - source_unavailable
-    uncertain:
-    - subsystem
+    - source_disputed

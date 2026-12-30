@@ -40,13 +40,19 @@ migration:
   scanned: '2026-12-27'
   audit:
     source_check:
-      held: source_unavailable
-      error: CalledProcessError
-    round: daily-audit-2026-12-29
+      sha256: c9aaf374e62621b4a438698033cd8068a6c75d4c67e216f13b9b4a41b8b92169
+      models:
+      - kimi-k3.1-pro
+      - glm-5.3
+      held: source_disputed
+    round: daily-audit-2026-12-30
     base:
     - glm-5.3-flash
     - deepseek-v4.1-flash
     - qwen3.8-flash
-    panel: []
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
     held:
-    - source_unavailable
+    - source_disputed
