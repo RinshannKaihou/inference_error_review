@@ -10,7 +10,7 @@ cause:
   objects:
   - component: concat_and_cache_mla
     stack: vllm
-    subsystem: KV缓存
+    subsystem: 量化
 effect:
   detail: vLLM main 59e27f24、sm_90 PTX 符号检查：tile 最大 1.75 时 bf16 存 scale 1/256、fp16 存 64，小值归零且精度丢失；RoPE 尾按 bf16 拷。仅直接调 op 的 fp16 可达，backend 多只接受 bf16。
   objects:
@@ -53,7 +53,7 @@ migration:
       - kimi-k3.1-pro
       - glm-5.3
       held: source_disputed
-    round: daily-audit-2026-12-30
+    round: daily-audit-2026-12-31
     base:
     - glm-5.3-flash
     - deepseek-v4.1-flash
@@ -62,5 +62,9 @@ migration:
     - kimi-k3.1-pro
     - glm-5.3
     - qwen3.8-max
+    corrected:
+      subsystem:
+        from: KV缓存
+        to: 量化
     held:
     - source_disputed

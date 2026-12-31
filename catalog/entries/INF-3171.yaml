@@ -15,7 +15,7 @@ effect:
   objects:
   - 数值结果
   - 输出内容
-  detail: Ascend950PR，fp32 x=[1,200000000] 返回成功但 2 亿输出保持原值；GE x=[1,128],gamma=[64] 时 kernel 越界读 gamma/beta，64–127 列错；fp16 x=[4228890878,1] 核数回绕为 0 执行报 361001。
+  detail: Ascend 950PR：fp32 x=[1,200000000] 返回成功但 2 亿输出保持原值；GE 图 x=[1,128]、gamma=[64] 越界读 gamma/beta，64–127 列错；fp16 x=[4228890878,1] 执行报 361001。
   visibility: 静默错误
 mitigation:
   detect: 待定
@@ -46,7 +46,7 @@ migration:
       - kimi-k3.1-pro
       - glm-5.3
       held: source_disputed
-    round: daily-audit-2026-12-30
+    round: daily-audit-2026-12-31
     base:
     - glm-5.3-flash
     - deepseek-v4.1-flash
@@ -55,8 +55,9 @@ migration:
     - kimi-k3.1-pro
     - glm-5.3
     - qwen3.8-max
+    rewritten:
+    - detail
     held:
     - source_disputed
     uncertain:
     - behavior
-    - detail

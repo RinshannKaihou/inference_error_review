@@ -48,16 +48,19 @@ migration:
     - pattern
   audit:
     source_check:
-      sha256: 1fd1df64b5b2d5916e8f841ef77b064d4ff41d1f34ed57c47cba65f6158a5709
+      sha256: 45044140e6ac6e36448719ee510ce743ffcc81f3b7a9509cb42a0139a353c529
       models:
       - kimi-k3.1-pro
       - glm-5.3
       held: source_disputed
-    round: daily-audit-2026-12-30
+    round: daily-audit-2026-12-31
     base:
     - glm-5.3-flash
     - deepseek-v4.1-flash
     - qwen3.8-flash
-    panel: []
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
     held:
     - source_disputed

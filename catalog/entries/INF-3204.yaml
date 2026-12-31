@@ -4,7 +4,7 @@ slug: opplugin_amax_amin_empty_allreduce_uninit
 aliases: []
 title: amax/amin 空张量全归约返回未初始化值
 kind: 故障
-status: pending_audit
+status: active
 cause:
   behavior: op-plugin 的 amax/amin opapi 直接调用 aclnn，绕过上游 zero_numel_check_dims：0 元素且未指定 dim 时不报错也不写输出，返回未初始化标量。
   objects:
@@ -51,8 +51,7 @@ migration:
       models:
       - kimi-k3.1-pro
       - glm-5.3
-      held: source_disputed
-    round: daily-audit-2026-12-30
+    round: daily-audit-2026-12-31
     base:
     - glm-5.3-flash
     - deepseek-v4.1-flash
@@ -61,7 +60,25 @@ migration:
     - kimi-k3.1-pro
     - glm-5.3
     - qwen3.8-max
-    held:
-    - source_disputed
     uncertain:
     - visibility
+    previous:
+      source_check:
+        sha256: 9708fec3a28e9d87a784a4e369da7a94e158c7c2c0717967ec4c3d2d2bb4e635
+        models:
+        - kimi-k3.1-pro
+        - glm-5.3
+        held: source_disputed
+      round: daily-audit-2026-12-30
+      base:
+      - glm-5.3-flash
+      - deepseek-v4.1-flash
+      - qwen3.8-flash
+      panel:
+      - kimi-k3.1-pro
+      - glm-5.3
+      - qwen3.8-max
+      held:
+      - source_disputed
+      uncertain:
+      - visibility

@@ -3,17 +3,17 @@
 > 本文件由 `python3 tools/catalog_tool.py build` 从 `catalog/entries/*.yaml` 生成，**不要手改**。
 > 字段说明见 `catalog/SCHEMA.md`，受控词表见 `catalog/vocab.yaml`。
 
-共 3214 条；状态：active 3101、merged 15、pending_audit 38、retired 60
+共 3214 条；状态：active 3103、merged 15、pending_audit 36、retired 60
 
 | 原因子系统 | 条数 |
 |---|---|
 | 硬件 | 23 |
-| 算子/内核 | 1109 |
+| 算子/内核 | 1110 |
 | 编译器 | 241 |
 | 运行时/执行 | 154 |
 | 集合通信 | 56 |
 | 并行切分 | 35 |
-| KV缓存 | 453 |
+| KV缓存 | 452 |
 | 调度/服务 | 108 |
 | 输出解析 | 83 |
 | 解码/采样 | 185 |
@@ -12481,7 +12481,7 @@
 `故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-23
 
 - **原因对象**：算子/内核 / torch_npu / Tensor.cumsum_ (aclops)
-- **原因行为**：jit_compile=True 时，对连续 FP32 张量执行原地 Tensor.cumsum_(dim=-1)，接口正常返回但张量被静默清零。
+- **原因行为**：jit_compile=True 时，对连续 FP32 张量执行原地 Tensor.cumsum_(dim=-1)，张量被静默清零。
 - **影响对象**：数值结果；隐状态（静默错误）
 - **影响详情**：Ascend 310P3、jit_compile=True，FP32 连续张量 cumsum_(dim=-1) 正常返回但结果全 0；非原地 torch.cumsum 或 jit_compile=False 与 CPU 完全一致，无报错。
 - **改进措施**：检测 待定；修复 待定（issue open，未见修复 PR）
@@ -12555,9 +12555,20 @@
 - **原因对象**：算子/内核 / cann / LayerNormQuant
 - **原因行为**：列数校验失败被 DoTiling/startTiling 丢弃仍返回成功，超限 shape 输出未写；核数计算 uint32 回绕成 SetBlockDim(0)；GE InferShape 缺 gamma 校验且误拒动态 shape。
 - **影响对象**：数值结果；输出内容（静默错误）
-- **影响详情**：Ascend950PR，fp32 x=[1,200000000] 返回成功但 2 亿输出保持原值；GE x=[1,128],gamma=[64] 时 kernel 越界读 gamma/beta，64–127 列错；fp16 x=[4228890878,1] 核数回绕为 0 执行报 361001。
+- **影响详情**：Ascend 950PR：fp32 x=[1,200000000] 返回成功但 2 亿输出保持原值；GE 图 x=[1,128]、gamma=[64] 越界读 gamma/beta，64–127 列错；fp16 x=[4228890878,1] 执行报 361001。
 - **改进措施**：检测 待定；修复 待定（issue open，未见修复 PR）
 - **来源**：https://gitcode.com/cann/ops-nn/issues/13711
+
+### INF-3172 `quantflashattn_d72_kv_tail_precision` QuantFlashAttn INT8 D72 KV 尾块精度异常
+
+`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-23
+
+- **原因对象**：算子/内核 / cann / QuantFlashAttn
+- **原因行为**：原生 D72 路径 MM1 按 16 列对齐装载 L0B，计算宽度 N 又按 32 对齐，跨 K 分组读取偏移错误。
+- **影响对象**：数值结果；输出分布（静默错误）
+- **影响详情**：Ascend A3、CANN 9.2.0，INT8 Prefill 原生 D72 在 SeqK 除 32 余 1–16 时 Out 最大绝对误差 7.62、LSE 10.37；补零到 D96 的等价输入正常。BNSD/BSND 与短/长 KV 均复现。
+- **改进措施**：检测 待定；修复 主线修复 PR !20453（merged），9.3.0 回合 !20459（merged）；正式发布未核实。https://gitcode.com/cann/ops-transformer/merge_requests/20453
+- **来源**：https://gitcode.com/cann/ops-transformer/issues/10259；https://gitcode.com/cann/ops-transformer/merge_requests/20453；https://gitcode.com/cann/ops-transformer/merge_requests/20459
 
 ### INF-3173 `moe_token_permute_ep_ub_gap_unwritten` MoeTokenPermuteWithEp UB 缝隙静默未写
 
@@ -12578,7 +12589,7 @@
 - **原因对象**：算子/内核 / cann / FlashDecode LSE reduce
 - **原因行为**：FlashDecode 规约固定每批 8 行，每行每分片 LSE 占 32B，6KiB 缓冲在 KV 分片数 >24 时 CopyLseIn 写入与 VF 末分片向量加载均越界覆盖相邻缓冲。
 - **影响对象**：数值结果；输出分布（静默错误）
-- **影响详情**：Ascend 950 arch35、CANN9.3.0，FlashDecode规约KV分片K>24（AIC>24）：CopyLseIn按K×256B写入超6144B（如K=25写6400B），末分片起点固定读256B越界；output/softmax_lse可错、接口不报错，越界检测工具下可能暴露
+- **影响详情**：Ascend950 arch35、CANN9.3.0，FlashAttn/FusedInferAttentionScore的FlashDecode规约阶段，KV分片K>24且AIC核数>24时，output/softmax_lse可能错误、接口不报错；越界检测工具下可能暴露。
 - **改进措施**：检测 待定；修复 修复 PR !20438（open，9.3.0 回合，主线 !20400）：按 fdS2SplitNum 动态限行并尾批处理；未上板，发布未核实。https://gitcode.com/cann/ops-transformer/merge_requests/20438
 - **来源**：https://gitcode.com/cann/ops-transformer/issues/10216；https://gitcode.com/cann/ops-transformer/merge_requests/20438
 
@@ -12743,7 +12754,7 @@
 
 ### INF-3204 `opplugin_amax_amin_empty_allreduce_uninit` amax/amin 空张量全归约返回未初始化值
 
-`故障` · `pending_audit` · `documented` · `var` · 发现 2026-12-27
+`故障` · `active` · `documented` · `var` · 发现 2026-12-27
 
 - **原因对象**：算子/内核 / torch_npu / amax/amin opapi 空元素校验
 - **原因行为**：op-plugin 的 amax/amin opapi 直接调用 aclnn，绕过上游 zero_numel_check_dims：0 元素且未指定 dim 时不报错也不写输出，返回未初始化标量。
@@ -12755,7 +12766,7 @@
 
 ### INF-3205 `ops_transformer_chunk_kda_bf16_band_clamp_cancel` chunk_kda_fwd BF16 分带 gate 截断对角缩 1/64
 
-`故障` · `pending_audit` · `documented` · `var` · 发现 2026-12-27
+`故障` · `active` · `documented` · `var` · 发现 2026-12-27
 
 - **原因对象**：算子/内核 / cann / chunk_kda_fwd arch22
 - **原因行为**：Arch22 BF16 prepare 把 2^{G_i-G_ref} 与 2^{G_ref-G_j} 分别 clamp 到 [-126,120]；|g|>10.92 时两因子饱和后乘积固定为 2^-6，对角线被缩到 1/64。
@@ -23344,18 +23355,6 @@
 - **来源**：https://github.com/vllm-project/vllm-ascend/issues/28863；https://github.com/vllm-project/vllm-ascend/pull/28864
 - **关联**：var:INF-1098
 
-### INF-3211 `vllm_concat_and_cache_mla_fp16_fp8_ds_mla_wrong_scale` concat_and_cache_mla fp16 scale 错
-
-`故障` · `pending_audit` · `documented` · `var` · 发现 2026-12-27
-
-- **原因对象**：KV缓存 / vllm / concat_and_cache_mla
-- **原因行为**：fp8_ds_mla 路径对 fp16 输入实例化 uint16_t scalar_t，用 fabsf(vals[i]) 把原始位模式当整数算 tile 最大值，存出的 scale 完全错；RoPE 尾还按 bf16 直拷。
-- **影响对象**：KV状态；数值结果（静默错误）
-- **影响详情**：vLLM main 59e27f24、sm_90 PTX 符号检查：tile 最大 1.75 时 bf16 存 scale 1/256、fp16 存 64，小值归零且精度丢失；RoPE 尾按 bf16 拷。仅直接调 op 的 fp16 可达，backend 多只接受 bf16。
-- **改进措施**：检测 对 concat_and_cache_mla 的 fp8_ds_mla 路径用 fp16 与 bf16 同数据对比写入的 scale 和 fp8 还原误差：tile 最大 1.75 时 scale 应约 1/256，并检查 RoPE 尾的字节解释。；修复 待定（issue open，2026-12-25；建议 fp8_ds_mla 仅接受 bf16，同族 #74098 已修 indexer_k_quant_and_cache；未见本 kernel 修复 PR/发布）
-- **来源**：https://github.com/vllm-project/vllm/issues/77677
-- **关联**：var:INF-2832
-
 ## 调度/服务
 
 ### INF-0323 `hf_whisper_feature_extractor_single_nan_propagates_full_matrix` WhisperFeatureExtractor 单个 NaN 污染整张特征矩阵
@@ -31137,17 +31136,6 @@
 - **来源**：https://github.com/sgl-project/sglang/pull/60620
 - **关联**：var:INF-2974
 
-### INF-3172 `quantflashattn_d72_kv_tail_precision` QuantFlashAttn INT8 D72 KV 尾块精度异常
-
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-23
-
-- **原因对象**：量化 / cann / QuantFlashAttn
-- **原因行为**：原生 D72 路径 MM1 按 16 列对齐装载 L0B，计算宽度 N 又按 32 对齐，跨 K 分组读取偏移错误。
-- **影响对象**：数值结果；输出分布（静默错误）
-- **影响详情**：Ascend A3、CANN 9.2.0，INT8 Prefill 原生 D72 在 SeqK 除 32 余 1–16 时 Out 最大绝对误差 7.62、LSE 10.37；补零到 D96 的等价输入正常。BNSD/BSND 与短/长 KV 均复现。
-- **改进措施**：检测 待定；修复 主线修复 PR !20453（merged），9.3.0 回合 !20459（merged）；正式发布未核实。https://gitcode.com/cann/ops-transformer/merge_requests/20453
-- **来源**：https://gitcode.com/cann/ops-transformer/issues/10259；https://gitcode.com/cann/ops-transformer/merge_requests/20453；https://gitcode.com/cann/ops-transformer/merge_requests/20459
-
 ### INF-3180 `vllm_ascend_310p_deq_scale_bits_truncated` 310P deq_scale 载入截断致缩放归零
 
 `故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-23
@@ -31155,7 +31143,7 @@
 - **原因对象**：量化 / vllm-ascend / 310P W8A8 deq_scale
 - **原因行为**：310P W8A8 静态量化的 deq_scale 以 INT64 低 32 位存 FP32 原始位；FP32 checkpoint 加载时按数值转换而非 bitcast，亚单位 scale 被截断为 0。
 - **影响对象**：模型权重；数值结果；输出内容（静默错误）
-- **影响详情**：Ascend 310P W8A8 静态量化加载 FP32 checkpoint 时，deq_scale 数值转换把 3.578e-7 等亚单位 scale 截断为 0；对应线性层反量化倍率全 0，输出错误或为 0，无报错。
+- **影响详情**：Ascend 310P 上 W8A8 静态量化加载 FP32 checkpoint 时，小于 1 的反量化 scale（如 3.578e-7）被截断为 0，相关线性层反量化倍率全零，推理输出错误或直接归零，加载无报错或告警。
 - **改进措施**：检测 待定；修复 修复 PR #28016（open）：新增 310P wrap_deq_scale_loader，按 FP32 位 bitcast 进 INT64 低 32 位并接入 AscendLinearMethod；合入/发布未核实。https://github.com/vllm-project/vllm-ascend/pull/28016
 - **来源**：https://github.com/vllm-project/vllm-ascend/pull/28016
 
@@ -31169,6 +31157,18 @@
 - **影响详情**：B200、CUDA 12.8、flashinfer 0.7.8：m_indptr [0,64,192] 与 [0,64,256] 时第 128–191 行（64 行）错误，[0,128,192]/[0,128,256] 正常；期望 256 实测 128，无报错。
 - **改进措施**：检测 待定；修复 待定（issue open，未见修复 PR）
 - **来源**：https://github.com/flashinfer-ai/flashinfer/issues/11241
+
+### INF-3211 `vllm_concat_and_cache_mla_fp16_fp8_ds_mla_wrong_scale` concat_and_cache_mla fp16 scale 错
+
+`故障` · `pending_audit` · `documented` · `var` · 发现 2026-12-27
+
+- **原因对象**：量化 / vllm / concat_and_cache_mla
+- **原因行为**：fp8_ds_mla 路径对 fp16 输入实例化 uint16_t scalar_t，用 fabsf(vals[i]) 把原始位模式当整数算 tile 最大值，存出的 scale 完全错；RoPE 尾还按 bf16 直拷。
+- **影响对象**：KV状态；数值结果（静默错误）
+- **影响详情**：vLLM main 59e27f24、sm_90 PTX 符号检查：tile 最大 1.75 时 bf16 存 scale 1/256、fp16 存 64，小值归零且精度丢失；RoPE 尾按 bf16 拷。仅直接调 op 的 fp16 可达，backend 多只接受 bf16。
+- **改进措施**：检测 对 concat_and_cache_mla 的 fp8_ds_mla 路径用 fp16 与 bf16 同数据对比写入的 scale 和 fp8 还原误差：tile 最大 1.75 时 scale 应约 1/256，并检查 RoPE 尾的字节解释。；修复 待定（issue open，2026-12-25；建议 fp8_ds_mla 仅接受 bf16，同族 #74098 已修 indexer_k_quant_and_cache；未见本 kernel 修复 PR/发布）
+- **来源**：https://github.com/vllm-project/vllm/issues/77677
+- **关联**：var:INF-2832
 
 ### INF-3214 `sglang_torch_native_backend_ignores_fp8_kv_scale` SGLang torch_native 忽略 FP8 KV scale
 
