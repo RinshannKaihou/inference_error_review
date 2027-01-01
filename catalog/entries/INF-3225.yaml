@@ -1,0 +1,41 @@
+id: INF-3225
+legacy_ids: []
+slug: ops_transformer_mhc_pre_sinkhorn_subnormal_eps_nan
+aliases: []
+title: MhcPreSinkhorn 次正规 normEps 冲零致全 NaN
+kind: 故障
+status: pending_audit
+cause:
+  behavior: arch35 在零/极小输入下将正次正规 normEps 与 sum(x²)=0 做倒数，DAZ/FTZ 把 eps 冲零触发除零，invRms 变 +Inf，下游有效输出全 NaN。
+  objects:
+  - component: MhcPreSinkhorn arch35
+    stack: cann
+    subsystem: 算子/内核
+effect:
+  detail: 950PR(arch35)、bf16 x=0、0<normEps<FLT_MIN（1.17e-38）：needBackward=true 时 invRms 全 +Inf、6 个下游输出 100% NaN；false 时 3 个输出 NaN；1.18e-38 对照通过，跨 FLT_MIN 断崖。
+  objects:
+  - 数值结果
+  - 隐状态
+  visibility: 数值异常
+mitigation:
+  detect: 950PR 上以 x=0（或极小）bf16 输入、normEps 取 FLT_MIN 两侧 1ULP 的值（如 1.17e-38 与 1.18e-38）调用 aclnnMhcPreSinkhorn，开/关 needBackward 检查 invRms 是否 +Inf、下游输出是否全 NaN。
+  fix: 待定（issue open，2026-12-29 维护者评论给出两种处理方向，需结合产品策略决定是否接受次正规 eps；未见修复 PR，未发布）
+labels:
+  confidence: documented
+  coverage: NEW
+  discovered: '2027-01-01'
+  stage: N/A
+remarks: ''
+evidence:
+- url: https://gitcode.com/cann/ops-transformer/issues/10601
+  kind: gitcode_issue
+relations: []
+original:
+  mechanism: 'cann/ops-transformer issue #10601（open，2026-12-29；Ascend 950PR / DAV_3510 / arch35，源码基线 d639a8bfbad09d6bee581539a9f420a2ad012077）：mhc/mhc_pre_sinkhorn/op_kernel/arch35/mhc_pre_sinkhorn_base_arch35.h 在 x 全零（或极小使 mean(x²)=0）且 normEps 为 0<normEps<FLT_MIN(1.17549435e-38) 的正次正规 FP32 值时，aclnnMhcPreSinkhorn 返回 ACLNN_SUCCESS，但 RmsNorm 倒数计算时次正规 eps 被 DAZ/FTZ 冲零，0 做除数使 invRms 全 +Inf（0x7f800000）；needBackward=true 时其余 6 个下游输出（hin、hPost、hRes、hPre、sumOut、normOut 偶数有效层）100% 退化为 NaN；needBackward=false 时 3 个有效输出（hin、hPost、hRes）100% NaN。实测 hcMult=4、numIters=20、hcEps=1e-6、bf16：F05 x=0、normEps=1.17e-38、bwd=True 得 invRms +Inf、6 槽全 NaN；F06/F08 对照（normEps 1.18e-38 或 x∈[-1,1]）通过；跨 FLT_MIN 仅 0.85% 变化呈 0/1 断崖（F00 bwd=False 也全 NaN）。维护者 2026-12-29 评论认为可接受次正规 eps 时需把 sum(x²) 与 eps 一起缩放移出次正规区间，或在 Host 侧限制 eps 下界，待产品策略。'
+  source: 2027-01-01 每日扫描（NPU 共享批次）。https://gitcode.com/cann/ops-transformer/issues/10601 （open）
+  behavior: 在 Ascend 950PR（arch35）上调用 aclnnMhcPreSinkhorn 处理全零或极小的 bf16 输入时，只要防除零参数 normEps 取正次正规 FP32 值（如 1.17e-38，文档允许范围），接口正常返回成功，但 invRms 整片变成 +Inf，紧接着下游 3 到 6 个输出（hin、hPost、hRes 等）100% 变成 NaN；把 normEps 提高到 1.18e-38 或换正常输入就完全正常，阈值处只差 0.85% 却出现从正常到全 NaN 的断崖。
+  trigger_surface: Ascend 950PR（DAV_3510）/arch35；CANN 9.3、aclnnMhcPreSinkhorn；bf16 输入 x 全零或 mean(x²)=0；0<normEps<FLT_MIN（1.17549435e-38）的次正规 FP32；needBackward true/false 均复现。
+  discovery: 2027-01-01 每日扫描
+migration:
+  method: scan
+  scanned: '2027-01-01'

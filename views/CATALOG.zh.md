@@ -3,29 +3,29 @@
 > 本文件由 `python3 tools/catalog_tool.py build` 从 `catalog/entries/*.yaml` 生成，**不要手改**。
 > 字段说明见 `catalog/SCHEMA.md`，受控词表见 `catalog/vocab.yaml`。
 
-共 3214 条；状态：active 3103、merged 15、pending_audit 36、retired 60
+共 3229 条；状态：active 3103、merged 15、pending_audit 51、retired 60
 
 | 原因子系统 | 条数 |
 |---|---|
 | 硬件 | 23 |
-| 算子/内核 | 1110 |
-| 编译器 | 241 |
+| 算子/内核 | 1116 |
+| 编译器 | 243 |
 | 运行时/执行 | 154 |
 | 集合通信 | 56 |
 | 并行切分 | 35 |
-| KV缓存 | 453 |
-| 调度/服务 | 108 |
+| KV缓存 | 454 |
+| 调度/服务 | 109 |
 | 输出解析 | 83 |
-| 解码/采样 | 185 |
-| 量化 | 320 |
-| 位置编码 | 58 |
+| 解码/采样 | 186 |
+| 量化 | 321 |
+| 位置编码 | 59 |
 | 分词/模板 | 38 |
-| 模型定义 | 60 |
+| 模型定义 | 61 |
 | 权重/检查点 | 70 |
 | 数据管线 | 5 |
 | 优化器 | 4 |
 | 损失计算 | 3 |
-| MoE路由 | 68 |
+| MoE路由 | 69 |
 | 重计算/卸载 | 8 |
 | RL训练回路 | 1 |
 | 观测/评测 | 73 |
@@ -12320,7 +12320,7 @@
 
 ### INF-3149 `fla_kda_score_unshifted_gate_exponent_overflow` KDA 用绝对门控值分解指数使计分中间量溢出
 
-`故障` · `active` · `documented` · `NEW` · 发现 2026-12-23
+`故障` · `active` · `documented` · `var` · 发现 2026-12-23
 
 - **原因对象**：算子/内核 / cann / chunk_kda_fwd 计分
 - **原因行为**：A2、FP16 或 BF16 且块内累积门控绝对值很大时，计分旧分解即使各行门控相同也可能需表达很大指数；如 g 全为−460 需表达 2 的 460 次方。
@@ -12328,6 +12328,7 @@
 - **影响详情**：分数中间量可出现 Inf 或 NaN。
 - **改进措施**：检测 固定行间差值，将整块门控从接近零整体平移到 −460，逐项检查两侧指数、有效下三角分数和主输出是否有限。另用大跨度用例独立检查 #519。；修复 按局部参考值平移指数输入，屏蔽无效列，并按末行门控差计算导出的 kg。#173 已合入 main。正式发布范围待核。
 - **来源**：https://github.com/flashserve/flash-linear-attention-npu/pull/173；https://github.com/flashserve/flash-linear-attention-npu/blob/7777b75bdada0cfeae54a66620f0e7e2d7b8f873/fla/ops/ascendc/kda/chunk_kda_fwd/op_kernel/chunk_kda_fwd.cpp#L752-L817；https://github.com/flashserve/flash-linear-attention-npu/blob/7777b75bdada0cfeae54a66620f0e7e2d7b8f873/fla/ops/ascendc/kda/chunk_kda_fwd/op_kernel/chunk_kda_fwd.cpp#L2363-L2366
+- **关联**：var:INF-3205
 
 ### INF-3150 `fla_solve_tri_ntd_varlen_row_stride` SolveTri 错用变长头优先布局的行步长和分块偏移
 
@@ -12774,7 +12775,7 @@
 - **影响详情**：Ascend 910_93/A3、CANN 9.2.1、BF16、g=-12 时 Aqk[0,0]=0.0625（应 4.0）、行 1/15=1.7578125；chunk_size 64/128 均复现，Akk/attn_out/qg/kg/状态同被污染，接口成功。
 - **改进措施**：检测 固定 q=k=1.0、v=0.5、scale=0.25、g=-12，S=64/128、K=V=16，读取 aqkOut 对角线应恒为 4.0，并用 g=-1 控制组确认不触发；同时核对 Akk/attn_out。；修复 待定（issue open，2026-12-26；未见修复 PR；建议参考同文件 FP16 分支先算 G_i-G_j 指数差再求值）
 - **来源**：https://gitcode.com/cann/ops-transformer/issues/10468
-- **关联**：var:INF-3143；cross:TRN-1192
+- **关联**：var:INF-3143；cross:TRN-1192；cross:TRN-1138
 
 ### INF-3207 `ops_nn_index_simd_equal_upper_oob_read` aclnnIndex SIMD 等值上界漏判越界读
 
@@ -12810,6 +12811,73 @@
 - **改进措施**：检测 对 uint8/uint16/uint32 self 配负有符号整型标量跑 aclnnGtScalar 与原地版本，逐元素对比 int64 参考；补 fp16/bf16 × INT32_MIN 与 RegBase/非 RegBase 两路径。；修复 修复 PR https://gitcode.com/cann/ops-math/pull/9798 （open，2026-12-21；将无符号 self 提升到 int64，未合入/未发布）
 - **来源**：https://gitcode.com/cann/ops-math/issues/6615；https://gitcode.com/cann/ops-math/pull/9798
 - **关联**：var:INF-2843
+
+### INF-3221 `ops_nn_arch35_rstd_newton_raphson_variance_bounds` arch35 归一化 rstd 牛顿迭代在方差边界全 NaN/全零
+
+`故障` · `pending_audit` · `documented` · `NEW` · 发现 2027-01-01
+
+- **原因对象**：算子/内核 / cann / norm_common rstd 牛顿迭代
+- **原因行为**：共享 rstd 函数先 Div(1,var) 再 Sqrt 做牛顿迭代：var+eps 为正次正规时 1/var 溢出为 Inf 致 rstd NaN；var+eps>2^126 时对称下溢使 rstd/y 全 0。
+- **影响对象**：数值结果；隐状态（数值异常）
+- **影响详情**：Ascend 950PR arch35、CANN 9.3：RmsNorm/AddRmsNorm/FastLayerNorm 在 var+eps∈(0,FLT_MIN) 输出 rstd/y 全 NaN（含全正规输入），var+eps∈(2^126,FLT_MAX] 100% 坍缩为 0。
+- **改进措施**：检测 在 950PR 上用 RmsNorm/AddRmsNorm/FastLayerNorm 扫 var+eps 位于 FLT_MIN 与 2^126 两侧 1ULP 的输入（含 eps=0 的全正规 x∈[-1e-19,1e-19]），检查 rstd/y 是否 NaN 或全零；对照 SplitD 路径。；修复 未修复：maintainers 在 #13949/#13983/#14102 评论确认问题但称触发域远离常规网络、加保护有性能开销，现阶段暂不修复；未见修复 PR，未发布。
+- **来源**：https://gitcode.com/cann/ops-nn/issues/13949；https://gitcode.com/cann/ops-nn/issues/13983；https://gitcode.com/cann/ops-nn/issues/14159；https://gitcode.com/cann/ops-nn/issues/14102
+
+### INF-3222 `ops_nn_quant_matmul_32bit_offset_wrap_corruption` 量化矩阵乘 32 位偏移回绕覆写首行/错值
+
+`故障` · `pending_audit` · `documented` · `NEW` · 发现 2027-01-01
+
+- **原因对象**：算子/内核 / cann / QuantBatchMatmul kernel
+- **原因行为**：BF16 反量化写回用 32 位算 mUbLoopIdx*ubCalcM*n 行偏移，跨 2^32 回绕把末行写上第 0 行；A8W4 MSD 预处理 uint32 偏移乘法回绕使低行被二次预处理、高位行跳处理。
+- **影响对象**：数值结果（静默错误）
+- **影响详情**：910B4/A2、CANN 9.3：INT8×INT8→BF16 矩阵乘 M=65、N=67108864 时 rc=0 但 row0 变 96.0（应 32.0）、末行 0.0；A8W4 M≥262145 时行 262144 翻负（误差 186368）且回绕行被二次预处理。
+- **改进措施**：检测 在 910B4 上以合法 K/N 跑 aclnnQuantMatmulV4/V5，构造输出行偏移刚好跨 2^32（如 M=65,N=67108864 或 M=262145,K=16384）的用例，检查 row0 是否被末行覆写、高位行是否跳预处理；对照 2^31 侧用例。；修复 待定（#14180/#14181 open，2026-12-30 维护者已 assign yolic；未见修复 PR，未发布）
+- **来源**：https://gitcode.com/cann/ops-nn/issues/14180；https://gitcode.com/cann/ops-nn/issues/14181
+
+### INF-3223 `ops_nn_gemmv2_ignores_alpha_beta_c` GemmV2 忽略 alpha/beta/c 只算 A@B 静默错
+
+`故障` · `pending_audit` · `documented` · `NEW` · 发现 2027-01-01
+
+- **原因对象**：算子/内核 / cann / GemmV2 kernel
+- **原因行为**：GemmV2 kernel 入口接收 alpha/beta/ref_c 但函数体从不读取，biasGM 置空后按纯 A@B 写 cGM；tiling/infershape 不校验 alpha/beta，也无拒绝路径。
+- **影响对象**：数值结果（静默错误）
+- **影响详情**：A3/A2、host 镜像 α=2、β=3 时 48/48 输出错（100%），接口不报错；README/proto 明示 out=α(A@B)+βC 且 alpha/beta/c 为 REQUIRED；真机 GE 图实跑未验证。
+- **改进措施**：检测 用 α≠1 或 βC≠0 的 GemmV2 单算子图（如 A=B=I、alpha=2、beta=3、C 非零，样例 examples/test_geir_gemm_v2.cpp 的 {4}/{4,12} 形状），对比输出与 out=α(A@B)+βC 公式。；修复 待定（issue open，2026-12-31 维护者已 assign；未见修复 PR，未发布；上层是否保证 alpha=beta=1且c=0待确认）
+- **来源**：https://gitcode.com/cann/ops-nn/issues/14226
+
+### INF-3224 `ops_transformer_keypool_softmax_odd_cmpratio_wrong_max` KeyPool 尾块奇数 cmpRatio 误减局部最大值
+
+`故障` · `pending_audit` · `documented` · `NEW` · 发现 2027-01-01
+
+- **原因对象**：算子/内核 / cann / KeyPool SoftmaxDndBase16
+- **原因行为**：SoftmaxDndBase16 奇数余行循环调用 FusedExpSub 时传上半区局部最大值 max00 而非全组 max0，max01>max00 时该行指数被放大 exp(max01-max00) 倍并污染归一化分母。
+- **影响对象**：数值结果（静默错误）
+- **影响详情**：950PR、CANN 9.3、D=128 norm=OFF、dDealSize=16：fp16 [2,137,1024] r=63 时 max_re_ratio 256.69×、max_abs 0.0404；r=64 与 norm=ON 对照 PASS，bf16 r=127 也 72.45×。
+- **改进措施**：检测 950PR 上 D=128、normWeightOptional=nullptr、小 batch 触发 dDealSize=16，扫 cmpRatio r=45/63/64/127，逐项与 CPU/GPU 对照；开启 norm 或改偶数 r 应恢复正常。；修复 待定（issue open，2026-12-30 维护者确认机制并 assign qiansunchi159；未见修复 PR，未发布）
+- **来源**：https://gitcode.com/cann/ops-transformer/issues/10628
+
+### INF-3225 `ops_transformer_mhc_pre_sinkhorn_subnormal_eps_nan` MhcPreSinkhorn 次正规 normEps 冲零致全 NaN
+
+`故障` · `pending_audit` · `documented` · `NEW` · 发现 2027-01-01
+
+- **原因对象**：算子/内核 / cann / MhcPreSinkhorn arch35
+- **原因行为**：arch35 在零/极小输入下将正次正规 normEps 与 sum(x²)=0 做倒数，DAZ/FTZ 把 eps 冲零触发除零，invRms 变 +Inf，下游有效输出全 NaN。
+- **影响对象**：数值结果；隐状态（数值异常）
+- **影响详情**：950PR(arch35)、bf16 x=0、0<normEps<FLT_MIN（1.17e-38）：needBackward=true 时 invRms 全 +Inf、6 个下游输出 100% NaN；false 时 3 个输出 NaN；1.18e-38 对照通过，跨 FLT_MIN 断崖。
+- **改进措施**：检测 950PR 上以 x=0（或极小）bf16 输入、normEps 取 FLT_MIN 两侧 1ULP 的值（如 1.17e-38 与 1.18e-38）调用 aclnnMhcPreSinkhorn，开/关 needBackward 检查 invRms 是否 +Inf、下游输出是否全 NaN。；修复 待定（issue open，2026-12-29 维护者评论给出两种处理方向，需结合产品策略决定是否接受次正规 eps；未见修复 PR，未发布）
+- **来源**：https://gitcode.com/cann/ops-transformer/issues/10601
+
+### INF-3227 `ops_nn_median_empty_input_uninitialized_output` aclnnMedian 空输入归约不写 values/indices
+
+`故障` · `pending_audit` · `documented` · `var` · 发现 2027-01-01
+
+- **原因对象**：算子/内核 / cann / aclnnMedian 空张量早退
+- **原因行为**：aclnn_median.cpp 在 self->IsEmpty() 时直接返回 ACLNN_SUCCESS 且不写输出；valuesOut/indicesOut 非空（如 (0,4) 沿 dim=0 归约）时输出保持未初始化内存。
+- **影响对象**：数值结果（静默错误）
+- **影响详情**：910B3、CANN 9.3、torch_npu 2.6.0：torch.median(empty(0,4),dim=0) 不报错返回预填 42.0/456 或脏值 [nan,0,0,0]/indices 4575657222473777152；CPU 抛 RuntimeError。
+- **改进措施**：检测 对空输入 (0,4) 沿 dim=0 调用 torch.median（含 values/indices 两个输出），先用金丝雀值填满输出缓冲区再调用，检查是否报错以及读回值；对照 CPU 的 RuntimeError。；修复 待定（issue open，2026-12-30 维护者已 assign huang-jz；未见修复 PR，未发布）
+- **来源**：https://gitcode.com/cann/ops-nn/issues/14164
+- **关联**：var:INF-3204
 
 ## 编译器
 
@@ -15483,15 +15551,15 @@
 
 ### INF-3183 `torchair_gelu_approximate_ignored` torchair 图模式 gelu 忽略 approximate
 
-`故障` · `active` · `documented` · `NEW` · 发现 2026-12-23
+`故障` · `active` · `documented` · `var` · 发现 2026-12-23
 
 - **原因对象**：编译器 / torchair / aten.gelu ge_converter
 - **原因行为**：aten.gelu ge_converter 忽略 approximate 属性，始终下发只能算精确 erf 的 GE Gelu；approximate='tanh' 被静默编译为精确 GELU。
 - **影响对象**：数值结果；输出分布（静默错误）
-- **影响详情**：Ascend torchair 图模式、GELU(approximate='tanh')（GPT-2/Gemma 等）：不报错，eager 与图结果不一致；x=1.0 abs diff 1.53e-4、x=3.0 4.12e-4，超过 fp16/bf16 乃至严格 fp32 阈值。
+- **影响详情**：Ascend torchair 图模式跑 GPT-2/Gemma：近似激活 GELU(approximate='tanh') 没生效、与 eager/普通模式结果对不上且不报错；x=1.0 diff 1.53e-4、x=3.0 4.12e-4，超 fp16/bf16 乃至 fp32 阈值。
 - **改进措施**：检测 待定；修复 修复 PR !4365（open）：tanh 改下发 ge.GeluV2(approximate='tanh')，none 保持 ge.Gelu；合入/发布未核实。https://gitcode.com/Ascend/torchair/merge_requests/4365
 - **来源**：https://gitcode.com/Ascend/torchair/merge_requests/4365
-- **关联**：cross:TRN-1164
+- **关联**：cross:TRN-1164；var:INF-1439
 
 ### INF-3184 `triton_ascend_backward_negative_stride_load_wrong` triton-ascend 反向负 stride 载值错误
 
@@ -15539,6 +15607,29 @@
 - **改进措施**：检测 在 910B4 上对比 libdevice.floor/nearbyint 与内置 tl.floor 在 stride=1/2/3 下的输出，检查 dst[0::stride] 是否为 0..N-1 连续序列，并覆盖 BLOCK=16/32/64/128、fp32/int32/int16/int8 及 masked 读写。；修复 待定（issue open，2026-12-24；2026-12-24/25 评论把根因定位到 BiShengIR EnableStrideAlign 将 strided<[8]> 传播到 hivm.hir.custom，及 CustomOp 内存副作用漏写回；未见修复 PR）
 - **来源**：https://github.com/triton-lang/triton-ascend/issues/4038
 - **关联**：cross:TRN-1178
+
+### INF-3226 `cann_ge_strided_slice_negative_stride_fold_identity` GE StridedSlice 负 stride 常量折叠成恒等
+
+`故障` · `pending_audit` · `documented` · `var` · 发现 2027-01-01
+
+- **原因对象**：编译器 / cann / GE StridedSlice 常量折叠
+- **原因行为**：GE 常量折叠 StridedSliceKernel 用不接收 stride 的 MaskCal/StrideCal：负 stride 只翻正、begin 原样保留，x[::-1] 折成恒等，folding pass 不排除它。
+- **影响对象**：数值结果（静默错误）
+- **影响详情**：Ascend950PR、CANN 9.0.0-beta.2：常量 x[::-1] 折成 [0,1,2,3,4]（应 [4,3,2,1,0]），x[::-2] 得 [0,2]（应 [4,2,0]），7 例中 6 例错、shape 不变；同图非常量输入与正 stride 正确。
+- **改进措施**：检测 构造常量张量上的负 stride StridedSlice（x[::-1]、x[::-2]、x[:-3:-1]、x[3:0:-1]、x[4::-2]）与 numpy 切片比对；同时放一个同切片非常量输入作对照，正 stride 也应校验。；修复 修复 PR https://gitcode.com/cann/ge/pull/7267 （open，作者自提；2026-12-31 维护者确认属实并将尽快修改合入）；未合入未发布。
+- **来源**：https://gitcode.com/cann/ge/pull/7267；https://gitcode.com/cann/ge/issues/1209
+- **关联**：var:INF-1656
+
+### INF-3229 `mindspore_bytecode_capture_copy_skipped` MindSpore bytecode 捕获静默跳过 Tensor.copy_
+
+`故障` · `pending_audit` · `documented` · `NEW` · 发现 2027-01-01
+
+- **原因对象**：编译器 / mindspore / ms.jit bytecode 捕获
+- **原因行为**：@ms.jit(capture_mode='bytecode') 对连续 CPU Tensor 的 x.copy_(a) 不生成写入，x 与返回张量保持原值 0；eager 与 ast 捕获均正确写入 1。
+- **影响对象**：数值结果（静默错误）
+- **影响详情**：MindSpore 2.12.0 CPU：x=zeros(4,4) 下 ones_like/slice_scatter 两种来源 copy_ 后 bytecode 返回 [0,0,1]（应 [1,1,1]），eager/ast 均为 [1,1,1]；3/3 子进程复现，无告警。
+- **改进措施**：检测 在 CPU 上对 (4,4) 连续 float32 调 ms.jit(capture_mode='bytecode') 内执行 x.copy_(a)（a 来自 ones_like 或 slice_scatter），与 eager/ast 比较调用后的 x 与返回值，并继续 a[:, :] = 7 检查别名一致性。；修复 待定（issue open，2026-12-30；未见修复 PR，未发布）
+- **来源**：https://gitcode.com/mindspore/mindspore/issues/30102
 
 ## 运行时/执行
 
@@ -22440,7 +22531,7 @@
 
 ### INF-2367 `vllm_ascend_defer_block_free_accept_count_loss` defer_block_free 暂停请求丢 MTP 计数读过期状态槽
 
-`故障` · `active` · `documented` · `NEW` · 发现 2026-11-02
+`故障` · `active` · `documented` · `var` · 发现 2026-11-02
 
 - **原因对象**：KV缓存 / vllm-ascend / defer_block_free 调度暂停
 - **原因行为**：accepted 计数只存在按 batch 行号索引的临时量里，被暂停的请求移出 InputBatch 时删掉 prev 映射，回来时缺省发布为 1
@@ -22448,6 +22539,7 @@
 - **影响详情**：混合 GDN + MTP + async 调度下被暂停请求的 recurrent 状态地址（accepted-1）丢失，下次 forward 读过期状态槽，生成被静默污染成复读环/乱码；GPQA 从 83-88 掉到 64-72
 - **改进措施**：检测 报告者有同步现场记录（defer=true、sched_seq>processed_seq、pending D2H 值 2/4 被发布成 1）与真实 FLA GDN 内核因果探针（计数 3→输出 0.375、计数 1→0.125、拷回正确状态恢复 0.375）；修复 修复建议按请求 ID 保存计数（快照 req→row、event 同步后收割、生命周期失效），报告者称已有实现并验证（A/B：计数丢失事件每 rank 3298→0、16384 token 复读环请求 1651 token 干净结束），尚未提 PR
 - **来源**：https://github.com/vllm-project/vllm-ascend/issues/20677
+- **关联**：var:INF-3203
 
 ### INF-2368 `trtllm_swa_scratch_reuse_host_staging_race` TRT-LLM SWA KV 页表 staging 竞态读覆写数据
 
@@ -23366,6 +23458,17 @@
 - **改进措施**：检测 对 concat_and_cache_mla 的 fp8_ds_mla 路径用 fp16 与 bf16 同数据对比写入的 scale 和 fp8 还原误差：tile 最大 1.75 时 scale 应约 1/256，并检查 RoPE 尾的字节解释。；修复 待定（issue open，2026-12-25；建议 fp8_ds_mla 仅接受 bf16，同族 #74098 已修 indexer_k_quant_and_cache；未见本 kernel 修复 PR/发布）
 - **来源**：https://github.com/vllm-project/vllm/issues/77677
 - **关联**：var:INF-2832
+
+### INF-3218 `vllm_ascend_mooncake_layerwise_batch_prompt_misroute` Mooncake 层间 PUSH 多 prompt 串到首个 D 请求
+
+`故障` · `pending_audit` · `documented` · `NEW` · 发现 2027-01-01
+
+- **原因对象**：KV缓存 / vllm-ascend / Mooncake layerwise push
+- **原因行为**：多 prompt 请求的各 prompt 共用顶层 kv_transfer_params（仅含首个 prompt 的 D 元数据），Mooncake push 调度直接采用它，把所有 prompt 的 KV 推到第一个 decode 请求。
+- **影响对象**：KV状态；跨请求/跨样本数据（静默错误）
+- **影响详情**：MooncakeConnectorV2+use_layerwise=true、多 prompt 单请求：首个 D 请求解码到别 prompt 的 KV（启用前缀缓存还会缓存它），其余 D 请求收不到 KV 480s 后超时，其他 P 分块不释放；CPU 复现未上 NPU。
+- **改进措施**：检测 在 load_balance_proxy_layerwise_server_example 后用 MooncakeConnectorV2+use_layerwise=true 发一个含 prompt 列表的 /v1/completions，抓各 prompt 的 kv_transfer_params 与 push 目标块，确认非首个 prompt 的 KV 是否被推到第一个 D 请求。；修复 修复 PR https://github.com/vllm-project/vllm-ascend/pull/29222 （open，2026-12-29；按 batch_kv_transfer_params 为每个 prompt 选自己的 D 元数据，缺失即报错）；未合入未发布。
+- **来源**：https://github.com/vllm-project/vllm-ascend/issues/29221；https://github.com/vllm-project/vllm-ascend/pull/29222
 
 ## 调度/服务
 
@@ -24572,6 +24675,17 @@
 - **影响详情**：SGLang 4×H200 服务 DeepSeek-V4.1 Flash TP=EP=DP=4 时，混合步 12/6/6/0 不均匀批次会使某 rank 6 个 decode 请求读到两行旧 history，读越界或写回错误前驱，影响下一步 decode 输出且无报错。
 - **改进措施**：检测 DP attention + breakable prefill CUDA graph 下构造不均匀混合 prefill/decode 批次（12/6/6/0），检查 ScheduleBatch.engram_history 行数与 EngramHasher 读取/写回的前驱 token，对比正确 request-slot 查找。；修复 PR https://github.com/sgl-project/sglang/pull/59946 （open，prepare_for_decode 清空 engram_history；未核实合入/发布）
 - **来源**：https://github.com/sgl-project/sglang/pull/59946
+
+### INF-3219 `vllm_ascend_qwen4_image_norm_skipped_modelscope` Qwen4 多模态 ModelScope 下图像归一化被跳过
+
+`故障` · `pending_audit` · `documented` · `NEW` · 发现 2027-01-01
+
+- **原因对象**：调度/服务 / vllm-ascend / 图像归一化参数加载
+- **原因行为**：ModelScope 开启时图像处理器配置为空；processor_config 缺 image_mean/std/rescale 时回退为空，改选 IdentityInputNorm，uint8 像素直进视觉编码器。
+- **影响对象**：输入编码；输出内容（静默错误）
+- **影响详情**：Qwen4-35B-A3B、VLLM_USE_MODELSCOPE=True（本地 checkpoint 也复现）：图像归一化被跳过，图像理解答非所问或幻觉，无异常；关闭该变量重启恢复。修复 PR #29131 尚 open。
+- **改进措施**：检测 同一 Qwen4-35B-A3B checkpoint 与同一图像请求，分别在 VLLM_USE_MODELSCOPE=True/False 下启动服务，对比视觉输出；检查 _load_norm_params 是否回退空配置并选了 IdentityInputNorm。；修复 修复 PR https://github.com/vllm-project/vllm-ascend/pull/29131 （open，2026-12-28；ModelScope 下读取本地/远端 image processor 配置）；未合入未发布。
+- **来源**：https://github.com/vllm-project/vllm-ascend/issues/29197；https://github.com/vllm-project/vllm-ascend/pull/29131
 
 ## 输出解析
 
@@ -27588,6 +27702,17 @@
 - **影响详情**：Ascend 910B3、V=157184 bf16、首块 16384 列全 -inf 后继有有限 logits 时，argmax 正确但 prob=NaN（参考 0.982014/1.000000），unmask 阈值 prob>=0.5 由 True 翻为 False。
 - **改进措施**：检测 构造 V=157184 bf16 logits，令首 16384 列全 -inf、后续块含 6.0/2.0 等有限值，调用 argmax_softmax_prob_fused：检查 prob 是否等于参考 softmax 最大值、不为 NaN，并核对 prob>=0.5 的 unmask 结果。；修复 待定（issue open；未见修复 PR；报告建议 new_m==-inf 时用 safe_m=0 再计算，称 910B3 实测恢复正确且时延 110.0->97.6us，未提交）
 - **来源**：https://github.com/sgl-project/sgl-kernel-npu/issues/1299
+
+### INF-3215 `vllm_ascend_fused_categorical_sample_fine_block_drop` vLLM-Ascend 融合采样丢细块质量选错 token
+
+`故障` · `pending_audit` · `documented` · `NEW` · 发现 2027-01-01
+
+- **原因对象**：解码/采样 / vllm-ascend / categorical_sample 融合采样
+- **原因行为**：融合 categorical 采样在粗块仅 2/4 个填充块时，选中块内 tl.where 丢掉前四个细块质量、累加最多 4096，阈值永不跨过，回退选中末块末 token。
+- **影响对象**：输出分布；输出内容（静默错误）
+- **影响详情**：A3（Ascend910/9362）、vLLM 61a780da：全零 logits、FP32、temp 0.8、vocab 8305 填充粗块=2 时 32 行 0/32 命中（应 5602 得 8191）；4 块 11/32，≥8 块 32/32。
+- **改进措施**：检测 固定全零 logits、temperature 0.8、seed 17/pos 23、vocab=8305/16384/16385 复现采样，对比 2/4 块与 ≥8 块及独立两内核/DSpark 路径的 token；检查 selected_block 内 fine_mass 的 tl.where 结果与累加总量。；修复 修复 PR https://github.com/vllm-project/vllm-ascend/pull/29625 （open，2026-12-31；为小词表保留细块质量）；未合入未发布。
+- **来源**：https://github.com/vllm-project/vllm-ascend/issues/29615；https://github.com/vllm-project/vllm-ascend/pull/29625
 
 ## 量化
 
@@ -31193,6 +31318,17 @@
 - **来源**：https://github.com/sgl-project/sglang/issues/61742
 - **关联**：var:INF-1334
 
+### INF-3220 `vllm_ascend_w4a4_mxfp4_stale_scale_sparse_disk_reload` W4A4 MXFP4 二次 sparse_disk 重载读旧 scale
+
+`故障` · `pending_audit` · `documented` · `NEW` · 发现 2027-01-01
+
+- **原因对象**：量化 / vllm-ascend / W4A4 MXFP4 Linear 权重加载
+- **原因行为**：奇数 scale 组分支把 weight_scale.data 重绑到 F.pad 新分配，SparseDiskWeightTransferEngine 缓存计划仍写旧视图，二次更新后层内 scale 与冷加载不一致。
+- **影响对象**：模型权重；数值结果（静默错误）
+- **影响详情**：910B（模拟 TP8 rank3，linear 输入宽 11008、输出 4096，43 个 scale 组）：首次重载与冷加载一致，第二次更新后 176128 个有效 scale 字节全与冷加载不同；44 组对照正常。CPU 模拟无 A5 前向。
+- **改进措施**：检测 对奇数 local scale 组的 W4A4_MXFP4 线性层用同一 sparse_disk 引擎连续两次替换 scale 码，每次比对层内实际 scale 与同一 checkpoint 冷加载（区分有效组与零填充）；同时检查 process_weights_after_loading 后 weight_scale.data 是否被重绑。；修复 修复 PR https://github.com/vllm-project/vllm-ascend/pull/29412 （open，2026-12-30；保留 W4A4 MXFP4 Linear/MoE scale 存储跨直接重载）；未合入未发布。
+- **来源**：https://github.com/vllm-project/vllm-ascend/issues/29411；https://github.com/vllm-project/vllm-ascend/pull/29412
+
 ## 位置编码
 
 ### INF-0884 `yarn_attention_scaling_missing` YaRN 遗漏 attention_scaling 温度因子
@@ -31847,6 +31983,18 @@
 - **影响详情**：Phi-3-mini-4k-instruct 在 TRT-LLM v1.3.0 VANILLA attention BF16 下 6-token prompt 的下一 token 分布与 Transformers 不同（贪心 token 暂同）；2047 窗口内触发，无报错。
 - **改进措施**：检测 待定；修复 修复 PR https://github.com/NVIDIA/TensorRT-LLM/pull/24396 （open，Fixes #24389）
 - **来源**：https://github.com/NVIDIA/TensorRT-LLM/issues/24389；https://github.com/NVIDIA/TensorRT-LLM/pull/24396
+
+### INF-3217 `vllm_ascend_deepseek_mla_attention_factor_ignored` DeepseekV2 MLA 补丁忽略 attention_factor=1.0
+
+`故障` · `pending_audit` · `documented` · `var` · 发现 2027-01-01
+
+- **原因对象**：位置编码 / vllm-ascend / DeepseekV2 MLA patch
+- **原因行为**：Ascend 补丁只看旧键 apply_yarn_scaling（默认 True）而忽略 attention_factor==1.0，强制 deepseek_yarn 使 scaling 多乘 mscale²≈2.2058。
+- **影响对象**：输出分布；输出内容（静默错误）
+- **影响详情**：Atlas A2 910B3、vllm-ascend 9ba071f5：Mistral-Small-4-119B 的 MLA 注意力过度锐化，推理长度膨胀 2–3 倍（AIME2025 首题 21439 vs 9993 token）且精度下降。
+- **改进措施**：检测 用 attention_factor==1.0 的 MLA 模型（如 Mistral-Small-4-119B，factor=128、mscale_all_dim=1.0）对比 Ascend 与上游的 self.scaling；核对 patch 是否仅按 apply_yarn_scaling 选择 deepseek_yarn。；修复 修复 PR https://github.com/vllm-project/vllm-ascend/pull/29548 （open，2026-12-31；按 attention_factor=1.0 选 deepseek_llama_scaling）；未合入未发布。
+- **来源**：https://github.com/vllm-project/vllm-ascend/issues/29552；https://github.com/vllm-project/vllm-ascend/pull/29548
+- **关联**：var:INF-3216
 
 ## 分词/模板
 
@@ -32945,6 +33093,17 @@
 - **改进措施**：检测 待定；修复 相关修复 PR #52356（open）：ZayaQKNorm 改 FP32 计算避免 FP16 溢出；合入/发布未核实。https://github.com/huggingface/transformers/pull/52356
 - **来源**：https://github.com/huggingface/transformers/issues/52332
 - **关联**：var:INF-2630
+
+### INF-3216 `vllm_ascend_mla_wrapper_drops_llama4_scaling` vLLM-Ascend MLA 包装吞掉 llama_4_scaling
+
+`故障` · `pending_audit` · `documented` · `NEW` · 发现 2027-01-01
+
+- **原因对象**：模型定义 / vllm-ascend / Ascend MLA 包装器
+- **原因行为**：Ascend 版 MLA 包装器 forward 第三形参是未使用的 kv_cache，上游传入的 llama_4_scaling 未转发给 mla_forward 或 AscendMLAImpl，被静默丢弃。
+- **影响对象**：输出分布；输出内容（静默错误）
+- **影响详情**：Atlas A2 910B3、vllm-ascend main 9ba071f5、vLLM 0.36：Mistral-Small-4-119B 的 MLA 在 pos≥8192、llama_4_scaling_beta=0.1 时不报错但 q 未按位置缩放，长上下文精度下降。
+- **改进措施**：检测 在 Ascend 910B3 上用 Mistral-Small-4-119B（llama_4_scaling_beta=0.1、original_max_position_embeddings=8192）跑 pos≥8192 的长上下文；对比上游传、Ascend 包装器是否把 llama_4_scaling 转发进 torch.ops.vllm.mla_forward / AscendMLAImpl，并核对 q 是否乘上 llama_4_scaling。；修复 修复 PR https://github.com/vllm-project/vllm-ascend/pull/29549 （open，2026-12-31；转发并应用 llama_4_scaling）；未合入未发布。
+- **来源**：https://github.com/vllm-project/vllm-ascend/issues/29553；https://github.com/vllm-project/vllm-ascend/pull/29549
 
 ## 权重/检查点
 
@@ -34641,6 +34800,18 @@
 - **影响详情**：CPU 回退复现：两组 top2 和 0.94/0.98 但最大值 0.91/0.65，选 [0,1] 应 [2,3]；负修正分时被屏蔽 0 越过 -0.10，输出 [0,2] 应 [0,1]；NPU 端到端未验证。
 - **改进措施**：检测 构造「组内最大排序与 top2 之和排序相反」及「eligible 专家修正分为负」两类输入，在 CPU 回退路径对比选中的 expert IDs 与重归一化权重，并以 vLLM grouped_topk 为参考。；修复 修复 PR https://github.com/vllm-project/vllm-ascend/pull/28671 （open，2026-12-26；按组内 top2 之和排序并只在 eligible ID 中做最终 top-k；CI 门禁仍有失败，未合入/未发布）
 - **来源**：https://github.com/vllm-project/vllm-ascend/issues/28666；https://github.com/vllm-project/vllm-ascend/pull/28671
+
+### INF-3228 `ops_transformer_moe_gating_topk_arch35_deep_negative_ftz` MoeGatingTopK arch35 深负输入 FTZ 致权重全零
+
+`故障` · `pending_audit` · `documented` · `var` · 发现 2027-01-01
+
+- **原因对象**：MoE路由 / cann / moe_gating_top_k arch35
+- **原因行为**：arch35 normType=2 稳定公式用 exp(-|x|)，x<-87.3365 时中间量低于 FLT_MIN 被 FTZ 冲零，outOut/yOut 全 0、expertIdx 退化为前 k，eps=0 时 0/0 成 NaN。
+- **影响对象**：数值结果（数值异常）
+- **影响详情**：950PR arch35、CANN 9.3：normType=2、x∈[-87.8,-87.4] 跨 -87.3365 时 y/out 全 0、idx=[0..7]（63/64 错选），eps=0 时 100% NaN；x≥-87.2 对照正常。
+- **改进措施**：检测 950PR 上跑 aclnnMoeGatingTopK normType=2，取 x 跨 -ln(FLT_MIN)≈-87.3365 两侧（如 [-87.3,-87.1] 与 [-87.8,-87.4]），检查 outOut/yOut 是否全零、expertIdx 是否退化为 0..k-1；另测 eps=0.0 与 normType=1 区间。；修复 待定（issue open，2026-12-30 维护者回复已复原机制；未见修复 PR，未发布）
+- **来源**：https://gitcode.com/cann/ops-transformer/issues/10638
+- **关联**：var:INF-1567
 
 ## 重计算/卸载
 

@@ -1,0 +1,50 @@
+id: INF-3217
+legacy_ids: []
+slug: vllm_ascend_deepseek_mla_attention_factor_ignored
+aliases: []
+title: DeepseekV2 MLA 补丁忽略 attention_factor=1.0
+kind: 故障
+status: pending_audit
+cause:
+  behavior: Ascend 补丁只看旧键 apply_yarn_scaling（默认 True）而忽略 attention_factor==1.0，强制 deepseek_yarn 使 scaling 多乘 mscale²≈2.2058。
+  objects:
+  - component: DeepseekV2 MLA patch
+    stack: vllm-ascend
+    subsystem: 位置编码
+effect:
+  detail: Atlas A2 910B3、vllm-ascend 9ba071f5：Mistral-Small-4-119B 的 MLA 注意力过度锐化，推理长度膨胀 2–3 倍（AIME2025 首题 21439 vs 9993 token）且精度下降。
+  objects:
+  - 输出分布
+  - 输出内容
+  visibility: 静默错误
+mitigation:
+  detect: 用 attention_factor==1.0 的 MLA 模型（如 Mistral-Small-4-119B，factor=128、mscale_all_dim=1.0）对比 Ascend 与上游的 self.scaling；核对 patch 是否仅按 apply_yarn_scaling 选择 deepseek_yarn。
+  fix: 修复 PR https://github.com/vllm-project/vllm-ascend/pull/29548 （open，2026-12-31；按 attention_factor=1.0 选 deepseek_llama_scaling）；未合入未发布。
+labels:
+  confidence: documented
+  coverage: var
+  discovered: '2027-01-01'
+  stage: N/A
+remarks: ''
+evidence:
+- url: https://github.com/vllm-project/vllm-ascend/issues/29552
+  kind: github_issue
+- url: https://github.com/vllm-project/vllm-ascend/pull/29548
+  kind: github_pr
+relations:
+- kind: var
+  target: INF-3216
+original:
+  mechanism: 'vllm-project/vllm-ascend issue #29552（open，2026-12-31；Atlas A2 910B3，vllm-ascend main 9ba071f5，vLLM 0.36.0/main，模型 Mistral-Small-4-119B-2603，DeepseekV2MLAAttention 且 rope_parameters[''attention_factor'']=1.0）：上游 vllm/model_executor/models/deepseek_v2.py 的 DeepseekV2MLAAttention.__init__ 在 config.rope_parameters.get(''attention_factor'')==1.0 时选择不缩放的 deepseek_llama_scaling RoPE，避免 deepseek_yarn 的 mscale**2 注意力 logit 乘子；但 Ascend 的 monkey-patch _deepseek_v2_mla_attention_init（vllm_ascend/patch/worker/patch_deepseek_v2.py）只检查旧键 apply_yarn_scaling（默认 True），忽略 attention_factor==1.0，于是把 rope_type 改为 deepseek_yarn，使 self.scaling 被额外乘上 mscale**2（约 2.2058x）。在 910B3 上表现为注意力被过度锐化、推理长度膨胀约 2–3 倍（AIME2025 Item 0：21,439 vs 9,993 completion tokens）并伴随精度下降。修复 PR #29548 open。'
+  source: 2027-01-01 每日扫描（NPU 共享批次）。https://github.com/vllm-project/vllm-ascend/issues/29552 （open）｜https://github.com/vllm-project/vllm-ascend/pull/29548 （open）
+  behavior: 在 Ascend 910B3 上用 vllm-ascend 跑 attention_factor=1.0 的 MLA 模型（如 Mistral-Small-4-119B）时，补丁忽略上游这一配置仍套用 yarn 缩放，注意力打分被多乘约 2.2 倍而过度尖锐：模型推理变得明显冗长（AIME2025 首题从约 1 万 token 膨胀到 2.1 万以上）、准确率下降，全程没有报错或告警。
+  trigger_surface: Atlas A2（Ascend 910B3）；vllm-ascend main 9ba071f5、vLLM 0.36.0/main；DeepseekV2MLAAttention 模型且 rope_parameters['attention_factor']==1.0（如 Mistral-Small-4-119B-2603，factor=128、mscale_all_dim=1.0）；patch_deepseek_v2 生效。
+  discovery: 2027-01-01 每日扫描
+migration:
+  method: scan
+  scanned: '2027-01-01'
+  updates:
+  - date: '2027-01-01'
+    fields:
+    - labels.coverage
+    - relations

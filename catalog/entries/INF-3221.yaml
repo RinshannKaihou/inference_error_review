@@ -1,0 +1,47 @@
+id: INF-3221
+legacy_ids: []
+slug: ops_nn_arch35_rstd_newton_raphson_variance_bounds
+aliases: []
+title: arch35 归一化 rstd 牛顿迭代在方差边界全 NaN/全零
+kind: 故障
+status: pending_audit
+cause:
+  behavior: 共享 rstd 函数先 Div(1,var) 再 Sqrt 做牛顿迭代：var+eps 为正次正规时 1/var 溢出为 Inf 致 rstd NaN；var+eps>2^126 时对称下溢使 rstd/y 全 0。
+  objects:
+  - component: norm_common rstd 牛顿迭代
+    stack: cann
+    subsystem: 算子/内核
+effect:
+  detail: Ascend 950PR arch35、CANN 9.3：RmsNorm/AddRmsNorm/FastLayerNorm 在 var+eps∈(0,FLT_MIN) 输出 rstd/y 全 NaN（含全正规输入），var+eps∈(2^126,FLT_MAX] 100% 坍缩为 0。
+  objects:
+  - 数值结果
+  - 隐状态
+  visibility: 数值异常
+mitigation:
+  detect: 在 950PR 上用 RmsNorm/AddRmsNorm/FastLayerNorm 扫 var+eps 位于 FLT_MIN 与 2^126 两侧 1ULP 的输入（含 eps=0 的全正规 x∈[-1e-19,1e-19]），检查 rstd/y 是否 NaN 或全零；对照 SplitD 路径。
+  fix: '未修复：maintainers 在 #13949/#13983/#14102 评论确认问题但称触发域远离常规网络、加保护有性能开销，现阶段暂不修复；未见修复 PR，未发布。'
+labels:
+  confidence: documented
+  coverage: NEW
+  discovered: '2027-01-01'
+  stage: N/A
+remarks: ''
+evidence:
+- url: https://gitcode.com/cann/ops-nn/issues/13949
+  kind: gitcode_issue
+- url: https://gitcode.com/cann/ops-nn/issues/13983
+  kind: gitcode_issue
+- url: https://gitcode.com/cann/ops-nn/issues/14159
+  kind: gitcode_issue
+- url: https://gitcode.com/cann/ops-nn/issues/14102
+  kind: gitcode_issue
+relations: []
+original:
+  mechanism: cann/ops-nn 一组 arch35 归一化算子缺陷（#13949 open、#13983 open、#14159 open、#14102 open；Ascend 950PR / DAV_3510、arch35 RegBase、CANN 9.3 基线 3aedb4a0/9afb40e8，2026-12-28 至 12-30）：共享函数 NormCommon::ComputeRstdNewtonRaphsonReg（norm/norm_common/op_kernel/reduce_common_regbase_part1.h:165，:195 Adds(var,var,epsilon)，:199-200 Div(1,var) 后 Sqrt，:201-215 以 sqrt(1/var) 为初值牛顿迭代、只对 var==+Inf 与 var==0 特判）在方差两端失真。var+eps 为正次正规 0<x<FLT_MIN(1.175e-38) 时，var<2.94e-39 的 1/var 直接超 FLT_MAX 溢出为 +Inf（arch35 默认 Div 还会把次正规输入 flush 为 0），后续 Sqrt(Inf)=Inf、迭代 t=-0.5*var*Inf=-Inf、rstd=Inf*(-Inf)=-Inf 并收敛为 NaN；同文件另有 17 处内联形态共 18 处。#13949 定位该函数，并指出即使 FTZ_FALSE 也溢出；#13983（aclnnRmsNorm）在 950PR 的 tilingKey 5000/4000/3000 上实测：var∈(2^126, FLT_MAX] 时 rstdOut=0.0、yOut=0.0（相对误差 100%，双标杆最大相对误差比 16384×；同样数值走 tilingKey 2001 SplitD 误差 2.46e-8），var∈(0, FLT_MIN) 跨 fp32/fp16/bf16 全 NaN，而 SplitD 路径对次正规 var 输出正常；#14159（aclnnAddRmsNorm）31/31 失败用例实机复现，key 1000/3000/4000 大方差 100% 全零（1-ULP 悬崖在 2^126）、次正规全 NaN，key 2000 SplitD 次正规分母输出 +Inf/±Inf/NaN 且为独立缺陷；#14102（aclnnFastLayerNorm / LayerNormV4）在 var+eps<FLT_MIN 时跨 TwoPassPerf/Transpose/TwoPass/Welford 四个 arch35 模板输出 rstd/out 全 NaN，全正规 x∈[-1e-19,1e-19]、eps=0（var≈3.33e-39）也 16/16、1024/1024 NaN。维护者 2026-12-29/31 评论确认现象存在，但称常规网络 epsilon 为 1e-5/1e-6、方差远小于此，加边界保护会引入性能开销，现阶段暂不修复。
+  source: 2027-01-01 每日扫描（NPU 共享批次）。https://gitcode.com/cann/ops-nn/issues/13949 （open）｜https://gitcode.com/cann/ops-nn/issues/13983 （open）｜https://gitcode.com/cann/ops-nn/issues/14159 （open）｜https://gitcode.com/cann/ops-nn/issues/14102 （open）
+  behavior: 在 Ascend 950PR（arch35）上跑使用 arch35 归一化算子（RmsNorm、AddRmsNorm、FastLayerNorm）的模型时，如果归一化层输入的方差加上 epsilon 落在两个极端区间——极小（次正规，例如全零输入配次正规 epsilon，甚至 x 全在 ±1e-19 的合法全正规输入配 eps=0）或极大（超过 2^126）——输出会突然整片变成 NaN 或整片变成 0，相对误差 100%，而接口仍返回成功。常规方差与 epsilon（1e-5/1e-6）不触发；同一份数据换成 SplitD 路径结果正常，只有到极端边界才在 1ULP 之间出现 0/全部 NaN 的断崖。
+  trigger_surface: Ascend 950PR (DAV_3510)/arch35 RegBase；CANN 9.3 基线；aclnnRmsNorm、aclnnAddRmsNorm、aclnnFastLayerNorm；var+eps ∈ (0, 1.175494e-38) 或 ∈ (2^126, 3.4028235e38]；fp32/fp16/bf16；epsilon 为次正规或 0；tilingKey 5000/4000/3000/1000 等 RegBase 路径，SplitD 2000/2001 对照口径不同。
+  discovery: 2027-01-01 每日扫描
+migration:
+  method: scan
+  scanned: '2027-01-01'

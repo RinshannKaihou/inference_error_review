@@ -1,0 +1,42 @@
+id: INF-3227
+legacy_ids: []
+slug: ops_nn_median_empty_input_uninitialized_output
+aliases: []
+title: aclnnMedian 空输入归约不写 values/indices
+kind: 故障
+status: pending_audit
+cause:
+  behavior: aclnn_median.cpp 在 self->IsEmpty() 时直接返回 ACLNN_SUCCESS 且不写输出；valuesOut/indicesOut 非空（如 (0,4) 沿 dim=0 归约）时输出保持未初始化内存。
+  objects:
+  - component: aclnnMedian 空张量早退
+    stack: cann
+    subsystem: 算子/内核
+effect:
+  detail: 910B3、CANN 9.3、torch_npu 2.6.0：torch.median(empty(0,4),dim=0) 不报错返回预填 42.0/456 或脏值 [nan,0,0,0]/indices 4575657222473777152；CPU 抛 RuntimeError。
+  objects:
+  - 数值结果
+  visibility: 静默错误
+mitigation:
+  detect: 对空输入 (0,4) 沿 dim=0 调用 torch.median（含 values/indices 两个输出），先用金丝雀值填满输出缓冲区再调用，检查是否报错以及读回值；对照 CPU 的 RuntimeError。
+  fix: 待定（issue open，2026-12-30 维护者已 assign huang-jz；未见修复 PR，未发布）
+labels:
+  confidence: documented
+  coverage: var
+  discovered: '2027-01-01'
+  stage: N/A
+remarks: ''
+evidence:
+- url: https://gitcode.com/cann/ops-nn/issues/14164
+  kind: gitcode_issue
+relations:
+- kind: var
+  target: INF-3204
+original:
+  mechanism: 'cann/ops-nn issue #14164（open，2026-12-30；Ascend910B3、CANN 9.3.0、Python 3.9.5、torch 2.6.0+cpu、torch_npu 2.6.0.post5）：ops-nn/index/median/op_api/aclnn_median.cpp:136-140 的空 Tensor 处理分支在 self->IsEmpty() || valuesOut->IsEmpty() || indicesOut->IsEmpty() 时置 workspaceSize=0 并 return ACLNN_SUCCESS，不写输出。对空输入 (0,4) 沿 dim=0 归约时 values/indices 输出形状为 (4,) 非空，因此返回未初始化内存：先 prime 输出为 42.0/456 后调用 torch.median(torch.empty(0,4,device=''npu''), dim=0) 返回 values=[42,42,42,42]、indices=[456,456,456,456]；prime 为 (-123.5,999) 则返回 -123.5/999；不 prime 连续运行出现 [nan,0,0,0] 与 indices=4575657222473777152 等脏值。CPU/PyTorch 对同输入抛 RuntimeError: median(): Expected reduction dim 0 to have non-zero size.。issue 指出同类空输入未写 out 模式亦见 ReduceMax/ReduceMin 的 aclnn_amax.cpp/aclnn_amin.cpp（AMAX/AMIN 空归约未初始化已收 INF-3204，本条是 Median 空输入 dim 归约）。修复建议：self 为空且输出非空时返回 ACLNN_ERR_PARAM_INVALID，或按文档显式填充输出。维护者已 assign huang-jz。'
+  source: 2027-01-01 每日扫描（NPU 共享批次）。https://gitcode.com/cann/ops-nn/issues/14164 （open）
+  behavior: 在 Ascend 910B3 上用 torch_npu 对空张量做带 dim 的 torch.median 归约（例如 empty(0,4) 沿 dim=0，此时 values/indices 理论形状 (4,) 非空）时，接口不报错而是返回未初始化的显存内容：预填过 42/456 就原样返回 42 和 456，未预填时可能出现 [nan,0,0,0] 或天文数字索引；CPU 上同一调用会抛出 RuntimeError。把垃圾值当真实中位数继续用会静默污染下游数值。
+  trigger_surface: Ascend 910B3（Atlas A2）、CANN 9.3.0、torch_npu 2.6.0.post5；torch.median(x, dim=...) 且 x 为 0 元素张量、归约 dim 长度为 0 而 values/indices 输出形状非空（如 (0,4) 沿 dim=0）。
+  discovery: 2027-01-01 每日扫描
+migration:
+  method: scan
+  scanned: '2027-01-01'

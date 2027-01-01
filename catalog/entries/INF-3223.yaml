@@ -1,0 +1,40 @@
+id: INF-3223
+legacy_ids: []
+slug: ops_nn_gemmv2_ignores_alpha_beta_c
+aliases: []
+title: GemmV2 忽略 alpha/beta/c 只算 A@B 静默错
+kind: 故障
+status: pending_audit
+cause:
+  behavior: GemmV2 kernel 入口接收 alpha/beta/ref_c 但函数体从不读取，biasGM 置空后按纯 A@B 写 cGM；tiling/infershape 不校验 alpha/beta，也无拒绝路径。
+  objects:
+  - component: GemmV2 kernel
+    stack: cann
+    subsystem: 算子/内核
+effect:
+  detail: A3/A2、host 镜像 α=2、β=3 时 48/48 输出错（100%），接口不报错；README/proto 明示 out=α(A@B)+βC 且 alpha/beta/c 为 REQUIRED；真机 GE 图实跑未验证。
+  objects:
+  - 数值结果
+  visibility: 静默错误
+mitigation:
+  detect: 用 α≠1 或 βC≠0 的 GemmV2 单算子图（如 A=B=I、alpha=2、beta=3、C 非零，样例 examples/test_geir_gemm_v2.cpp 的 {4}/{4,12} 形状），对比输出与 out=α(A@B)+βC 公式。
+  fix: 待定（issue open，2026-12-31 维护者已 assign；未见修复 PR，未发布；上层是否保证 alpha=beta=1且c=0待确认）
+labels:
+  confidence: documented
+  coverage: NEW
+  discovered: '2027-01-01'
+  stage: N/A
+remarks: ''
+evidence:
+- url: https://gitcode.com/cann/ops-nn/issues/14226
+  kind: gitcode_issue
+relations: []
+original:
+  mechanism: 'cann/ops-nn issue #14226（open，2026-12-31；A3/A2，host 镜像复现，未做真机 GE 图实跑）：GemmV2 的 README 与 proto 明示公式 out=α(A@B)+βC，alpha、beta、c 均为 REQUIRED 输入，c 为原地累加，alpha/beta 为一维向量（shape {4}=M），a/b 为 fp16/bf16、c 为 fp32，约束只写不支持空 tensor/仅连续或转置；但 matmul/gemm_v2/op_kernel/gemm_v2.cpp 的入口签名虽含 alpha、beta、ref_c，函数体从不读取三者：biasGM=nullptr，以 MatmulBaseKernel(aGM,bGM,cGM,biasGM=nullptr).Process(0,1) 即纯 A@B 写 cGM。tiling 委托 MatmulV3BaseTiling，CheckArgs 区分 GemmV2（5 输入不设 hasBias），无 alpha/beta 取值校验也无拒绝路径；infershape 只校验 a/b/c 二 维、K 一致、c 形 (M,N)，不校验 alpha/beta；op_graph/fusion_pass 仅 .gitkeep。作者未见仓外 pass 折叠 alpha/beta 的依据（与 GemmV3 明示 950/960 alpha/beta=1 限制不同）。主机镜像构造 alpha=2、beta=3 时 48/48 输出错（100%）。维护者 2027-01-01 已 assign 处理。'
+  source: 2027-01-01 每日扫描（NPU 共享批次）。https://gitcode.com/cann/ops-nn/issues/14226 （open）
+  behavior: 在 Ascend A2/A3 上通过 GE 图调用 GemmV2 做矩阵乘时，只要把 alpha 设成不是 1、或 beta 与输入 C 不是零（文档明确支持 out=α(A@B)+βC 且这些是必填参数），算子实际只算 A@B 并直接写回，完全不看 alpha、beta 和 C：输出与公式差 100% 却没有任何报错或拒绝；只有与参考公式逐项比对才能发现结果全错。
+  trigger_surface: Ascend 910B/910_93（A2/A3）GemmV2；GE 图模式单算子调用（examples/test_geir_gemm_v2.cpp）；alpha≠1 或 βC≠0；a/b 为 fp16/bf16、c 为 fp32；alpha/beta shape 为 {M}。
+  discovery: 2027-01-01 每日扫描
+migration:
+  method: scan
+  scanned: '2027-01-01'

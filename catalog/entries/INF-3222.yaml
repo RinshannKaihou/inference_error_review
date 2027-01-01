@@ -1,0 +1,42 @@
+id: INF-3222
+legacy_ids: []
+slug: ops_nn_quant_matmul_32bit_offset_wrap_corruption
+aliases: []
+title: 量化矩阵乘 32 位偏移回绕覆写首行/错值
+kind: 故障
+status: pending_audit
+cause:
+  behavior: BF16 反量化写回用 32 位算 mUbLoopIdx*ubCalcM*n 行偏移，跨 2^32 回绕把末行写上第 0 行；A8W4 MSD 预处理 uint32 偏移乘法回绕使低行被二次预处理、高位行跳处理。
+  objects:
+  - component: QuantBatchMatmul kernel
+    stack: cann
+    subsystem: 算子/内核
+effect:
+  detail: 910B4/A2、CANN 9.3：INT8×INT8→BF16 矩阵乘 M=65、N=67108864 时 rc=0 但 row0 变 96.0（应 32.0）、末行 0.0；A8W4 M≥262145 时行 262144 翻负（误差 186368）且回绕行被二次预处理。
+  objects:
+  - 数值结果
+  visibility: 静默错误
+mitigation:
+  detect: 在 910B4 上以合法 K/N 跑 aclnnQuantMatmulV4/V5，构造输出行偏移刚好跨 2^32（如 M=65,N=67108864 或 M=262145,K=16384）的用例，检查 row0 是否被末行覆写、高位行是否跳预处理；对照 2^31 侧用例。
+  fix: 待定（#14180/#14181 open，2026-12-30 维护者已 assign yolic；未见修复 PR，未发布）
+labels:
+  confidence: documented
+  coverage: NEW
+  discovered: '2027-01-01'
+  stage: N/A
+remarks: ''
+evidence:
+- url: https://gitcode.com/cann/ops-nn/issues/14180
+  kind: gitcode_issue
+- url: https://gitcode.com/cann/ops-nn/issues/14181
+  kind: gitcode_issue
+relations: []
+original:
+  mechanism: 'cann/ops-nn issues #14180 与 #14181（均 open，2026-12-30；Ascend 910B4 Atlas A2，CANN 9.3，源码 master a2bf315de824a714752cf187be1a7ce5586db54c）：两条独立路径都把 32 位整数乘法当元素偏移，跨 2^32 回绕后静默写错/处理错。其一 #14180：matmul/quant_batch_matmul_v3/op_kernel/quant_batch_matmul_v3_bf16.h，aclnnQuantMatmulV4/V5 的 INT8×INT8 + BF16 scale→BF16 单 batch 路径（transposeX1=false, transposeX2=true, x1=[1,M,32], x2=[1,N,32]），当输出行偏移 mUbLoopIdx*ubCalcM_*n_ 跨 2^32 元素时，末行结果被写到第 0 行而末行自身保留 0.0；实测 (1,65,32,67108864) (ubCalcM=32, 末次 mUbLoopIdx=2, 偏移 2^32→u32 0) 得 row0=96.0（期望 32.0）、row(M-1)=0.0（期望 96.0），2^31 的对照组通过。其二 #14181：matmul/quant_batch_matmul_v4/op_kernel/quant_batch_matmul_v4_msd.h:168，aclnnQuantMatmulV5 A8W4-INT MSD 路径（x1 INT8 [M,16384]，x2 INT32 [16384,8] 打包 0x11111111，x2Scale UINT64 0x3e800000=0.25f，yOffset 32768.0，out BF16 [M,64]，groupSize=256），(M-1)*K>=2^32（K=16384 时 M>=262145）时首次调用即污染：M=262145 行 262144 回绕至行 0 使 r[0] 36864→34816、r[262144] 61440 翻为 -2048；M=262146 行 262145 回绕至行 1 使 r[1] 32768→0、r[262145] 45056→-141312（绝对误差 186,368）。维护者 2026-12-31 评论已 assign 处理。'
+  source: 2027-01-01 每日扫描（NPU 共享批次）。https://gitcode.com/cann/ops-nn/issues/14180 （open）｜https://gitcode.com/cann/ops-nn/issues/14181 （open）
+  behavior: 在 Ascend 910B4 上用 aclnnQuantMatmulV4/V5 做大 shape 量化矩阵乘时，只要输出元素偏移跨过 2^32（例如 M=65、N=67108864 的 INT8×INT8→BF16，或 K=16384、M≥262145 的 A8W4），所有接口都返回成功，但第 0 行被末行结果悄悄覆写、真正末行留 0，或高位行被跳过预处理而变成负的大错值、低行被重复算一遍，误差可达十多万；小一半的规模（2^31）完全正常。
+  trigger_surface: Ascend 910B4（Atlas A2，npuArch 2201）、CANN 9.3、master a2bf315d；aclnnQuantMatmulV4/V5（INT8×INT8+BF16 scale→BF16，transposeX1=false/transposeX2=true，k=32）或 aclnnQuantMatmulV5 A8W4-INT（K=16384、groupSize=256、x2 打包 INT32）；输出行偏移乘积跨 2^32（M=65,N=67108864 或 M≥262145）。
+  discovery: 2027-01-01 每日扫描
+migration:
+  method: scan
+  scanned: '2027-01-01'

@@ -1,0 +1,40 @@
+id: INF-3229
+legacy_ids: []
+slug: mindspore_bytecode_capture_copy_skipped
+aliases: []
+title: MindSpore bytecode 捕获静默跳过 Tensor.copy_
+kind: 故障
+status: pending_audit
+cause:
+  behavior: '@ms.jit(capture_mode=''bytecode'') 对连续 CPU Tensor 的 x.copy_(a) 不生成写入，x 与返回张量保持原值 0；eager 与 ast 捕获均正确写入 1。'
+  objects:
+  - component: ms.jit bytecode 捕获
+    stack: mindspore
+    subsystem: 编译器
+effect:
+  detail: MindSpore 2.12.0 CPU：x=zeros(4,4) 下 ones_like/slice_scatter 两种来源 copy_ 后 bytecode 返回 [0,0,1]（应 [1,1,1]），eager/ast 均为 [1,1,1]；3/3 子进程复现，无告警。
+  objects:
+  - 数值结果
+  visibility: 静默错误
+mitigation:
+  detect: 在 CPU 上对 (4,4) 连续 float32 调 ms.jit(capture_mode='bytecode') 内执行 x.copy_(a)（a 来自 ones_like 或 slice_scatter），与 eager/ast 比较调用后的 x 与返回值，并继续 a[:, :] = 7 检查别名一致性。
+  fix: 待定（issue open，2026-12-30；未见修复 PR，未发布）
+labels:
+  confidence: documented
+  coverage: NEW
+  discovered: '2027-01-01'
+  stage: N/A
+remarks: ''
+evidence:
+- url: https://gitcode.com/mindspore/mindspore/issues/30102
+  kind: gitcode_issue
+relations: []
+original:
+  mechanism: 'mindspore/mindspore issue #30102（open，2026-12-30；MindSpore 2.12.0 PyPI CPU wheel，Python 3.11.18，NumPy 1.26.4，Linux x86_64，device_target=''CPU''，mode=ms.PYNATIVE_MODE）：Tensor.copy_ 文档声明当 self 与 src 形状/dtype 相同且连续时支持 CPU-to-CPU 拷贝；eager 与 @ms.jit(capture_mode=''ast'') 下连续 x.copy_(a) 均把 1 写入 x，但 @ms.jit(capture_mode=''bytecode'') 下 x.copy_(a) 静默变成 no-op：调用方 x 与返回张量都保持 0（a 为 ones_like 或 slice_scatter 两种来源都一样），无告警无异常。21 行最小复现（x=zeros((4,4),float32)，copy_values 与 scatter_values 各在 eager/ast/bytecode 三模式执行，打印 [caller_x, returned_x, returned_src] 的 [1,0] 元素）观测：eager 与 ast 均 [1,1,1]，bytecode 均 [0,0,1]；其后 a[:, :] = 7 在 eager 下连带 x 变 7，在 bytecode 下 [0,7,1]。两个操作数都是形状 (4,4) 的连续 float32，满足文档 CPU 前提；在新隔离子进程 3/3 稳定复现。'
+  source: 2027-01-01 每日扫描（NPU 共享批次）。https://gitcode.com/mindspore/mindspore/issues/30102 （open）
+  behavior: 在 CPU 上用 MindSpore 的 @ms.jit(capture_mode='bytecode') 编译包含 x.copy_(a) 的函数时，拷贝被静默跳过：调用后 x 和返回值仍是原来的 0，而 eager 模式和 ast 捕获下同样的代码会正确变成 1；没有任何警告或异常，函数照常返回。用 copy_ 做常量填充、状态更新或张量复制的图，结果会悄悄少算一次赋值，后续输出随之偏离。
+  trigger_surface: MindSpore 2.12.0（PyPI CPU wheel）；Linux x86_64，device_target='CPU'，PYNATIVE_MODE；@ms.jit(capture_mode='bytecode')；连续、同形状同 dtype 的 CPU Tensor.copy_（如 (4,4) float32）；eager/ast 不触发。
+  discovery: 2027-01-01 每日扫描
+migration:
+  method: scan
+  scanned: '2027-01-01'

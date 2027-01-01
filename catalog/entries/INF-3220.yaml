@@ -1,0 +1,43 @@
+id: INF-3220
+legacy_ids: []
+slug: vllm_ascend_w4a4_mxfp4_stale_scale_sparse_disk_reload
+aliases: []
+title: W4A4 MXFP4 二次 sparse_disk 重载读旧 scale
+kind: 故障
+status: pending_audit
+cause:
+  behavior: 奇数 scale 组分支把 weight_scale.data 重绑到 F.pad 新分配，SparseDiskWeightTransferEngine 缓存计划仍写旧视图，二次更新后层内 scale 与冷加载不一致。
+  objects:
+  - component: W4A4 MXFP4 Linear 权重加载
+    stack: vllm-ascend
+    subsystem: 量化
+effect:
+  detail: 910B（模拟 TP8 rank3，linear 输入宽 11008、输出 4096，43 个 scale 组）：首次重载与冷加载一致，第二次更新后 176128 个有效 scale 字节全与冷加载不同；44 组对照正常。CPU 模拟无 A5 前向。
+  objects:
+  - 模型权重
+  - 数值结果
+  visibility: 静默错误
+mitigation:
+  detect: 对奇数 local scale 组的 W4A4_MXFP4 线性层用同一 sparse_disk 引擎连续两次替换 scale 码，每次比对层内实际 scale 与同一 checkpoint 冷加载（区分有效组与零填充）；同时检查 process_weights_after_loading 后 weight_scale.data 是否被重绑。
+  fix: 修复 PR https://github.com/vllm-project/vllm-ascend/pull/29412 （open，2026-12-30；保留 W4A4 MXFP4 Linear/MoE scale 存储跨直接重载）；未合入未发布。
+labels:
+  confidence: documented
+  coverage: NEW
+  discovered: '2027-01-01'
+  stage: N/A
+remarks: ''
+evidence:
+- url: https://github.com/vllm-project/vllm-ascend/issues/29411
+  kind: github_issue
+- url: https://github.com/vllm-project/vllm-ascend/pull/29412
+  kind: github_pr
+relations: []
+original:
+  mechanism: 'vllm-project/vllm-ascend issue #29411（open，2026-12-30；vllm-ascend 68143eb8、vLLM 15ed2a49、PyTorch 2.13.0 CPU，受影响 Linear 文件 0ad537a9；ModelSlim W4A4_MXFP4、group size 32、sparse_disk 直接重载、合成 checkpoint 与模拟 TP rank，未跑 A5 前向）：当 Linear 层本地 scale 组数为奇数时，第一次权重更新后 scale 正确；第二次更新虽然把期望字节写到缓存目标，但层实际使用的 scale 与同一 checkpoint 冷加载不同。原因是 SparseDiskWeightTransferEngine 跨更新保留拷贝计划，而 AscendW4A4MXFP4DynamicLinearMethod.process_weights_after_loading 的奇数分组分支把 weight_scale.data 重绑为 F.pad 结果的分配，计划仍持有旧分配视图。复现：行并行投影输入宽 11008、输出宽 4096、TP8，每 rank 1376 输入列即 43 个 scale 组；同一 sparse_disk 引擎连续两次替换所有本地 scale 码、保持打包权重不变；模拟 rank 3 上更新 1 匹配，更新 2 后全部 176128 个有效 scale 字节与冷加载不同（计划目标与更新一致）；44 组对照通过。修复 PR #29412 open。'
+  source: 2027-01-01 每日扫描（NPU 共享批次）。https://github.com/vllm-project/vllm-ascend/issues/29411 （open）｜https://github.com/vllm-project/vllm-ascend/pull/29412 （open）
+  behavior: 在 Ascend 上对 ModelSlim W4A4_MXFP4 量化模型使用 sparse_disk 直接重载权重时，若某个线性层的本地 scale 组数是奇数，第一次重载正常，但在不重启的情况下做第二次权重更新后，层里实际使用的 scale 仍是旧数据（与冷加载同一 checkpoint 的结果不同）：网络输出会悄悄偏离正确权重，没有任何报错，只有把运行中 scale 与冷加载比对才能发现。
+  trigger_surface: vllm-ascend 68143eb8 / vLLM 15ed2a49；ModelSlim W4A4_MXFP4（group size 32）Linear；sparse_disk 直接重载；本地 scale 组数为奇数（如 TP8 输入宽 11008 得 43 组）；第二次及以后的更新。
+  discovery: 2027-01-01 每日扫描
+migration:
+  method: scan
+  scanned: '2027-01-01'

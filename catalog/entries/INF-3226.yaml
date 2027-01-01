@@ -1,0 +1,48 @@
+id: INF-3226
+legacy_ids: []
+slug: cann_ge_strided_slice_negative_stride_fold_identity
+aliases: []
+title: GE StridedSlice 负 stride 常量折叠成恒等
+kind: 故障
+status: pending_audit
+cause:
+  behavior: GE 常量折叠 StridedSliceKernel 用不接收 stride 的 MaskCal/StrideCal：负 stride 只翻正、begin 原样保留，x[::-1] 折成恒等，folding pass 不排除它。
+  objects:
+  - component: GE StridedSlice 常量折叠
+    stack: cann
+    subsystem: 编译器
+effect:
+  detail: Ascend950PR、CANN 9.0.0-beta.2：常量 x[::-1] 折成 [0,1,2,3,4]（应 [4,3,2,1,0]），x[::-2] 得 [0,2]（应 [4,2,0]），7 例中 6 例错、shape 不变；同图非常量输入与正 stride 正确。
+  objects:
+  - 数值结果
+  visibility: 静默错误
+mitigation:
+  detect: 构造常量张量上的负 stride StridedSlice（x[::-1]、x[::-2]、x[:-3:-1]、x[3:0:-1]、x[4::-2]）与 numpy 切片比对；同时放一个同切片非常量输入作对照，正 stride 也应校验。
+  fix: 修复 PR https://gitcode.com/cann/ge/pull/7267 （open，作者自提；2026-12-31 维护者确认属实并将尽快修改合入）；未合入未发布。
+labels:
+  confidence: documented
+  coverage: var
+  discovered: '2027-01-01'
+  stage: N/A
+remarks: ''
+evidence:
+- url: https://gitcode.com/cann/ge/pull/7267
+  kind: gitcode_pr
+- url: https://gitcode.com/cann/ge/issues/1209
+  kind: gitcode_issue
+relations:
+- kind: var
+  target: INF-1656
+original:
+  mechanism: 'cann/ge issue #1209（open，2026-12-30；Ascend950PR 云 IDE CANNLab，CANN 9.0.0-beta.2，Python 3.12.9，master 代码核对零 objdump）。compiler/host_kernels/selection_ops/strided_slice_kernel.cc（blob 4b4768fd）注册 REGISTER_COMPUTE_NODE_KERNEL(STRIDEDSLICE, StridedSliceKernel)，默认 constant folding pass 会调用它且没有 StridedSlice 排除；其 MaskCal(i, begin_i, end_i, dim_i) 根本不接收 stride：begin_mask→begin=0、end_mask→end=dim，不分正负（TF 契约负 stride 时 begin_mask 应为 dim-1、end_mask 为 -dim-1），StrideCal 对负 stride 只翻正、begin 原样保留、dim_final 截断非 ceil。host 等价复刻得 6/7 用例错：x[::-1] dim5 → 恒等（应反转）；x[::-2] → [0,2]（应 [4,2,0]，长度也错）；x[:-3:-1] dim9 → [0..5]（应 [8,7,6]）；x[3:0:-1] → begin=3,stride=+1,len=3 读 index 5 越界（应 [3,2,1]）；x[4::-2] → 空（应 [4,2,0]）；正 stride x[::2] 正确；非常量输入走 device kernel 正确，同图常量/非常量结果不一致。同族 GatherV2/ConcatV2 折叠有负 axis 归一化判界，Pack 负 axis 返回 NOT_CHANGED，唯 StridedSlice 不处理也不拒绝。作者 PR !7267（曾因目标分支非 develop 被提醒），维护者 2026-12-31 回复确认属实、将尽快修改合入。'
+  source: 2027-01-01 每日扫描（NPU 共享批次）。https://gitcode.com/cann/ge/pull/7267 （open）
+  behavior: 在 Ascend 上用 GE 图跑带常量输入的负 stride 切片（例如 x[::-1]、倒序取 token）时，常量折叠把 StridedSlice 算成恒等或错误长度：输出 shape 没变、不报错，但数据没有翻转或取了错的行；同一张图里把输入换成非常量就正确，正 stride 的切片也正确，因此很容易在模型里静默拿到方向错误的数据。
+  trigger_surface: Ascend950PR/CANN 9.0.0-beta.2（master 核对）；GE 常量折叠 pass 处理常量输入的 StridedSlice；负 stride（”x[::-1]” 等）；非常量输入或正 stride 不触发。
+  discovery: 2027-01-01 每日扫描
+migration:
+  method: scan
+  scanned: '2027-01-01'
+  updates:
+  - date: '2027-01-01'
+    fields:
+    - evidence

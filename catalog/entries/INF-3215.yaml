@@ -1,0 +1,43 @@
+id: INF-3215
+legacy_ids: []
+slug: vllm_ascend_fused_categorical_sample_fine_block_drop
+aliases: []
+title: vLLM-Ascend 融合采样丢细块质量选错 token
+kind: 故障
+status: pending_audit
+cause:
+  behavior: 融合 categorical 采样在粗块仅 2/4 个填充块时，选中块内 tl.where 丢掉前四个细块质量、累加最多 4096，阈值永不跨过，回退选中末块末 token。
+  objects:
+  - component: categorical_sample 融合采样
+    stack: vllm-ascend
+    subsystem: 解码/采样
+effect:
+  detail: A3（Ascend910/9362）、vLLM 61a780da：全零 logits、FP32、temp 0.8、vocab 8305 填充粗块=2 时 32 行 0/32 命中（应 5602 得 8191）；4 块 11/32，≥8 块 32/32。
+  objects:
+  - 输出分布
+  - 输出内容
+  visibility: 静默错误
+mitigation:
+  detect: 固定全零 logits、temperature 0.8、seed 17/pos 23、vocab=8305/16384/16385 复现采样，对比 2/4 块与 ≥8 块及独立两内核/DSpark 路径的 token；检查 selected_block 内 fine_mass 的 tl.where 结果与累加总量。
+  fix: 修复 PR https://github.com/vllm-project/vllm-ascend/pull/29625 （open，2026-12-31；为小词表保留细块质量）；未合入未发布。
+labels:
+  confidence: documented
+  coverage: NEW
+  discovered: '2027-01-01'
+  stage: N/A
+remarks: ''
+evidence:
+- url: https://github.com/vllm-project/vllm-ascend/issues/29615
+  kind: github_issue
+- url: https://github.com/vllm-project/vllm-ascend/pull/29625
+  kind: github_pr
+relations: []
+original:
+  mechanism: 'vllm-project/vllm-ascend issue #29615（open，2026-12-31；A3 Ascend910，NPU name 9362，Driver 26.1.1，CANN 9.3.0.P253，PyTorch 2.13.0，triton-ascend 3.6.0.post4，vLLM 61a780da71，vllm-ascend 源码 2c928ac5d）：vllm_ascend/ops/triton/sample/categorical_sample.py:522-525 的通用 _fused_sample_kernel 在词表尾部填充粗块只有 2 或 4 个时选错 token。复现：n=32、vocab=8305、FP32 全零 logits、temperature 0.8、cache 列 1、seed=idx*104729+17、pos=idx+23，调用 categorical_sample 得到 [8191,8191,8191,8191,8191,7058]，而最小 8 个填充粗块时同输入得到 [5602,7513,5247,6937,6361,2962]。行 0 的均匀权重应得均匀抽样 0.6745998263、阈值 5602.55176、粗块 0、细块 5、token 5602；但插桩显示 NUM_BLOCKS=2 时 selected_block 内 tl.where 输出在归约前已是 [0,0,0,0,1024,1024,1024,1024]（前四个细块质量丢失），累计止于 4096 阈值永不跨越，回退选细块 7 及 token 8191；8 个填充块时八块均为 1024。形状扫描（每档 32 行，与两条独立 launch 路径对比命中数）：vocab 8305/2 块 0/32、16384/2 块 11/32、16385/4 块 11/32、32769/8 块 32/32、65537/16 块 32/32、151936/32 块 32/32；最小 8 块时全部 32/32。编译器/运行时根因未定。修复 PR #29625 open。'
+  source: 2027-01-01 每日扫描（NPU 共享批次）。https://github.com/vllm-project/vllm-ascend/issues/29615 （open）｜https://github.com/vllm-project/vllm-ascend/pull/29625 （open）
+  behavior: 在 Ascend A3 上用 vllm-ascend 的融合 categorical 采样（随机采样、temperature 0.8）服务小词表模型时，词表尾部填充的粗块只有 2 或 4 个，采样内核会丢掉选中粗块里靠前几个细块的概率质量，累计概率到不了抽样阈值，于是回退落到最后一个候选，输出 token 系统性偏向词表末尾：vocab 8305、全零均匀 logits 时 32 行没有一行采到正确 token（应 5602 却给 8191），16384/16385 也只有 11/32 正确。接口不报错、内核正常编译执行，只有和独立采样路径对比才能发现。
+  trigger_surface: Ascend A3（Ascend910，NPU name 9362，驱动 26.1.1，CANN 9.3.0.P253，triton-ascend 3.6.0.post4）；vllm-ascend 2c928ac5d 的默认 A3 融合采样分发；随机采样 temperature 0.8；FP32 logits，vocab 8305（2 个填充粗块）、16384/16385（4 个）；cache 列 1；n=32。
+  discovery: 2027-01-01 每日扫描
+migration:
+  method: scan
+  scanned: '2027-01-01'

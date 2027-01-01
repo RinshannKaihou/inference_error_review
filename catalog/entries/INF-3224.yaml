@@ -1,0 +1,40 @@
+id: INF-3224
+legacy_ids: []
+slug: ops_transformer_keypool_softmax_odd_cmpratio_wrong_max
+aliases: []
+title: KeyPool 尾块奇数 cmpRatio 误减局部最大值
+kind: 故障
+status: pending_audit
+cause:
+  behavior: SoftmaxDndBase16 奇数余行循环调用 FusedExpSub 时传上半区局部最大值 max00 而非全组 max0，max01>max00 时该行指数被放大 exp(max01-max00) 倍并污染归一化分母。
+  objects:
+  - component: KeyPool SoftmaxDndBase16
+    stack: cann
+    subsystem: 算子/内核
+effect:
+  detail: 950PR、CANN 9.3、D=128 norm=OFF、dDealSize=16：fp16 [2,137,1024] r=63 时 max_re_ratio 256.69×、max_abs 0.0404；r=64 与 norm=ON 对照 PASS，bf16 r=127 也 72.45×。
+  objects:
+  - 数值结果
+  visibility: 静默错误
+mitigation:
+  detect: 950PR 上 D=128、normWeightOptional=nullptr、小 batch 触发 dDealSize=16，扫 cmpRatio r=45/63/64/127，逐项与 CPU/GPU 对照；开启 norm 或改偶数 r 应恢复正常。
+  fix: 待定（issue open，2026-12-30 维护者确认机制并 assign qiansunchi159；未见修复 PR，未发布）
+labels:
+  confidence: documented
+  coverage: NEW
+  discovered: '2027-01-01'
+  stage: N/A
+remarks: ''
+evidence:
+- url: https://gitcode.com/cann/ops-transformer/issues/10628
+  kind: gitcode_issue
+relations: []
+original:
+  mechanism: 'cann/ops-transformer issue #10628（open，2026-12-30；Ascend 950PR arch35，CANN 9.3，基线 commit 3a7dfcd5ce02f80894a39612395de1b48784f76d）：attention/key_pool/op_kernel/arch35/vf/key_pool_vf_softmax.h 的 SoftmaxDndBase16 在尾块已用 Max(max0,max00,max01,pregAll) 求出全组最大值 max0，并在 vregF32_00/01 统一减 max0；但奇数余行循环调用 FusedExpSub(vregExp00,vregF32_00,max00,pregLHalf) 时传入的是上半区局部最大值 max00 而非 max0，当 max01>max00 时该行指数被错误放大 exp(max01-max00) 倍并污染分母 vregSum00。触发条件：D=128、normWeightOptional=nullptr、小 batch 使 dDealSize=16、cmpRatio 为奇数（文档支持 [2,128] 任意整数）。实测单变量对照（标准 cv_fused_double_benchmark 5.0/1.5/1.5）：fp16 BSH [2,137,1024] r=63 得 max_abs 0.04040、max_re_ratio 256.69/avg 189.68（GPU 7.80e-5；r=64 对照 1.00 PASS，norm=ON 对照 PASS，B=8 dDealSize→32 对照 PASS）；r=45 fp16 得 105.48×；bf16 TH [265,1024] r=127 得 72.45×。维护者 2026-12-30 回复确认该机制并改派 qiansunchi159。'
+  source: 2027-01-01 每日扫描（NPU 共享批次）。https://gitcode.com/cann/ops-transformer/issues/10628 （open）
+  behavior: 在 Ascend 950PR 上跑 aclnnKeyPool（D=128、不带 norm 权重、小 batch）时，只要 cmpRatio 是奇数（如 45/63/127），池化后的 key 输出会出现大幅精度偏差：fp16、r=63 时最大绝对误差 0.0404，相对误差比冲到 256 倍（阈值 5），个别点还发生符号翻转；把 cmpRatio 改成相邻偶数 64、或开启 norm、或增大 batch，结果立即恢复正确。接口全程返回成功。
+  trigger_surface: Ascend 950PR（arch35）；CANN 9.3、aclnnKeyPool；D=128、normWeightOptional=nullptr；小 batch 使 dDealSize=16；cmpRatio 为奇数（fp16/bf16、BSH/TH 均复现）。
+  discovery: 2027-01-01 每日扫描
+migration:
+  method: scan
+  scanned: '2027-01-01'
