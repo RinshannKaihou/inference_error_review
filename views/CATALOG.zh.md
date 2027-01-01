@@ -13,7 +13,7 @@
 | 运行时/执行 | 154 |
 | 集合通信 | 56 |
 | 并行切分 | 35 |
-| KV缓存 | 452 |
+| KV缓存 | 453 |
 | 调度/服务 | 108 |
 | 输出解析 | 83 |
 | 解码/采样 | 185 |
@@ -25,7 +25,7 @@
 | 数据管线 | 5 |
 | 优化器 | 4 |
 | 损失计算 | 3 |
-| MoE路由 | 69 |
+| MoE路由 | 68 |
 | 重计算/卸载 | 8 |
 | RL训练回路 | 1 |
 | 观测/评测 | 73 |
@@ -12559,17 +12559,6 @@
 - **改进措施**：检测 待定；修复 待定（issue open，未见修复 PR）
 - **来源**：https://gitcode.com/cann/ops-nn/issues/13711
 
-### INF-3172 `quantflashattn_d72_kv_tail_precision` QuantFlashAttn INT8 D72 KV 尾块精度异常
-
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-23
-
-- **原因对象**：算子/内核 / cann / QuantFlashAttn
-- **原因行为**：原生 D72 路径 MM1 按 16 列对齐装载 L0B，计算宽度 N 又按 32 对齐，跨 K 分组读取偏移错误。
-- **影响对象**：数值结果；输出分布（静默错误）
-- **影响详情**：Ascend A3、CANN 9.2.0，INT8 Prefill 原生 D72 在 SeqK 除 32 余 1–16 时 Out 最大绝对误差 7.62、LSE 10.37；补零到 D96 的等价输入正常。BNSD/BSND 与短/长 KV 均复现。
-- **改进措施**：检测 待定；修复 主线修复 PR !20453（merged），9.3.0 回合 !20459（merged）；正式发布未核实。https://gitcode.com/cann/ops-transformer/merge_requests/20453
-- **来源**：https://gitcode.com/cann/ops-transformer/issues/10259；https://gitcode.com/cann/ops-transformer/merge_requests/20453；https://gitcode.com/cann/ops-transformer/merge_requests/20459
-
 ### INF-3173 `moe_token_permute_ep_ub_gap_unwritten` MoeTokenPermuteWithEp UB 缝隙静默未写
 
 `故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-23
@@ -12592,6 +12581,17 @@
 - **影响详情**：Ascend950 arch35、CANN9.3.0，FlashAttn/FusedInferAttentionScore的FlashDecode规约阶段，KV分片K>24且AIC核数>24时，output/softmax_lse可能错误、接口不报错；越界检测工具下可能暴露。
 - **改进措施**：检测 待定；修复 修复 PR !20438（open，9.3.0 回合，主线 !20400）：按 fdS2SplitNum 动态限行并尾批处理；未上板，发布未核实。https://gitcode.com/cann/ops-transformer/merge_requests/20438
 - **来源**：https://gitcode.com/cann/ops-transformer/issues/10216；https://gitcode.com/cann/ops-transformer/merge_requests/20438
+
+### INF-3175 `moe_rerouting_ub_factor_bytes_as_elements` moe_re_routing UB 字节容量当元素数越界
+
+`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-23
+
+- **原因对象**：算子/内核 / cann / MoeReRoutingRRegbase
+- **原因行为**：A5 R 路径 UbOverLoad 把 tiling 下发的 ubFactor 字节容量当作元素个数分块，CopyInToken/Scale 实际搬运字节数为块容量 2–4 倍，越界写相邻 UB。
+- **影响对象**：数值结果；隐状态（静默错误）
+- **影响详情**：Ascend A5 arch35，FP16/BF16 token 无 scale 时 H≥62977（int32 idx）/62465（int64 idx），带 FLOAT scale 时 S≥31489/31233；单次搬运最多 2–4 倍块容量，输出错误或 VEC_ERROR，接口无报错。
+- **改进措施**：检测 待定；修复 修复 PR !20533（open）：按当前 dtype 把 ubFactor 字节容量换算为最大元素个数后再分块；合入/发布未核实。https://gitcode.com/cann/ops-transformer/merge_requests/20533
+- **来源**：https://gitcode.com/cann/ops-transformer/merge_requests/20533
 
 ### INF-3177 `a5_sparse_attention_sinks_empty_row_stats` A5 稀疏注意力 sinks 空行统计量初始化错
 
@@ -23355,6 +23355,18 @@
 - **来源**：https://github.com/vllm-project/vllm-ascend/issues/28863；https://github.com/vllm-project/vllm-ascend/pull/28864
 - **关联**：var:INF-1098
 
+### INF-3211 `vllm_concat_and_cache_mla_fp16_fp8_ds_mla_wrong_scale` concat_and_cache_mla fp16 scale 错
+
+`故障` · `pending_audit` · `documented` · `var` · 发现 2026-12-27
+
+- **原因对象**：KV缓存 / vllm / concat_and_cache_mla
+- **原因行为**：fp8_ds_mla 路径对 fp16 输入实例化 uint16_t scalar_t，用 fabsf(vals[i]) 把原始位模式当整数算 tile 最大值，存出的 scale 完全错；RoPE 尾还按 bf16 直拷。
+- **影响对象**：KV状态；数值结果（静默错误）
+- **影响详情**：vLLM main 59e27f24、sm_90 PTX 符号检查：tile 最大 1.75 时 bf16 存 scale 1/256、fp16 存 64，小值归零且精度丢失；RoPE 尾按 bf16 拷。仅直接调 op 的 fp16 可达，backend 多只接受 bf16。
+- **改进措施**：检测 对 concat_and_cache_mla 的 fp8_ds_mla 路径用 fp16 与 bf16 同数据对比写入的 scale 和 fp8 还原误差：tile 最大 1.75 时 scale 应约 1/256，并检查 RoPE 尾的字节解释。；修复 待定（issue open，2026-12-25；建议 fp8_ds_mla 仅接受 bf16，同族 #74098 已修 indexer_k_quant_and_cache；未见本 kernel 修复 PR/发布）
+- **来源**：https://github.com/vllm-project/vllm/issues/77677
+- **关联**：var:INF-2832
+
 ## 调度/服务
 
 ### INF-0323 `hf_whisper_feature_extractor_single_nan_propagates_full_matrix` WhisperFeatureExtractor 单个 NaN 污染整张特征矩阵
@@ -31136,6 +31148,17 @@
 - **来源**：https://github.com/sgl-project/sglang/pull/60620
 - **关联**：var:INF-2974
 
+### INF-3172 `quantflashattn_d72_kv_tail_precision` QuantFlashAttn INT8 D72 KV 尾块精度异常
+
+`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-23
+
+- **原因对象**：量化 / cann / QuantFlashAttn
+- **原因行为**：原生 D72 路径 MM1 按 16 列对齐装载 L0B，计算宽度 N 又按 32 对齐，跨 K 分组读取偏移错误。
+- **影响对象**：数值结果；输出分布（静默错误）
+- **影响详情**：Ascend A3、CANN 9.2.0，INT8 Prefill 原生 D72 在 SeqK 除 32 余 1–16 时 Out 最大绝对误差 7.62、LSE 10.37；补零到 D96 的等价输入正常。BNSD/BSND 与短/长 KV 均复现。
+- **改进措施**：检测 待定；修复 主线修复 PR !20453（merged），9.3.0 回合 !20459（merged）；正式发布未核实。https://gitcode.com/cann/ops-transformer/merge_requests/20453
+- **来源**：https://gitcode.com/cann/ops-transformer/issues/10259；https://gitcode.com/cann/ops-transformer/merge_requests/20453；https://gitcode.com/cann/ops-transformer/merge_requests/20459
+
 ### INF-3180 `vllm_ascend_310p_deq_scale_bits_truncated` 310P deq_scale 载入截断致缩放归零
 
 `故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-23
@@ -31157,18 +31180,6 @@
 - **影响详情**：B200、CUDA 12.8、flashinfer 0.7.8：m_indptr [0,64,192] 与 [0,64,256] 时第 128–191 行（64 行）错误，[0,128,192]/[0,128,256] 正常；期望 256 实测 128，无报错。
 - **改进措施**：检测 待定；修复 待定（issue open，未见修复 PR）
 - **来源**：https://github.com/flashinfer-ai/flashinfer/issues/11241
-
-### INF-3211 `vllm_concat_and_cache_mla_fp16_fp8_ds_mla_wrong_scale` concat_and_cache_mla fp16 scale 错
-
-`故障` · `pending_audit` · `documented` · `var` · 发现 2026-12-27
-
-- **原因对象**：量化 / vllm / concat_and_cache_mla
-- **原因行为**：fp8_ds_mla 路径对 fp16 输入实例化 uint16_t scalar_t，用 fabsf(vals[i]) 把原始位模式当整数算 tile 最大值，存出的 scale 完全错；RoPE 尾还按 bf16 直拷。
-- **影响对象**：KV状态；数值结果（静默错误）
-- **影响详情**：vLLM main 59e27f24、sm_90 PTX 符号检查：tile 最大 1.75 时 bf16 存 scale 1/256、fp16 存 64，小值归零且精度丢失；RoPE 尾按 bf16 拷。仅直接调 op 的 fp16 可达，backend 多只接受 bf16。
-- **改进措施**：检测 对 concat_and_cache_mla 的 fp8_ds_mla 路径用 fp16 与 bf16 同数据对比写入的 scale 和 fp8 还原误差：tile 最大 1.75 时 scale 应约 1/256，并检查 RoPE 尾的字节解释。；修复 待定（issue open，2026-12-25；建议 fp8_ds_mla 仅接受 bf16，同族 #74098 已修 indexer_k_quant_and_cache；未见本 kernel 修复 PR/发布）
-- **来源**：https://github.com/vllm-project/vllm/issues/77677
-- **关联**：var:INF-2832
 
 ### INF-3214 `sglang_torch_native_backend_ignores_fp8_kv_scale` SGLang torch_native 忽略 FP8 KV scale
 
@@ -34596,17 +34607,6 @@
 - **影响详情**：FP32 路由 logits 低值（<=-16.64）时部分/整 token 路由权重为 NaN 或 0，MoE 输出污染；CUDA sibling 已有 1e-20 守卫；无报错。
 - **改进措施**：检测 待定；修复 修复 PR https://github.com/sgl-project/sglang/pull/60334 （open；合入/发布未核实）
 - **来源**：https://github.com/sgl-project/sglang/pull/60334
-
-### INF-3175 `moe_rerouting_ub_factor_bytes_as_elements` moe_re_routing UB 字节容量当元素数越界
-
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-23
-
-- **原因对象**：MoE路由 / cann / MoeReRoutingRRegbase
-- **原因行为**：A5 R 路径 UbOverLoad 把 tiling 下发的 ubFactor 字节容量当作元素个数分块，CopyInToken/Scale 实际搬运字节数为块容量 2–4 倍，越界写相邻 UB。
-- **影响对象**：数值结果；隐状态（静默错误）
-- **影响详情**：Ascend A5 arch35，FP16/BF16 token 无 scale 时 H≥62977（int32 idx）/62465（int64 idx），带 FLOAT scale 时 S≥31489/31233；单次搬运最多 2–4 倍块容量，输出错误或 VEC_ERROR，接口无报错。
-- **改进措施**：检测 待定；修复 修复 PR !20533（open）：按当前 dtype 把 ubFactor 字节容量换算为最大元素个数后再分块；合入/发布未核实。https://gitcode.com/cann/ops-transformer/merge_requests/20533
-- **来源**：https://gitcode.com/cann/ops-transformer/merge_requests/20533
 
 ### INF-3176 `moe_gating_topk_softmax_310p_shard_race` 310P MoeGatingTopKSoftmax 多核竞争错专家
 
