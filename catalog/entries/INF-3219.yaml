@@ -4,7 +4,7 @@ slug: vllm_ascend_qwen4_image_norm_skipped_modelscope
 aliases: []
 title: Qwen4 多模态 ModelScope 下图像归一化被跳过
 kind: 故障
-status: pending_audit
+status: active
 cause:
   behavior: ModelScope 开启时图像处理器配置为空；processor_config 缺 image_mean/std/rescale 时回退为空，改选 IdentityInputNorm，uint8 像素直进视觉编码器。
   objects:
@@ -41,3 +41,20 @@ original:
 migration:
   method: scan
   scanned: '2027-01-01'
+  audit:
+    source_check:
+      sha256: 0d9b8b4a3e4222e08df11f58db17524d6548c02f1f9a9842fffb22c8f5101513
+      models:
+      - kimi-k3.1-pro
+      - glm-5.3
+    round: daily-audit-2027-01-02
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    uncertain:
+    - visibility

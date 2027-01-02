@@ -4,7 +4,7 @@ slug: vllm_ascend_mooncake_layerwise_batch_prompt_misroute
 aliases: []
 title: Mooncake 层间 PUSH 多 prompt 串到首个 D 请求
 kind: 故障
-status: pending_audit
+status: active
 cause:
   behavior: 多 prompt 请求的各 prompt 共用顶层 kv_transfer_params（仅含首个 prompt 的 D 元数据），Mooncake push 调度直接采用它，把所有 prompt 的 KV 推到第一个 decode 请求。
   objects:
@@ -41,3 +41,20 @@ original:
 migration:
   method: scan
   scanned: '2027-01-01'
+  audit:
+    source_check:
+      sha256: 36baa794af58a2073257fce37501ade3eb4049b719c8a884b897589758bfccf9
+      models:
+      - kimi-k3.1-pro
+      - glm-5.3
+    round: daily-audit-2027-01-02
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    uncertain:
+    - effect

@@ -6,7 +6,7 @@ title: MoeGatingTopK arch35 深负输入 FTZ 致权重全零
 kind: 故障
 status: pending_audit
 cause:
-  behavior: arch35 normType=2 稳定公式用 exp(-|x|)，x<-87.3365 时中间量低于 FLT_MIN 被 FTZ 冲零，outOut/yOut 全 0、expertIdx 退化为前 k，eps=0 时 0/0 成 NaN。
+  behavior: arch35 normType=2 稳定实现先算中间量 Reg::Exp(-|x|)，当 x<-ln(FLT_MIN)≈-87.3365 时该中间量低于 FP32 最小正规数被 FTZ 冲零。
   objects:
   - component: moe_gating_top_k arch35
     stack: cann
@@ -15,7 +15,7 @@ effect:
   detail: 950PR arch35、CANN 9.3：normType=2、x∈[-87.8,-87.4] 跨 -87.3365 时 y/out 全 0、idx=[0..7]（63/64 错选），eps=0 时 100% NaN；x≥-87.2 对照正常。
   objects:
   - 数值结果
-  visibility: 数值异常
+  visibility: 静默错误
 mitigation:
   detect: 950PR 上跑 aclnnMoeGatingTopK normType=2，取 x 跨 -ln(FLT_MIN)≈-87.3365 两侧（如 [-87.3,-87.1] 与 [-87.8,-87.4]），检查 outOut/yOut 是否全零、expertIdx 是否退化为 0..k-1；另测 eps=0.0 与 normType=1 区间。
   fix: 待定（issue open，2026-12-30 维护者回复已复原机制；未见修复 PR，未发布）
@@ -31,6 +31,7 @@ evidence:
 relations:
 - kind: var
   target: INF-1567
+pattern: PAT-INF-0232
 original:
   mechanism: 'cann/ops-transformer issue #10638（open，2026-12-30；Ascend 950PR arch35，基线 3a7dfcd5ce02f80894a39612395de1b48784f76d，核对 master b317c33e2bb7 仍未修复）：moe/moe_gating_top_k/op_kernel/arch35/ 的 normType=2（sqrt(Softplus(x))）稳定实现先算中间量 Reg::Exp(-|x|)，当 x < -ln(FLT_MIN) ≈ -87.3365 时该中间量低于 FP32 最小正规数 1.1755e-38 被 FTZ 冲零，使本应在正常 FP32 范围的 outOut（约 1e-23..1e-19）100% 坍塌为 0.0，归一化权重 yOut（真值 O(0.01..0.97)）全零（最大相对误差比 16384× fp32 / 2048× fp16 / 256× bf16，阈值 10），无偏置 expertIdxOut 全线错选为 [0..k-1]，合法 eps=0.0 时 0/0 直接 100% NaN；覆盖 fp16/bf16/fp32 与 tilingKey 10000/10005 全部 4 处实现。同源 normType=1（Sigmoid）在 x∈(-88.72,-87.34) 也因两阶段 FTZ（Sigmoid 次正规商先被冲零、归一化除法再对次正规分子冲零）全零并致 62/64 路由错选。实测：F01 对照 x∈[-87.3,-87.1] PASS（max_re=1.35e-7）；F03 x∈[-87.8,-87.4] 得 y/out 全 0、idx=[0..7]、63/64 错选、MARE=16384×。issue 说明 #9566 只覆盖 arch22 旧公式，本条报告 #5271 升级后的 arch35 稳定公式在深负区间的新缺口。维护者 2026-12-30 回复已复原该机制。'
   source: 2027-01-01 每日扫描（NPU 共享批次）。https://gitcode.com/cann/ops-transformer/issues/10638 （open）
@@ -40,3 +41,31 @@ original:
 migration:
   method: scan
   scanned: '2027-01-01'
+  updates:
+  - date: '2027-01-02'
+    fields:
+    - pattern
+  audit:
+    source_check:
+      sha256: 2916476ed99316dba2172ed50b48a1b97f4b1eeb296067a6ce1288ef420e91f8
+      models:
+      - kimi-k3.1-pro
+      - glm-5.3
+      held: source_disputed
+    round: daily-audit-2027-01-02
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    corrected:
+      visibility:
+        from: 数值异常
+        to: 静默错误
+    rewritten:
+    - behavior
+    held:
+    - source_disputed

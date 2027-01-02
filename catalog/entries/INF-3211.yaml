@@ -12,7 +12,7 @@ cause:
     stack: vllm
     subsystem: KV缓存
 effect:
-  detail: vLLM main 59e27f24、sm_90 PTX 符号检查：tile 最大 1.75 时 bf16 存 scale 1/256、fp16 存 64，小值归零且精度丢失；RoPE 尾按 bf16 拷。仅直接调 op 的 fp16 可达，backend 多只接受 bf16。
+  detail: main 59e27f24、sm_90 PTX符号检查(未实测GPU)：fp16输入tile最大1.75存scale 64，bf16为1/256，小值量化为0、其余丢精度；RoPE尾fp16未转换被复制，读取端期望bf16。作者检查后端多只接受bf16，似乎仅直接调op的fp16会走到。
   objects:
   - KV状态
   - 数值结果
@@ -53,7 +53,7 @@ migration:
       - kimi-k3.1-pro
       - glm-5.3
       held: source_disputed
-    round: daily-audit-2027-01-01
+    round: daily-audit-2027-01-02
     base:
     - glm-5.3-flash
     - deepseek-v4.1-flash
@@ -62,11 +62,7 @@ migration:
     - kimi-k3.1-pro
     - glm-5.3
     - qwen3.8-max
-    corrected:
-      subsystem:
-        from: 量化
-        to: KV缓存
+    rewritten:
+    - detail
     held:
     - source_disputed
-    uncertain:
-    - detail

@@ -6,7 +6,7 @@ title: vLLM-Ascend 融合采样丢细块质量选错 token
 kind: 故障
 status: pending_audit
 cause:
-  behavior: 融合 categorical 采样在粗块仅 2/4 个填充块时，选中块内 tl.where 丢掉前四个细块质量、累加最多 4096，阈值永不跨过，回退选中末块末 token。
+  behavior: 融合采样在词表尾部填充粗块仅2或4个时选错token；NUM_BLOCKS=2插桩显示选中块内归约前丢失前4个细块质量，累计止于4096，阈值不跨越，回退选细块7及token8191。
   objects:
   - component: categorical_sample 融合采样
     stack: vllm-ascend
@@ -14,8 +14,8 @@ cause:
 effect:
   detail: A3（Ascend910/9362）、vLLM 61a780da：全零 logits、FP32、temp 0.8、vocab 8305 填充粗块=2 时 32 行 0/32 命中（应 5602 得 8191）；4 块 11/32，≥8 块 32/32。
   objects:
-  - 输出分布
   - 输出内容
+  - 输出分布
   visibility: 静默错误
 mitigation:
   detect: 固定全零 logits、temperature 0.8、seed 17/pos 23、vocab=8305/16384/16385 复现采样，对比 2/4 块与 ≥8 块及独立两内核/DSpark 路径的 token；检查 selected_block 内 fine_mass 的 tl.where 结果与累加总量。
@@ -41,3 +41,27 @@ original:
 migration:
   method: scan
   scanned: '2027-01-01'
+  audit:
+    source_check:
+      sha256: 681f67c035595394dbc9f500572a9520ac29adb81de403dbfee386ebd49c3f88
+      models:
+      - kimi-k3.1-pro
+      - glm-5.3
+      held: source_disputed
+    round: daily-audit-2027-01-02
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    corrected:
+      effect:
+        from: 输出分布
+        to: 输出内容
+    rewritten:
+    - behavior
+    held:
+    - source_disputed

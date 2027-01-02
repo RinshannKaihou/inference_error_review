@@ -15,7 +15,7 @@ effect:
   objects:
   - 数值结果
   - 输出分布
-  detail: Ascend 950PR：FP64 exponential_ 2e8 样本 max 卡 15.94238515，>23ln2 为 0（期望 11.92）；<1e-10 命中 21 次（期望 0.02）全落 DBL_MIN；FP16/BF16/FP32 左端缺 (0,2^-24)。
+  detail: Ascend 950PR：FP64 exponential_(lambd=1.0) 2e8样本max卡15.94238515，>23ln2 0次，>24ln2 0次（期望11.92次）；<1e-10 21次（期望0.02次）全落DBL_MIN；FP16/BF16/FP32左端缺(0,2^-24)。
   visibility: 静默错误
 mitigation:
   detect: 待定
@@ -48,7 +48,7 @@ migration:
       - kimi-k3.1-pro
       - glm-5.3
       held: source_disputed
-    round: daily-audit-2027-01-01
+    round: daily-audit-2027-01-02
     base:
     - glm-5.3-flash
     - deepseek-v4.1-flash
@@ -57,5 +57,7 @@ migration:
     - kimi-k3.1-pro
     - glm-5.3
     - qwen3.8-max
+    rewritten:
+    - detail
     held:
     - source_disputed

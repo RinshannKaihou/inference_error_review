@@ -12,7 +12,7 @@ cause:
     stack: vllm-ascend
     subsystem: 量化
 effect:
-  detail: 910B（模拟 TP8 rank3，linear 输入宽 11008、输出 4096，43 个 scale 组）：首次重载与冷加载一致，第二次更新后 176128 个有效 scale 字节全与冷加载不同；44 组对照正常。CPU 模拟无 A5 前向。
+  detail: 模拟 TP8 rank3，linear 输入宽 11008、输出 4096，43 个 scale 组：首次重载与冷加载一致，第二次更新后 176128 个有效 scale 字节全与冷加载不同；44 组对照正常。CPU 模拟无 A5 前向。
   objects:
   - 模型权重
   - 数值结果
@@ -41,3 +41,25 @@ original:
 migration:
   method: scan
   scanned: '2027-01-01'
+  audit:
+    source_check:
+      sha256: 4ee79a006b6d3bcecb0f9b88569e83c5d3499a9297ff3d860179752be5805e3e
+      models:
+      - kimi-k3.1-pro
+      - glm-5.3
+      held: source_disputed
+    round: daily-audit-2027-01-02
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    rewritten:
+    - detail
+    held:
+    - source_disputed
+    uncertain:
+    - behavior

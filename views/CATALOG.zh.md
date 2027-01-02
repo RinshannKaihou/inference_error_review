@@ -3,12 +3,12 @@
 > 本文件由 `python3 tools/catalog_tool.py build` 从 `catalog/entries/*.yaml` 生成，**不要手改**。
 > 字段说明见 `catalog/SCHEMA.md`，受控词表见 `catalog/vocab.yaml`。
 
-共 3229 条；状态：active 3103、merged 15、pending_audit 51、retired 60
+共 3229 条；状态：active 3107、merged 15、pending_audit 47、retired 60
 
 | 原因子系统 | 条数 |
 |---|---|
 | 硬件 | 23 |
-| 算子/内核 | 1116 |
+| 算子/内核 | 1117 |
 | 编译器 | 243 |
 | 运行时/执行 | 154 |
 | 集合通信 | 56 |
@@ -20,7 +20,7 @@
 | 量化 | 321 |
 | 位置编码 | 59 |
 | 分词/模板 | 38 |
-| 模型定义 | 61 |
+| 模型定义 | 60 |
 | 权重/检查点 | 70 |
 | 数据管线 | 5 |
 | 优化器 | 4 |
@@ -12560,9 +12560,20 @@
 - **改进措施**：检测 待定；修复 待定（issue open，未见修复 PR）
 - **来源**：https://gitcode.com/cann/ops-nn/issues/13711
 
-### INF-3173 `moe_token_permute_ep_ub_gap_unwritten` MoeTokenPermuteWithEp UB 缝隙静默未写
+### INF-3172 `quantflashattn_d72_kv_tail_precision` QuantFlashAttn INT8 D72 KV 尾块精度异常
 
 `故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-23
+
+- **原因对象**：算子/内核 / cann / QuantFlashAttn
+- **原因行为**：原生 D72 路径 MM1 按 16 列对齐装载 L0B，计算宽度 N 又按 32 对齐，跨 K 分组读取偏移错误。
+- **影响对象**：数值结果；输出分布（静默错误）
+- **影响详情**：Ascend A3、CANN 9.2.0，INT8 Prefill 原生 D72 在 SeqK 除 32 余 1–16 时 Out 最大绝对误差 7.62、LSE 10.37；补零到 D96 的等价输入正常。BNSD/BSND 与短/长 KV 均复现。
+- **改进措施**：检测 待定；修复 主线修复 PR !20453（merged），9.3.0 回合 !20459（merged）；正式发布未核实。https://gitcode.com/cann/ops-transformer/merge_requests/20453
+- **来源**：https://gitcode.com/cann/ops-transformer/issues/10259；https://gitcode.com/cann/ops-transformer/merge_requests/20453；https://gitcode.com/cann/ops-transformer/merge_requests/20459
+
+### INF-3173 `moe_token_permute_ep_ub_gap_unwritten` MoeTokenPermuteWithEp UB 缝隙静默未写
+
+`故障` · `active` · `documented` · `NEW` · 发现 2026-12-23
 
 - **原因对象**：算子/内核 / cann / MoeTokenPermuteWithEp
 - **原因行为**：topK≥255 且单 token 对齐字节落入 UB 缝隙窗时，MoeTokenPermuteWithEp 存在处理缺陷。
@@ -12713,7 +12724,7 @@
 - **原因对象**：算子/内核 / cann / Tensor.exponential_
 - **原因行为**：Ascend 950 FP64 exponential_ 受 23-bit 均匀源限制，右尾卡在 23ln2 违反 1e-7 预算；u=0 被钳为 DBL_MIN 造成左端质量堆积。
 - **影响对象**：数值结果；输出分布（静默错误）
-- **影响详情**：Ascend 950PR：FP64 exponential_ 2e8 样本 max 卡 15.94238515，>23ln2 为 0（期望 11.92）；<1e-10 命中 21 次（期望 0.02）全落 DBL_MIN；FP16/BF16/FP32 左端缺 (0,2^-24)。
+- **影响详情**：Ascend 950PR：FP64 exponential_(lambd=1.0) 2e8样本max卡15.94238515，>23ln2 0次，>24ln2 0次（期望11.92次）；<1e-10 21次（期望0.02次）全落DBL_MIN；FP16/BF16/FP32左端缺(0,2^-24)。
 - **改进措施**：检测 待定；修复 待定（issue open，未见修复 PR）
 - **来源**：https://gitcode.com/cann/ops-math/issues/6520
 - **关联**：cross:TRN-1155
@@ -12812,6 +12823,17 @@
 - **来源**：https://gitcode.com/cann/ops-math/issues/6615；https://gitcode.com/cann/ops-math/pull/9798
 - **关联**：var:INF-2843
 
+### INF-3216 `vllm_ascend_mla_wrapper_drops_llama4_scaling` vLLM-Ascend MLA 包装吞掉 llama_4_scaling
+
+`故障` · `active` · `documented` · `NEW` · 发现 2027-01-01
+
+- **原因对象**：算子/内核 / vllm-ascend / Ascend MLA 包装器
+- **原因行为**：Ascend 版 MLA 包装器 forward 第三形参是未使用的 kv_cache，上游传入的 llama_4_scaling 未转发给 mla_forward 或 AscendMLAImpl，被静默丢弃。
+- **影响对象**：数值结果；输出分布；输出内容（质量退化）
+- **影响详情**：Atlas A2 910B3、vllm-ascend main 9ba071f5、vLLM 0.36：Mistral-Small-4-119B 的 MLA 在 pos≥8192、llama_4_scaling_beta=0.1 时不报错但 q 未按位置缩放，长上下文精度下降。
+- **改进措施**：检测 在 Ascend 910B3 上用 Mistral-Small-4-119B（llama_4_scaling_beta=0.1、original_max_position_embeddings=8192）跑 pos≥8192 的长上下文；对比上游传、Ascend 包装器是否把 llama_4_scaling 转发进 torch.ops.vllm.mla_forward / AscendMLAImpl，并核对 q 是否乘上 llama_4_scaling。；修复 修复 PR https://github.com/vllm-project/vllm-ascend/pull/29549 （open，2026-12-31；转发并应用 llama_4_scaling）；未合入未发布。
+- **来源**：https://github.com/vllm-project/vllm-ascend/issues/29553；https://github.com/vllm-project/vllm-ascend/pull/29549
+
 ### INF-3221 `ops_nn_arch35_rstd_newton_raphson_variance_bounds` arch35 归一化 rstd 牛顿迭代在方差边界全 NaN/全零
 
 `故障` · `pending_audit` · `documented` · `NEW` · 发现 2027-01-01
@@ -12822,17 +12844,6 @@
 - **影响详情**：Ascend 950PR arch35、CANN 9.3：RmsNorm/AddRmsNorm/FastLayerNorm 在 var+eps∈(0,FLT_MIN) 输出 rstd/y 全 NaN（含全正规输入），var+eps∈(2^126,FLT_MAX] 100% 坍缩为 0。
 - **改进措施**：检测 在 950PR 上用 RmsNorm/AddRmsNorm/FastLayerNorm 扫 var+eps 位于 FLT_MIN 与 2^126 两侧 1ULP 的输入（含 eps=0 的全正规 x∈[-1e-19,1e-19]），检查 rstd/y 是否 NaN 或全零；对照 SplitD 路径。；修复 未修复：maintainers 在 #13949/#13983/#14102 评论确认问题但称触发域远离常规网络、加保护有性能开销，现阶段暂不修复；未见修复 PR，未发布。
 - **来源**：https://gitcode.com/cann/ops-nn/issues/13949；https://gitcode.com/cann/ops-nn/issues/13983；https://gitcode.com/cann/ops-nn/issues/14159；https://gitcode.com/cann/ops-nn/issues/14102
-
-### INF-3222 `ops_nn_quant_matmul_32bit_offset_wrap_corruption` 量化矩阵乘 32 位偏移回绕覆写首行/错值
-
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2027-01-01
-
-- **原因对象**：算子/内核 / cann / QuantBatchMatmul kernel
-- **原因行为**：BF16 反量化写回用 32 位算 mUbLoopIdx*ubCalcM*n 行偏移，跨 2^32 回绕把末行写上第 0 行；A8W4 MSD 预处理 uint32 偏移乘法回绕使低行被二次预处理、高位行跳处理。
-- **影响对象**：数值结果（静默错误）
-- **影响详情**：910B4/A2、CANN 9.3：INT8×INT8→BF16 矩阵乘 M=65、N=67108864 时 rc=0 但 row0 变 96.0（应 32.0）、末行 0.0；A8W4 M≥262145 时行 262144 翻负（误差 186368）且回绕行被二次预处理。
-- **改进措施**：检测 在 910B4 上以合法 K/N 跑 aclnnQuantMatmulV4/V5，构造输出行偏移刚好跨 2^32（如 M=65,N=67108864 或 M=262145,K=16384）的用例，检查 row0 是否被末行覆写、高位行是否跳预处理；对照 2^31 侧用例。；修复 待定（#14180/#14181 open，2026-12-30 维护者已 assign yolic；未见修复 PR，未发布）
-- **来源**：https://gitcode.com/cann/ops-nn/issues/14180；https://gitcode.com/cann/ops-nn/issues/14181
 
 ### INF-3223 `ops_nn_gemmv2_ignores_alpha_beta_c` GemmV2 忽略 alpha/beta/c 只算 A@B 静默错
 
@@ -12861,7 +12872,7 @@
 `故障` · `pending_audit` · `documented` · `NEW` · 发现 2027-01-01
 
 - **原因对象**：算子/内核 / cann / MhcPreSinkhorn arch35
-- **原因行为**：arch35 在零/极小输入下将正次正规 normEps 与 sum(x²)=0 做倒数，DAZ/FTZ 把 eps 冲零触发除零，invRms 变 +Inf，下游有效输出全 NaN。
+- **原因行为**：arch35 MhcPreSinkhorn 的 RmsNorm 倒数计算在 x 全零或极小使 mean(x²)=0 且 normEps 为正次正规 FP32 时，次正规 eps 被 DAZ/FTZ 冲零，0 做除数。
 - **影响对象**：数值结果；隐状态（数值异常）
 - **影响详情**：950PR(arch35)、bf16 x=0、0<normEps<FLT_MIN（1.17e-38）：needBackward=true 时 invRms 全 +Inf、6 个下游输出 100% NaN；false 时 3 个输出 NaN；1.18e-38 对照通过，跨 FLT_MIN 断崖。
 - **改进措施**：检测 950PR 上以 x=0（或极小）bf16 输入、normEps 取 FLT_MIN 两侧 1ULP 的值（如 1.17e-38 与 1.18e-38）调用 aclnnMhcPreSinkhorn，开/关 needBackward 检查 invRms 是否 +Inf、下游输出是否全 NaN。；修复 待定（issue open，2026-12-29 维护者评论给出两种处理方向，需结合产品策略决定是否接受次正规 eps；未见修复 PR，未发布）
@@ -15613,7 +15624,7 @@
 `故障` · `pending_audit` · `documented` · `var` · 发现 2027-01-01
 
 - **原因对象**：编译器 / cann / GE StridedSlice 常量折叠
-- **原因行为**：GE 常量折叠 StridedSliceKernel 用不接收 stride 的 MaskCal/StrideCal：负 stride 只翻正、begin 原样保留，x[::-1] 折成恒等，folding pass 不排除它。
+- **原因行为**：GE常量折叠未排除StridedSlice；MaskCal不接收stride，负stride仍按正取begin/end；StrideCal对负stride只翻正、保留begin，dim_final截断非ceil。
 - **影响对象**：数值结果（静默错误）
 - **影响详情**：Ascend950PR、CANN 9.0.0-beta.2：常量 x[::-1] 折成 [0,1,2,3,4]（应 [4,3,2,1,0]），x[::-2] 得 [0,2]（应 [4,2,0]），7 例中 6 例错、shape 不变；同图非常量输入与正 stride 正确。
 - **改进措施**：检测 构造常量张量上的负 stride StridedSlice（x[::-1]、x[::-2]、x[:-3:-1]、x[3:0:-1]、x[4::-2]）与 numpy 切片比对；同时放一个同切片非常量输入作对照，正 stride 也应校验。；修复 修复 PR https://gitcode.com/cann/ge/pull/7267 （open，作者自提；2026-12-31 维护者确认属实并将尽快修改合入）；未合入未发布。
@@ -23454,14 +23465,14 @@
 - **原因对象**：KV缓存 / vllm / concat_and_cache_mla
 - **原因行为**：fp8_ds_mla 路径对 fp16 输入实例化 uint16_t scalar_t，用 fabsf(vals[i]) 把原始位模式当整数算 tile 最大值，存出的 scale 完全错；RoPE 尾还按 bf16 直拷。
 - **影响对象**：KV状态；数值结果（静默错误）
-- **影响详情**：vLLM main 59e27f24、sm_90 PTX 符号检查：tile 最大 1.75 时 bf16 存 scale 1/256、fp16 存 64，小值归零且精度丢失；RoPE 尾按 bf16 拷。仅直接调 op 的 fp16 可达，backend 多只接受 bf16。
+- **影响详情**：main 59e27f24、sm_90 PTX符号检查(未实测GPU)：fp16输入tile最大1.75存scale 64，bf16为1/256，小值量化为0、其余丢精度；RoPE尾fp16未转换被复制，读取端期望bf16。作者检查后端多只接受bf16，似乎仅直接调op的fp16会走到。
 - **改进措施**：检测 对 concat_and_cache_mla 的 fp8_ds_mla 路径用 fp16 与 bf16 同数据对比写入的 scale 和 fp8 还原误差：tile 最大 1.75 时 scale 应约 1/256，并检查 RoPE 尾的字节解释。；修复 待定（issue open，2026-12-25；建议 fp8_ds_mla 仅接受 bf16，同族 #74098 已修 indexer_k_quant_and_cache；未见本 kernel 修复 PR/发布）
 - **来源**：https://github.com/vllm-project/vllm/issues/77677
 - **关联**：var:INF-2832
 
 ### INF-3218 `vllm_ascend_mooncake_layerwise_batch_prompt_misroute` Mooncake 层间 PUSH 多 prompt 串到首个 D 请求
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2027-01-01
+`故障` · `active` · `documented` · `NEW` · 发现 2027-01-01
 
 - **原因对象**：KV缓存 / vllm-ascend / Mooncake layerwise push
 - **原因行为**：多 prompt 请求的各 prompt 共用顶层 kv_transfer_params（仅含首个 prompt 的 D 元数据），Mooncake push 调度直接采用它，把所有 prompt 的 KV 推到第一个 decode 请求。
@@ -24678,7 +24689,7 @@
 
 ### INF-3219 `vllm_ascend_qwen4_image_norm_skipped_modelscope` Qwen4 多模态 ModelScope 下图像归一化被跳过
 
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2027-01-01
+`故障` · `active` · `documented` · `NEW` · 发现 2027-01-01
 
 - **原因对象**：调度/服务 / vllm-ascend / 图像归一化参数加载
 - **原因行为**：ModelScope 开启时图像处理器配置为空；processor_config 缺 image_mean/std/rescale 时回退为空，改选 IdentityInputNorm，uint8 像素直进视觉编码器。
@@ -27708,8 +27719,8 @@
 `故障` · `pending_audit` · `documented` · `NEW` · 发现 2027-01-01
 
 - **原因对象**：解码/采样 / vllm-ascend / categorical_sample 融合采样
-- **原因行为**：融合 categorical 采样在粗块仅 2/4 个填充块时，选中块内 tl.where 丢掉前四个细块质量、累加最多 4096，阈值永不跨过，回退选中末块末 token。
-- **影响对象**：输出分布；输出内容（静默错误）
+- **原因行为**：融合采样在词表尾部填充粗块仅2或4个时选错token；NUM_BLOCKS=2插桩显示选中块内归约前丢失前4个细块质量，累计止于4096，阈值不跨越，回退选细块7及token8191。
+- **影响对象**：输出内容；输出分布（静默错误）
 - **影响详情**：A3（Ascend910/9362）、vLLM 61a780da：全零 logits、FP32、temp 0.8、vocab 8305 填充粗块=2 时 32 行 0/32 命中（应 5602 得 8191）；4 块 11/32，≥8 块 32/32。
 - **改进措施**：检测 固定全零 logits、temperature 0.8、seed 17/pos 23、vocab=8305/16384/16385 复现采样，对比 2/4 块与 ≥8 块及独立两内核/DSpark 路径的 token；检查 selected_block 内 fine_mass 的 tl.where 结果与累加总量。；修复 修复 PR https://github.com/vllm-project/vllm-ascend/pull/29625 （open，2026-12-31；为小词表保留细块质量）；未合入未发布。
 - **来源**：https://github.com/vllm-project/vllm-ascend/issues/29615；https://github.com/vllm-project/vllm-ascend/pull/29625
@@ -31273,24 +31284,13 @@
 - **来源**：https://github.com/sgl-project/sglang/pull/60620
 - **关联**：var:INF-2974
 
-### INF-3172 `quantflashattn_d72_kv_tail_precision` QuantFlashAttn INT8 D72 KV 尾块精度异常
-
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-23
-
-- **原因对象**：量化 / cann / QuantFlashAttn
-- **原因行为**：原生 D72 路径 MM1 按 16 列对齐装载 L0B，计算宽度 N 又按 32 对齐，跨 K 分组读取偏移错误。
-- **影响对象**：数值结果；输出分布（静默错误）
-- **影响详情**：Ascend A3、CANN 9.2.0，INT8 Prefill 原生 D72 在 SeqK 除 32 余 1–16 时 Out 最大绝对误差 7.62、LSE 10.37；补零到 D96 的等价输入正常。BNSD/BSND 与短/长 KV 均复现。
-- **改进措施**：检测 待定；修复 主线修复 PR !20453（merged），9.3.0 回合 !20459（merged）；正式发布未核实。https://gitcode.com/cann/ops-transformer/merge_requests/20453
-- **来源**：https://gitcode.com/cann/ops-transformer/issues/10259；https://gitcode.com/cann/ops-transformer/merge_requests/20453；https://gitcode.com/cann/ops-transformer/merge_requests/20459
-
 ### INF-3180 `vllm_ascend_310p_deq_scale_bits_truncated` 310P deq_scale 载入截断致缩放归零
 
 `故障` · `pending_audit` · `documented` · `NEW` · 发现 2026-12-23
 
 - **原因对象**：量化 / vllm-ascend / 310P W8A8 deq_scale
 - **原因行为**：310P W8A8 静态量化的 deq_scale 以 INT64 低 32 位存 FP32 原始位；FP32 checkpoint 加载时按数值转换而非 bitcast，亚单位 scale 被截断为 0。
-- **影响对象**：模型权重；数值结果；输出内容（静默错误）
+- **影响对象**：数值结果；模型权重；输出内容（静默错误）
 - **影响详情**：Ascend 310P 上 W8A8 静态量化加载 FP32 checkpoint 时，小于 1 的反量化 scale（如 3.578e-7）被截断为 0，相关线性层反量化倍率全零，推理输出错误或直接归零，加载无报错或告警。
 - **改进措施**：检测 待定；修复 修复 PR #28016（open）：新增 310P wrap_deq_scale_loader，按 FP32 位 bitcast 进 INT64 低 32 位并接入 AscendLinearMethod；合入/发布未核实。https://github.com/vllm-project/vllm-ascend/pull/28016
 - **来源**：https://github.com/vllm-project/vllm-ascend/pull/28016
@@ -31325,9 +31325,20 @@
 - **原因对象**：量化 / vllm-ascend / W4A4 MXFP4 Linear 权重加载
 - **原因行为**：奇数 scale 组分支把 weight_scale.data 重绑到 F.pad 新分配，SparseDiskWeightTransferEngine 缓存计划仍写旧视图，二次更新后层内 scale 与冷加载不一致。
 - **影响对象**：模型权重；数值结果（静默错误）
-- **影响详情**：910B（模拟 TP8 rank3，linear 输入宽 11008、输出 4096，43 个 scale 组）：首次重载与冷加载一致，第二次更新后 176128 个有效 scale 字节全与冷加载不同；44 组对照正常。CPU 模拟无 A5 前向。
+- **影响详情**：模拟 TP8 rank3，linear 输入宽 11008、输出 4096，43 个 scale 组：首次重载与冷加载一致，第二次更新后 176128 个有效 scale 字节全与冷加载不同；44 组对照正常。CPU 模拟无 A5 前向。
 - **改进措施**：检测 对奇数 local scale 组的 W4A4_MXFP4 线性层用同一 sparse_disk 引擎连续两次替换 scale 码，每次比对层内实际 scale 与同一 checkpoint 冷加载（区分有效组与零填充）；同时检查 process_weights_after_loading 后 weight_scale.data 是否被重绑。；修复 修复 PR https://github.com/vllm-project/vllm-ascend/pull/29412 （open，2026-12-30；保留 W4A4 MXFP4 Linear/MoE scale 存储跨直接重载）；未合入未发布。
 - **来源**：https://github.com/vllm-project/vllm-ascend/issues/29411；https://github.com/vllm-project/vllm-ascend/pull/29412
+
+### INF-3222 `ops_nn_quant_matmul_32bit_offset_wrap_corruption` 量化矩阵乘 32 位偏移回绕覆写首行/错值
+
+`故障` · `pending_audit` · `documented` · `NEW` · 发现 2027-01-01
+
+- **原因对象**：量化 / cann / QuantBatchMatmul kernel
+- **原因行为**：BF16 反量化写回用 32 位算 mUbLoopIdx*ubCalcM*n 行偏移，跨 2^32 回绕把末行写上第 0 行；A8W4 MSD 预处理 uint32 偏移乘法回绕使低行被二次预处理、高位行跳处理。
+- **影响对象**：数值结果（静默错误）
+- **影响详情**：910B4/A2、CANN 9.3：INT8×INT8→BF16 M=65,N=67108864 返回成功，row0=96.0（应32.0）、末行0.0；A8W4-INT K=16384、M≥262145首次调用即污染：M=262145/262146时低行被覆写、末行变-2048或-141312。
+- **改进措施**：检测 在 910B4 上以合法 K/N 跑 aclnnQuantMatmulV4/V5，构造输出行偏移刚好跨 2^32（如 M=65,N=67108864 或 M=262145,K=16384）的用例，检查 row0 是否被末行覆写、高位行是否跳预处理；对照 2^31 侧用例。；修复 待定（#14180/#14181 open，2026-12-30 维护者已 assign yolic；未见修复 PR，未发布）
+- **来源**：https://gitcode.com/cann/ops-nn/issues/14180；https://gitcode.com/cann/ops-nn/issues/14181
 
 ## 位置编码
 
@@ -31990,7 +32001,7 @@
 
 - **原因对象**：位置编码 / vllm-ascend / DeepseekV2 MLA patch
 - **原因行为**：Ascend 补丁只看旧键 apply_yarn_scaling（默认 True）而忽略 attention_factor==1.0，强制 deepseek_yarn 使 scaling 多乘 mscale²≈2.2058。
-- **影响对象**：输出分布；输出内容（静默错误）
+- **影响对象**：输出分布；输出内容（质量退化）
 - **影响详情**：Atlas A2 910B3、vllm-ascend 9ba071f5：Mistral-Small-4-119B 的 MLA 注意力过度锐化，推理长度膨胀 2–3 倍（AIME2025 首题 21439 vs 9993 token）且精度下降。
 - **改进措施**：检测 用 attention_factor==1.0 的 MLA 模型（如 Mistral-Small-4-119B，factor=128、mscale_all_dim=1.0）对比 Ascend 与上游的 self.scaling；核对 patch 是否仅按 apply_yarn_scaling 选择 deepseek_yarn。；修复 修复 PR https://github.com/vllm-project/vllm-ascend/pull/29548 （open，2026-12-31；按 attention_factor=1.0 选 deepseek_llama_scaling）；未合入未发布。
 - **来源**：https://github.com/vllm-project/vllm-ascend/issues/29552；https://github.com/vllm-project/vllm-ascend/pull/29548
@@ -33093,17 +33104,6 @@
 - **改进措施**：检测 待定；修复 相关修复 PR #52356（open）：ZayaQKNorm 改 FP32 计算避免 FP16 溢出；合入/发布未核实。https://github.com/huggingface/transformers/pull/52356
 - **来源**：https://github.com/huggingface/transformers/issues/52332
 - **关联**：var:INF-2630
-
-### INF-3216 `vllm_ascend_mla_wrapper_drops_llama4_scaling` vLLM-Ascend MLA 包装吞掉 llama_4_scaling
-
-`故障` · `pending_audit` · `documented` · `NEW` · 发现 2027-01-01
-
-- **原因对象**：模型定义 / vllm-ascend / Ascend MLA 包装器
-- **原因行为**：Ascend 版 MLA 包装器 forward 第三形参是未使用的 kv_cache，上游传入的 llama_4_scaling 未转发给 mla_forward 或 AscendMLAImpl，被静默丢弃。
-- **影响对象**：输出分布；输出内容（静默错误）
-- **影响详情**：Atlas A2 910B3、vllm-ascend main 9ba071f5、vLLM 0.36：Mistral-Small-4-119B 的 MLA 在 pos≥8192、llama_4_scaling_beta=0.1 时不报错但 q 未按位置缩放，长上下文精度下降。
-- **改进措施**：检测 在 Ascend 910B3 上用 Mistral-Small-4-119B（llama_4_scaling_beta=0.1、original_max_position_embeddings=8192）跑 pos≥8192 的长上下文；对比上游传、Ascend 包装器是否把 llama_4_scaling 转发进 torch.ops.vllm.mla_forward / AscendMLAImpl，并核对 q 是否乘上 llama_4_scaling。；修复 修复 PR https://github.com/vllm-project/vllm-ascend/pull/29549 （open，2026-12-31；转发并应用 llama_4_scaling）；未合入未发布。
-- **来源**：https://github.com/vllm-project/vllm-ascend/issues/29553；https://github.com/vllm-project/vllm-ascend/pull/29549
 
 ## 权重/检查点
 
@@ -34806,8 +34806,8 @@
 `故障` · `pending_audit` · `documented` · `var` · 发现 2027-01-01
 
 - **原因对象**：MoE路由 / cann / moe_gating_top_k arch35
-- **原因行为**：arch35 normType=2 稳定公式用 exp(-|x|)，x<-87.3365 时中间量低于 FLT_MIN 被 FTZ 冲零，outOut/yOut 全 0、expertIdx 退化为前 k，eps=0 时 0/0 成 NaN。
-- **影响对象**：数值结果（数值异常）
+- **原因行为**：arch35 normType=2 稳定实现先算中间量 Reg::Exp(-|x|)，当 x<-ln(FLT_MIN)≈-87.3365 时该中间量低于 FP32 最小正规数被 FTZ 冲零。
+- **影响对象**：数值结果（静默错误）
 - **影响详情**：950PR arch35、CANN 9.3：normType=2、x∈[-87.8,-87.4] 跨 -87.3365 时 y/out 全 0、idx=[0..7]（63/64 错选），eps=0 时 100% NaN；x≥-87.2 对照正常。
 - **改进措施**：检测 950PR 上跑 aclnnMoeGatingTopK normType=2，取 x 跨 -ln(FLT_MIN)≈-87.3365 两侧（如 [-87.3,-87.1] 与 [-87.8,-87.4]），检查 outOut/yOut 是否全零、expertIdx 是否退化为 0..k-1；另测 eps=0.0 与 normType=1 区间。；修复 待定（issue open，2026-12-30 维护者回复已复原机制；未见修复 PR，未发布）
 - **来源**：https://gitcode.com/cann/ops-transformer/issues/10638

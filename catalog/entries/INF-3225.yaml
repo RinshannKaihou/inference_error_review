@@ -6,7 +6,7 @@ title: MhcPreSinkhorn 次正规 normEps 冲零致全 NaN
 kind: 故障
 status: pending_audit
 cause:
-  behavior: arch35 在零/极小输入下将正次正规 normEps 与 sum(x²)=0 做倒数，DAZ/FTZ 把 eps 冲零触发除零，invRms 变 +Inf，下游有效输出全 NaN。
+  behavior: arch35 MhcPreSinkhorn 的 RmsNorm 倒数计算在 x 全零或极小使 mean(x²)=0 且 normEps 为正次正规 FP32 时，次正规 eps 被 DAZ/FTZ 冲零，0 做除数。
   objects:
   - component: MhcPreSinkhorn arch35
     stack: cann
@@ -39,3 +39,23 @@ original:
 migration:
   method: scan
   scanned: '2027-01-01'
+  audit:
+    source_check:
+      sha256: 78f80403e27c7ebb28e4d4e74b0e4fb72cd12b950589d8a459f98209abd25981
+      models:
+      - kimi-k3.1-pro
+      - glm-5.3
+      held: source_disputed
+    round: daily-audit-2027-01-02
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    rewritten:
+    - behavior
+    held:
+    - source_disputed

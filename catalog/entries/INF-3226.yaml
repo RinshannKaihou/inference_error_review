@@ -6,7 +6,7 @@ title: GE StridedSlice 负 stride 常量折叠成恒等
 kind: 故障
 status: pending_audit
 cause:
-  behavior: GE 常量折叠 StridedSliceKernel 用不接收 stride 的 MaskCal/StrideCal：负 stride 只翻正、begin 原样保留，x[::-1] 折成恒等，folding pass 不排除它。
+  behavior: GE常量折叠未排除StridedSlice；MaskCal不接收stride，负stride仍按正取begin/end；StrideCal对负stride只翻正、保留begin，dim_final截断非ceil。
   objects:
   - component: GE StridedSlice 常量折叠
     stack: cann
@@ -33,6 +33,7 @@ evidence:
 relations:
 - kind: var
   target: INF-1656
+pattern: PAT-INF-0289
 original:
   mechanism: 'cann/ge issue #1209（open，2026-12-30；Ascend950PR 云 IDE CANNLab，CANN 9.0.0-beta.2，Python 3.12.9，master 代码核对零 objdump）。compiler/host_kernels/selection_ops/strided_slice_kernel.cc（blob 4b4768fd）注册 REGISTER_COMPUTE_NODE_KERNEL(STRIDEDSLICE, StridedSliceKernel)，默认 constant folding pass 会调用它且没有 StridedSlice 排除；其 MaskCal(i, begin_i, end_i, dim_i) 根本不接收 stride：begin_mask→begin=0、end_mask→end=dim，不分正负（TF 契约负 stride 时 begin_mask 应为 dim-1、end_mask 为 -dim-1），StrideCal 对负 stride 只翻正、begin 原样保留、dim_final 截断非 ceil。host 等价复刻得 6/7 用例错：x[::-1] dim5 → 恒等（应反转）；x[::-2] → [0,2]（应 [4,2,0]，长度也错）；x[:-3:-1] dim9 → [0..5]（应 [8,7,6]）；x[3:0:-1] → begin=3,stride=+1,len=3 读 index 5 越界（应 [3,2,1]）；x[4::-2] → 空（应 [4,2,0]）；正 stride x[::2] 正确；非常量输入走 device kernel 正确，同图常量/非常量结果不一致。同族 GatherV2/ConcatV2 折叠有负 axis 归一化判界，Pack 负 axis 返回 NOT_CHANGED，唯 StridedSlice 不处理也不拒绝。作者 PR !7267（曾因目标分支非 develop 被提醒），维护者 2026-12-31 回复确认属实、将尽快修改合入。'
   source: 2027-01-01 每日扫描（NPU 共享批次）。https://gitcode.com/cann/ge/pull/7267 （open）
@@ -46,3 +47,26 @@ migration:
   - date: '2027-01-01'
     fields:
     - evidence
+  - date: '2027-01-02'
+    fields:
+    - pattern
+  audit:
+    source_check:
+      sha256: 75c122395fde4b15f841747b17838b3ffdad761b64c3b1c59e016ca98eba64de
+      models:
+      - kimi-k3.1-pro
+      - glm-5.3
+      held: source_disputed
+    round: daily-audit-2027-01-02
+    base:
+    - glm-5.3-flash
+    - deepseek-v4.1-flash
+    - qwen3.8-flash
+    panel:
+    - kimi-k3.1-pro
+    - glm-5.3
+    - qwen3.8-max
+    rewritten:
+    - behavior
+    held:
+    - source_disputed
